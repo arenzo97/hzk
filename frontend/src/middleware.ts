@@ -5,8 +5,8 @@
 // redirect and a page from sharing a path.
 
 import { defineMiddleware } from 'astro:middleware';
+import { API_BASE_URL } from './lib/api';
 
-const API_BASE_URL = 'http://web:80/api';
 const LOOKUP_TIMEOUT_MS = 1500;
 
 // Requests that can never be a redirect: static assets and Astro internals.

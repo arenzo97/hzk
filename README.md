@@ -17,13 +17,12 @@ This application serves as a content platform where administrators can manage va
 * **Laravel**: PHP Framework for the API and CMS logic.
 * **FilamentPHP**: A TALL stack-based admin panel for Laravel, providing an elegant interface for content management (Pages, Featured Links).
 * **PostgreSQL/MySQL**: Database for storing content.
-* **Nginx**: Web server for the Laravel backend.
+* **Nginx**: Edge router: serves Laravel on `admin.<domain>` and proxies `<domain>` / `*.<domain>` to Astro.
 
 ### Frontend:
 
 * **Astro**: A modern static site builder that supports various rendering strategies (SSG, SSR, Hybrid). Configured for SSR in this project for dynamic content.
 * **Tailwind CSS**: A utility-first CSS framework for rapid and responsive UI development.
-* **Vanilla JavaScript**: Used for dynamic content loading animations within specific layouts.
 
 ### Containerization:
 
@@ -45,7 +44,9 @@ The project is organized into distinct services managed by Docker Compose:
     * `src/layouts/BasicPageLayout.astro`: A general-purpose layout for standard content pages.
     * `src/layouts/FeaturePageLayout.astro`: A specialized layout for "feature" type pages, including unique styling and dynamic featured links.
     * `src/components/`: Reusable Astro components (e.g., Header, Footer, Container).
-    * `public/`: Static assets like `styles.css` and `favicon.svg`.
+    * `src/styles/global.css`: Tailwind 4 theme and global styles.
+    * `src/lib/api.ts`: Server-side API client (`API_URL`).
+    * `public/`: Static assets like `favicon.svg`.
 * `docker-compose.yml`: Defines the services (backend, frontend, database, Nginx) and their configurations.
 
 ---
@@ -66,7 +67,7 @@ The project is organized into distinct services managed by Docker Compose:
 * **Dynamic Page Routing**: The `src/pages/[slug].astro` route handles all content pages dynamically.
 * **Server-Side Rendering (SSR)**:
     * Astro is configured with `output: 'server'` and `@astrojs/node` adapter.
-    * Page content and metadata are fetched from the Laravel API (`http://web:80/api/pages/{slug}`) on the server-side for each request. This ensures content is always fresh without needing a frontend rebuild.
+    * Page content and metadata are fetched from the Laravel API (`${API_URL}/pages/{slug}`, default `http://web/api`) on the server-side for each request. This ensures content is always fresh without needing a frontend rebuild.
 * **Conditional Layouts**:
     * `[slug].astro` dynamically selects `BasicPageLayout` or `FeaturePageLayout` based on the `type` property of the fetched page data.
 * **Featured Links Display**:
@@ -74,8 +75,7 @@ The project is organized into distinct services managed by Docker Compose:
     * These links are displayed as a responsive 2-column grid of buttons between the page title and the main content.
 * **Animations & Styling**:
     * `FeaturePageLayout.astro` applies specific CSS animations (fade-in, scale-up) and a serif font to the page title and content.
-    * Animations for dynamically loaded content (the main article block) are triggered by a `MutationObserver` within `FeaturePageLayout.astro`'s client-side script, ensuring they play even if content is injected after initial render. This avoids using `:global()` selectors for these animations.
-* **Static Asset Handling**: Global styles (`styles.css`) are served from the `public/` directory, bypassing dynamic routing.
+* **Styles**: Tailwind 4 via `@tailwindcss/vite`; global styles live in `src/styles/global.css` and are bundled by Astro.
 
 ---
 
@@ -97,7 +97,7 @@ The project is organized into distinct services managed by Docker Compose:
         APP_ENV=local
         APP_KEY= # Generate with `php artisan key:generate`
         APP_DEBUG=true
-        APP_URL=http://localhost:8000
+        APP_URL=http://admin.hzk.test   # set by docker-compose from APP_DOMAIN
 
         DB_CONNECTION=pgsql # Or mysql
         DB_HOST=db
@@ -109,14 +109,26 @@ The project is organized into distinct services managed by Docker Compose:
         # ... other Laravel configs
         ```
 
-    * **Frontend (`frontend/.env`)**: (Not strictly needed for this setup as API URLs are hardcoded in Astro files for server-side fetches, but good practice for client-side environment variables if used)
+    * **Frontend**: no `.env` needed. Server-side API calls use `API_URL` (set in `docker-compose.yml`, default `http://web/api`).
 
-        ```env
-        # Example:
-        PUBLIC_API_URL="http://localhost:8000/api"
-        ```
+    * **Local domain (optional, `.env` next to `docker-compose.yml`)**: the stack is served on `hzk.test` by default. Use any other `.test` name with `APP_DOMAIN=myapp.test`.
 
-3.  **Build and Run Docker Containers**:
+3.  **Point the local domain at your machine (one-off)**: nginx routes by hostname, like the AWS setup (`docs/aws/`):
+
+    | URL | Serves |
+    |---|---|
+    | `http://hzk.test`, `http://www.hzk.test`, any `*.hzk.test` | Astro frontend |
+    | `http://admin.hzk.test` | Filament admin (`/` redirects to `/admin`) |
+
+    Wildcard DNS on Linux with systemd-resolved >= 258 (asks for sudo, `--uninstall` to remove):
+
+    ```bash
+    scripts/setup-local-dns.sh            # or: scripts/setup-local-dns.sh myapp.test
+    ```
+
+    Otherwise add `127.0.0.1 hzk.test www.hzk.test admin.hzk.test` to `/etc/hosts` (no wildcards there).
+
+4.  **Build and Run Docker Containers**:
 
     ```bash
     docker-compose up -d --build
@@ -124,7 +136,7 @@ The project is organized into distinct services managed by Docker Compose:
 
     This will build the images and start the `nginx`, `backend`, `db`, and `frontend` services.
 
-4.  **Install Backend Dependencies & Migrate Database**:
+5.  **Install Backend Dependencies & Migrate Database**:
 
     ```bash
     docker-compose exec backend composer install
@@ -132,13 +144,13 @@ The project is organized into distinct services managed by Docker Compose:
     docker-compose exec backend php artisan storage:link # If you use file uploads
     ```
 
-5.  **Install Frontend Dependencies**:
+6.  **Install Frontend Dependencies**:
 
     ```bash
     docker-compose exec frontend npm install
     ```
 
-6.  **Generate Laravel Application Key**:
+7.  **Generate Laravel Application Key**:
 
     ```bash
     docker-compose exec backend php artisan key:generate
@@ -150,14 +162,20 @@ The project is organized into distinct services managed by Docker Compose:
 
 ### Filament Admin Panel:
 
-* Access the admin panel at `http://localhost:8000/admin`.
+* Access the admin panel at `http://admin.hzk.test` (redirects to `/admin`).
 * Log in with the credentials created by your database seeder (e.g., `php artisan make:filament-user`).
 * Navigate to "Pages" to create and manage your content. Remember to set `type` to "Feature" for pages where you want to add "Featured Links".
 
 ### Astro Frontend:
 
-* Access the frontend at `http://localhost:4321/`. <- defaults to the homepage
-* Navigate to your pages (e.g., `http://localhost:4321/{slug}`). Content updates made in Filament will reflect immediately on page refresh without rebuilding the Astro app.
+* Access the frontend at `http://hzk.test/` (or `http://www.hzk.test/`). <- defaults to the homepage
+* Navigate to your pages (e.g., `http://hzk.test/{slug}`). Content updates made in Filament will reflect immediately on page refresh without rebuilding the Astro app.
+
+---
+
+## ☁️ Deployment
+
+See [`docs/aws/`](docs/aws/README.md) for the EC2 + Docker setup, the upgrade runbook, and wildcard domains/TLS.
 
 ---
 
