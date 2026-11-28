@@ -23,6 +23,8 @@ export interface Page {
   content?: string | null;
   excerpt?: string | null;
   image?: string | null;
+  /** This page's own banner; overrides the site banner from Site settings. */
+  banner?: Asset | null;
   cta_text?: string | null;
   cta_link?: string | null;
   secondary_cta_text?: string | null;

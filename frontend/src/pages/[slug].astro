@@ -24,7 +24,7 @@ const layouts = {
 };
 const Layout = layouts[page?.type as keyof typeof layouts] ?? BasicPageLayout;
 ---
-<Layout title={title} description={description} pageId={page?.id}>
+<Layout title={title} description={description} pageId={page?.id} banner={page?.banner}>
   {page ? (
     <>
       {(!isCollection || page.content) && (

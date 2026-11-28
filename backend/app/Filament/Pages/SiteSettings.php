@@ -3,7 +3,6 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Resources\Assets\Schemas\AssetForm;
-use App\Models\Asset;
 use App\Models\SiteSetting;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
@@ -11,7 +10,6 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\Repeater;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -24,7 +22,6 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
-use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
 /**
@@ -79,7 +76,7 @@ class SiteSettings extends Page
                             ->maxLength(100)
                             ->helperText('Your organisation\'s name. It links to the homepage from the top-left corner.'),
 
-                        static::imageSelect('logo_asset_id', 'logo')
+                        AssetForm::imageSelect('logo_asset_id', 'logo')
                             ->label('Logo')
                             ->helperText('Optional image shown before the site name. A square or wide PNG/SVG with a transparent background works best.'),
                     ]),
@@ -131,7 +128,7 @@ class SiteSettings extends Page
                             ->maxLength(255)
                             ->helperText('A short tagline under the homepage title, e.g. "Serving our community since 1990".'),
 
-                        static::imageSelect('banner_asset_id', 'banner')
+                        AssetForm::imageSelect('banner_asset_id', 'banner')
                             ->label('Banner image')
                             ->helperText('Background picture for the top of the homepage. A wide landscape photo works best.'),
 
@@ -173,7 +170,7 @@ class SiteSettings extends Page
 
                 Section::make('Browser')
                     ->schema([
-                        static::imageSelect('favicon_asset_id', 'favicon')
+                        AssetForm::imageSelect('favicon_asset_id', 'favicon')
                             ->label('Favicon')
                             ->helperText('The small icon in the browser tab. Use a square PNG or ICO image, at least 32×32 pixels.'),
                     ]),
@@ -187,25 +184,6 @@ class SiteSettings extends Page
     protected static function matchingDarkAccent(?string $lightAccent): string
     {
         return filled($lightAccent) ? $lightAccent : SiteSetting::DEFAULT_ACCENT_COLOR;
-    }
-
-    /**
-     * Pick an image from Files & media, or upload a new one.
-     */
-    protected static function imageSelect(string $name, string $relationship): Select
-    {
-        return Select::make($name)
-            ->relationship(
-                $relationship,
-                'title',
-                fn (Builder $query) => $query->where('mime_type', 'like', 'image/%'),
-            )
-            ->searchable()
-            ->preload()
-            ->createOptionForm(AssetForm::fields(imagesOnly: true))
-            ->createOptionModalHeading('Upload a new image')
-            ->createOptionAction(fn (Action $action) => $action
-                ->visible(fn (): bool => (bool) auth()->user()?->can('create', Asset::class)));
     }
 
     public function content(Schema $schema): Schema

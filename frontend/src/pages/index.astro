@@ -10,7 +10,7 @@ const [pages, settings] = await Promise.all([getPages(), siteSettings(Astro.loca
 const homepage = pages.find((page) => page.homepage === true);
 const description = settings.subtitle || (homepage?.content ? excerpt(homepage.content) : null);
 ---
-<HomepageLayout title={homepage?.title} description={description} banner={settings.banner}>
+<HomepageLayout title={homepage?.title} description={description} banner={homepage?.banner ?? settings.banner}>
   <Fragment slot="main-content">
     <h1 class="text-5xl leading-[1.05] tracking-tight text-white sm:text-6xl lg:text-7xl">
       {homepage?.title}

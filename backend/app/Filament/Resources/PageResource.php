@@ -163,6 +163,16 @@ class PageResource extends Resource
                 PageFields::content()
                     ->label(fn (Get $get) => $get('type') === PageTypesEnum::COLLECTION->value ? 'Collection Intro Text' : 'Page Content'),
 
+                Section::make('Banner')
+                    ->description('Picture behind the page title. Overrides the site banner from Site settings for this page only, and shows even if the site banner is set to the homepage only.')
+                    ->collapsible()
+                    ->schema([
+                        AssetForm::imageSelect('banner_asset_id', 'banner')
+                            ->label('Banner image')
+                            ->placeholder('Use the site banner')
+                            ->helperText('Leave empty to use the site banner settings. A wide landscape photo works best.'),
+                    ]),
+
                 Section::make('Attachments')
                     ->description('Pictures, files and documents listed at the bottom of the page.')
                     ->collapsible()

@@ -2,22 +2,24 @@
 import BaseLayout from './BaseLayout.astro';
 import Container from '../components/Layout/Container.astro';
 import PageHeader from '../components/Layout/PageHeader.astro';
-import { getFeaturedLinks } from '../lib/api';
+import { getFeaturedLinks, type Asset } from '../lib/api';
 
 interface Props {
   title: string;
   description?: string | null;
   pageId?: number;
+  /** Page's own banner, overriding the site banner. */
+  banner?: Asset | null;
 }
 
-const { title, description, pageId } = Astro.props;
+const { title, description, pageId, banner } = Astro.props;
 
 const featuredLinks = Number.isInteger(pageId) ? await getFeaturedLinks(pageId!) : [];
 ---
 
 <BaseLayout title={title} description={description}>
   {featuredLinks.length > 0 ? (
-    <PageHeader title={title}>
+    <PageHeader title={title} banner={banner}>
       <ul class="flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:flex-wrap sm:items-center">
         {featuredLinks.map((link) => (
           <li>
@@ -39,7 +41,7 @@ const featuredLinks = Number.isInteger(pageId) ? await getFeaturedLinks(pageId!)
       </ul>
     </PageHeader>
   ) : (
-    <PageHeader title={title} />
+    <PageHeader title={title} banner={banner} />
   )}
 
   <Container class="py-10 sm:py-14 lg:py-16">

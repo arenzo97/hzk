@@ -1,16 +1,20 @@
 ---
-// Title band at the top of inner pages. Shows the Site settings banner when
-// "Show the banner on every page" is on; otherwise a static gradient (no image).
+// Title band at the top of inner pages. Shows, in order of preference: the page's
+// own banner, the Site settings banner (when "Show the banner on every page" is on),
+// or a static gradient (no image).
 import Container from './Container.astro';
-import { siteSettings } from '../../lib/api';
+import { siteSettings, type Asset } from '../../lib/api';
 
 interface Props {
   title: string;
+  /** The page's own banner; overrides the site banner. */
+  banner?: Asset | null;
 }
 
-const { title } = Astro.props;
-const { banner, banner_on_all_pages } = await siteSettings(Astro.locals);
-const showBanner = Boolean(banner && banner_on_all_pages);
+const { title, banner: pageBanner } = Astro.props;
+const settings = await siteSettings(Astro.locals);
+const banner = pageBanner ?? (settings.banner_on_all_pages ? settings.banner : null);
+const showBanner = Boolean(banner);
 ---
 
 <section
