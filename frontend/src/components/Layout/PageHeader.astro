@@ -1,0 +1,23 @@
+---
+// Title band at the top of inner pages. A static gradient: no images, filters or animation.
+import Container from './Container.astro';
+
+interface Props {
+  title: string;
+}
+
+const { title } = Astro.props;
+---
+
+<section class="border-b border-line bg-[radial-gradient(120%_120%_at_0%_0%,--alpha(var(--color-background-light)/70%)_0%,transparent_55%),radial-gradient(90%_120%_at_100%_100%,--alpha(var(--color-primary)/10%)_0%,transparent_60%)]">
+  <Container>
+    <div class="mx-auto max-w-4xl py-12 text-center sm:py-16 lg:py-20">
+      <h1 class="text-4xl leading-[1.1] tracking-tight sm:text-5xl lg:text-6xl">{title}</h1>
+      {Astro.slots.has('default') && (
+        <div class="mt-5 text-muted">
+          <slot />
+        </div>
+      )}
+    </div>
+  </Container>
+</section>

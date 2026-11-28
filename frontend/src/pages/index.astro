@@ -9,55 +9,47 @@ import { getPages, getSettings, excerpt } from '../lib/api';
 const [pages, settings] = await Promise.all([getPages(), getSettings()]);
 const homepage = pages.find((page) => page.homepage === true);
 const description = settings.subtitle || (homepage?.content ? excerpt(homepage.content) : null);
-const outlineClass = settings.banner
-  ? 'bg-white/10 text-white border-white/70 hover:bg-white/20 backdrop-blur-xs'
-  : 'bg-white/10 text-gray-700 border-gray-300 hover:bg-gray-100 hover:text-gray-900 backdrop-blur-xs';
 ---
 <HomepageLayout title={homepage?.title} description={description} banner={settings.banner}>
   <Fragment slot="main-content">
-    <div class="relative z-10 max-w-4xl mx-auto text-center px-4 sm:px-6 lg:px-8">
-      <h1 class="text-4xl md:text-6xl font-black leading-tight mb-4 animate-fade-in-down">
-        {homepage?.title}
-      </h1>
-      {settings.subtitle && (
-        <p class="text-xl md:text-2xl opacity-90 mb-8 animate-fade-in animation-delay-200">
-          {settings.subtitle}
-        </p>
-      )}
-      <div class="flex flex-wrap justify-center gap-4 animate-fade-in animation-delay-400">
+    <h1 class="text-5xl leading-[1.05] tracking-tight text-white sm:text-6xl lg:text-7xl">
+      {homepage?.title}
+    </h1>
+    {settings.subtitle && (
+      <p class="mx-auto mt-6 max-w-2xl text-lg text-pretty text-white/85 sm:text-xl">
+        {settings.subtitle}
+      </p>
+    )}
+    {((homepage?.cta_text && homepage.cta_link) || (homepage?.secondary_cta_text && homepage.secondary_cta_link)) && (
+      <div class="mt-10 flex flex-col justify-center gap-3 sm:flex-row">
         {homepage?.cta_text && homepage.cta_link && (
-          <Button href={homepage.cta_link} variant="primary" size="lg">
+          <Button href={homepage.cta_link} variant="light" size="lg">
             {homepage.cta_text}
           </Button>
         )}
         {homepage?.secondary_cta_text && homepage.secondary_cta_link && (
-          <Button
-            href={homepage.secondary_cta_link}
-            variant="outline"
-            size="lg"
-            class={outlineClass}
-          >
+          <Button href={homepage.secondary_cta_link} variant="outline-light" size="lg">
             {homepage.secondary_cta_text}
           </Button>
         )}
       </div>
-    </div>
+    )}
   </Fragment>
 
   <Highlights highlights={settings.highlights} />
 
-  <section class="py-16">
-    <Container>
-      {homepage?.content ? (
-        <article class="max-w-4xl mx-auto">
-          <div class="prose prose-xl max-w-none text-gray-800 leading-relaxed card p-8">
+  <Container class="pt-4 pb-16 sm:pb-24">
+    {homepage?.content ? (
+      <article class="mx-auto max-w-3xl">
+        <div class="card px-5 py-8 sm:px-10 sm:py-12">
+          <div class="content">
             <Fragment set:html={homepage.content} />
           </div>
-          <Attachments assets={homepage.assets} />
-        </article>
-      ) : (
-        <p class="text-center text-gray-700 text-lg">No content to display for the homepage.</p>
-      )}
-    </Container>
-  </section>
+        </div>
+        <Attachments assets={homepage.assets} />
+      </article>
+    ) : (
+      <p class="text-center text-lg text-muted">No content to display for the homepage.</p>
+    )}
+  </Container>
 </HomepageLayout>

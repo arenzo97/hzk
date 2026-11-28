@@ -15,27 +15,32 @@ const description = entry?.excerpt || (entry?.content ? excerpt(entry.content) :
 const published = formatDate(entry?.published_at);
 ---
 <BasicPageLayout title={title} description={description}>
+  {entry && (published || entry.author) && (
+    <p slot="header" class="flex flex-wrap items-center justify-center gap-x-2 text-sm font-medium">
+      {published && <time datetime={entry.published_at!}>{published}</time>}
+      {published && entry.author && <span aria-hidden="true">·</span>}
+      {entry.author && <span>{entry.author}</span>}
+    </p>
+  )}
+
+  <p class="mx-auto mb-6 max-w-3xl">
+    <a href={`/${slug}`} class="inline-flex min-h-11 items-center gap-1.5 font-medium text-primary hover:text-primary-hover">
+      <span aria-hidden="true">←</span> Back
+    </a>
+  </p>
+
   {entry ? (
-    <article class="w-full max-w-4xl mx-auto card">
-      {entry.image && <img src={entry.image} alt="" class="aspect-video w-full object-cover" />}
-      <div class="p-8">
-        {(published || entry.author) && (
-          <p class="mb-6 text-gray-500 animate-fade-in">
-            {published && <time datetime={entry.published_at!}>{published}</time>}
-            {published && entry.author && ' · '}
-            {entry.author}
-          </p>
-        )}
-        <div class="prose prose-xl max-w-none text-gray-700 leading-relaxed animate-fade-in animation-delay-200">
+    <article class="card mx-auto w-full max-w-3xl">
+      {entry.image && (
+        <img src={entry.image} alt="" width="1280" height="720" decoding="async" fetchpriority="high" class="aspect-video w-full object-cover" />
+      )}
+      <div class="px-5 py-8 sm:px-10 sm:py-12">
+        <div class="content">
           <Fragment set:html={entry.content} />
         </div>
       </div>
     </article>
   ) : (
-    <p class="text-red-600 text-lg text-center">This post could not be loaded or was not found.</p>
+    <p class="text-center text-lg text-muted">This post could not be loaded or was not found.</p>
   )}
-
-  <p class="mt-10 text-center">
-    <a href={`/${slug}`} class="font-medium text-primary hover:underline">← Back</a>
-  </p>
 </BasicPageLayout>

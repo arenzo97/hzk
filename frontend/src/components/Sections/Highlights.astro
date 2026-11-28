@@ -10,18 +10,16 @@ const { highlights = [] } = Astro.props;
 ---
 
 {highlights.length > 0 && (
-  <section class="py-12" aria-labelledby="highlights-heading">
+  <section class="pt-4 pb-10 sm:pb-12" aria-labelledby="highlights-heading">
     <Container>
       <h2 id="highlights-heading" class="sr-only">Highlights</h2>
-      <ul class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {highlights.map((highlight, index) => (
-          <li
-            class="card p-6 border-t-4 border-primary animate-fade-in-up"
-            style={`animation-delay: ${index * 100}ms`}
-          >
-            <h3 class="text-xl md:text-2xl text-dark mb-2">{highlight.title}</h3>
+      <ul class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-4 sm:gap-6">
+        {highlights.map((highlight) => (
+          <li class="card relative p-6 sm:p-7">
+            <span class="absolute inset-x-0 top-0 h-1 bg-linear-to-r from-primary to-primary-light" aria-hidden="true"></span>
+            <h3 class="mb-2 text-xl md:text-2xl">{highlight.title}</h3>
             {highlight.description && (
-              <p class="text-gray-700 leading-relaxed whitespace-pre-line">{highlight.description}</p>
+              <p class="leading-relaxed whitespace-pre-line text-muted">{highlight.description}</p>
             )}
           </li>
         ))}

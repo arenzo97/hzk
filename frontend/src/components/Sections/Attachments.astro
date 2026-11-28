@@ -17,21 +17,26 @@ const extension = (asset: Asset) =>
 ---
 
 {assets.length > 0 && (
-  <section class={`w-full max-w-4xl mx-auto mt-10 card p-8 ${className}`} aria-labelledby="attachments-heading">
-    <h2 id="attachments-heading" class="text-2xl font-bold text-gray-800 mb-6">Attachments</h2>
+  <section class={`card mx-auto mt-8 w-full max-w-3xl px-5 py-8 sm:px-10 sm:py-10 ${className}`} aria-labelledby="attachments-heading">
+    <h2 id="attachments-heading" class="mb-6 text-2xl">Attachments</h2>
 
     {images.length > 0 && (
-      <ul class="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-8">
+      <ul class="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         {images.map((image) => (
           <li>
             <a href={image.url} target="_blank" rel="noopener" class="group block">
-              <img
-                src={image.url}
-                alt={image.alt_text ?? image.title}
-                loading="lazy"
-                class="aspect-square w-full object-cover rounded-xl shadow-md transition-transform group-hover:scale-[1.02]"
-              />
-              <span class="block mt-2 text-sm text-gray-700">{image.title}</span>
+              <span class="block overflow-hidden rounded-xl bg-canvas">
+                <img
+                  src={image.url}
+                  alt={image.alt_text ?? image.title}
+                  loading="lazy"
+                  decoding="async"
+                  width="400"
+                  height="400"
+                  class="aspect-square w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                />
+              </span>
+              <span class="mt-2 block text-sm text-muted">{image.title}</span>
             </a>
           </li>
         ))}
@@ -43,25 +48,31 @@ const extension = (asset: Asset) =>
         {item.kind === 'audio' ? (
           <audio controls preload="none" src={item.url} class="w-full" />
         ) : (
-          <video controls preload="metadata" src={item.url} class="w-full rounded-xl" />
+          <video controls preload="none" src={item.url} class="aspect-video w-full rounded-xl bg-ink" />
         )}
-        <figcaption class="mt-2 text-sm text-gray-700">{item.title}</figcaption>
+        <figcaption class="mt-2 text-sm text-muted">{item.title}</figcaption>
       </figure>
     ))}
 
     {files.length > 0 && (
-      <ul class="divide-y divide-gray-200">
+      <ul class="space-y-2">
         {files.map((file) => (
-          <li class="flex items-center justify-between gap-4 py-3">
-            <div class="min-w-0">
-              <a href={file.url} target="_blank" rel="noopener" class="font-medium text-primary hover:underline break-words">
-                {file.title}
-              </a>
-              {file.description && <p class="text-sm text-gray-600">{file.description}</p>}
-            </div>
-            <span class="shrink-0 text-xs text-gray-500 uppercase tracking-wide">
-              {[extension(file), fileSize(file.size)].filter(Boolean).join(' · ')}
-            </span>
+          <li>
+            <a
+              href={file.url}
+              target="_blank"
+              rel="noopener"
+              class="group flex items-center gap-4 rounded-xl p-3 ring-1 ring-line transition-colors hover:bg-canvas hover:ring-primary/30"
+            >
+              <span class="flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-[0.65rem] font-bold tracking-wide text-primary">
+                {extension(file).slice(0, 4) || 'FILE'}
+              </span>
+              <span class="min-w-0 grow">
+                <span class="block font-medium break-words text-ink group-hover:text-primary">{file.title}</span>
+                {file.description && <span class="block text-sm text-muted">{file.description}</span>}
+              </span>
+              {file.size ? <span class="shrink-0 text-xs text-muted">{fileSize(file.size)}</span> : null}
+            </a>
           </li>
         ))}
       </ul>

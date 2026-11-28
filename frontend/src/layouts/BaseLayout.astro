@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import headingFont from '@fontsource-variable/playfair-display/files/playfair-display-latin-wght-normal.woff2?url';
 import Header from '../components/Layout/Header.astro';
 import Footer from '../components/Layout/Footer.astro';
 import { getSettings } from '../lib/api';
@@ -15,25 +16,32 @@ const pageDescription = description || 'A welcoming church community.';
 const { favicon } = await getSettings();
 ---
 <!doctype html>
-<html lang="en">
+<html lang="en-GB">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0e7c7b" />
+  <meta name="color-scheme" content="light" />
   {favicon
     ? <link rel="icon" type={favicon.mime_type ?? undefined} href={favicon.url} />
     : <link rel="icon" type="image/svg+xml" href="/favicon.svg" />}
   <meta name="generator" content={Astro.generator} />
   <title>{pageTitle}</title>
   <meta name="description" content={pageDescription} />
-
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap" rel="stylesheet" />
+  <!-- Self-hosted heading font: one small Latin file, no third-party request. -->
+  <link rel="preload" href={headingFont} as="font" type="font/woff2" crossorigin />
 </head>
-<body class="min-h-screen flex flex-col font-sans">
+<body class="min-h-dvh flex flex-col font-sans">
+  <a
+    href="#main"
+    class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-ink focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+  >
+    Skip to content
+  </a>
+
   <Header />
 
-  <main class="grow">
+  <main id="main" class="grow">
     <slot />
   </main>
 

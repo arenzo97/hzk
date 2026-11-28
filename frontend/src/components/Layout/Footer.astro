@@ -1,7 +1,12 @@
 ---
-
+import Logo from './Logo.astro';
 ---
-<footer class="mt-auto text-dark text-sm py-8 px-4 sm:px-6 lg:px-8 text-center">
-  <p>&copy; {new Date().getFullYear()} JLWC. All rights reserved.</p>
-  <p class="mt-2">Built with Astro and Tailwind CSS</p>
+<footer class="mt-auto bg-dark text-white/75">
+  <div class="mx-auto flex max-w-6xl flex-col items-center gap-4 px-4 py-10 text-center text-sm sm:flex-row sm:justify-between sm:px-6 sm:text-left lg:px-8">
+    <Logo inverted />
+    <div class="space-y-1">
+      <p>&copy; {new Date().getFullYear()} JLWC. All rights reserved.</p>
+      <p class="text-white/50">Built with Astro and Tailwind CSS</p>
+    </div>
+  </div>
 </footer>

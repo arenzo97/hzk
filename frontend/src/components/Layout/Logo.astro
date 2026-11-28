@@ -1,0 +1,21 @@
+---
+interface Props {
+  class?: string;
+  /** Use on dark backgrounds. */
+  inverted?: boolean;
+}
+
+const { class: className = '', inverted = false } = Astro.props;
+---
+
+<a href="/" class={`group inline-flex items-center gap-2.5 rounded-lg ${className}`} aria-label="JLWC home">
+  <svg class="size-9 shrink-0 transition-transform duration-200 group-hover:-rotate-6" viewBox="0 0 32 32" aria-hidden="true">
+    <rect width="32" height="32" rx="9" fill={inverted ? '#ffffff' : '#0e7c7b'} />
+    <path
+      d="M16 5.5c-.3 0-.6.2-.8.5C13 9.3 9 14.6 9 19a7 7 0 0 0 14 0c0-4.4-4-9.7-6.2-13-.2-.3-.5-.5-.8-.5Z"
+      fill={inverted ? '#0e7c7b' : '#ffffff'}
+    />
+    <path d="M13.2 19.6a3 3 0 0 0 2.8 2.9" fill="none" stroke="#17bebb" stroke-width="1.6" stroke-linecap="round" />
+  </svg>
+  <span class:list={['font-serif text-2xl font-bold tracking-tight', inverted ? 'text-white' : 'text-ink']}>JLWC</span>
+</a>
