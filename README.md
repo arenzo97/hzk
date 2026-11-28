@@ -36,7 +36,7 @@ The project is organized into distinct services managed by Docker Compose:
 
 * `backend/`: Contains the Laravel application, including:
     * Filament Admin Panel
-    * API endpoints for pages (`/api/pages`), featured links (`/api/pages/{id}/featured`) and collection posts (`/api/pages/{slug}/entries`, `/api/pages/{slug}/entries/{entry}`).
+    * API endpoints for pages (`/api/pages`), featured links (`/api/pages/{id}/featured`) and collection posts (`/api/pages/{slug}/entries`, `/api/pages/{slug}/entries/{entry}`) and organisation settings (`/api/settings`).
     * Database migrations and models (`Page`, `FeaturedLink`).
 * `frontend/`: Contains the Astro application, including:
     * `src/pages/[slug].astro`: The dynamic route for rendering individual pages.
@@ -62,6 +62,8 @@ The project is organized into distinct services managed by Docker Compose:
     * A **Repeater field** on "feature" type pages allows administrators to add multiple "Featured Links".
     * Each featured link has an **internal name, a public-facing label, and a URL**.
       
+* **Site Settings** (Settings → Site settings): organisation-wide homepage subtitle, highlights (up to 6 cards), banner image and favicon. Images are picked from, or uploaded to, Files & media. Access needs the `View:SiteSettings` Shield permission.
+
 ### 2. Astro Frontend (SSR)
 
 * **Dynamic Page Routing**: The `src/pages/[slug].astro` route handles all content pages dynamically.
