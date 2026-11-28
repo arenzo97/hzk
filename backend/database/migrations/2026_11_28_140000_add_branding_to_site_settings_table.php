@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Site identity (name, logo, footer text, accent colours), so nothing is hard-coded in the frontend.
+     * Site identity (name, logo, footer text, accent colours, banner placement), so nothing is hard-coded in the frontend.
      */
     public function up(): void
     {
@@ -28,14 +28,18 @@ return new class extends Migration
                 ->comment('Accent colour (hex, e.g. #4b1d3f) for light mode: footer and hero glow');
             $table->string('accent_color_dark', 7)
                 ->nullable()
-                ->comment('Accent colour (hex) used when the visitor\'s device is in dark mode');        });
+                ->comment('Accent colour (hex) used when the visitor\'s device is in dark mode');
+            $table->boolean('banner_on_all_pages')
+                ->default(false)
+                ->comment('Show the banner image behind every page title, not just the homepage');
+        });
     }
 
     public function down(): void
     {
         Schema::table('site_settings', function (Blueprint $table) {
             $table->dropConstrainedForeignId('logo_asset_id');
-            $table->dropColumn(['site_name', 'footer_text', 'accent_color', 'accent_color_dark']);
+            $table->dropColumn(['site_name', 'footer_text', 'accent_color', 'accent_color_dark', 'banner_on_all_pages']);
         });
     }
 };

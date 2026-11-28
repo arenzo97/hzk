@@ -1,20 +1,45 @@
 ---
-// Title band at the top of inner pages. A static gradient: no images, filters or animation.
+// Title band at the top of inner pages. Shows the Site settings banner when
+// "Show the banner on every page" is on; otherwise a static gradient (no image).
 import Container from './Container.astro';
+import { siteSettings } from '../../lib/api';
 
 interface Props {
   title: string;
 }
 
 const { title } = Astro.props;
+const { banner, banner_on_all_pages } = await siteSettings(Astro.locals);
+const showBanner = Boolean(banner && banner_on_all_pages);
 ---
 
-<section class="border-b border-line bg-[radial-gradient(120%_120%_at_0%_0%,--alpha(var(--color-background-light)/70%)_0%,transparent_55%),radial-gradient(90%_120%_at_100%_100%,--alpha(var(--color-primary)/10%)_0%,transparent_60%)]">
+<section
+  class:list={[
+    'relative isolate overflow-hidden',
+    showBanner
+      ? 'bg-accent text-white'
+      : 'border-b border-line bg-[radial-gradient(120%_120%_at_0%_0%,--alpha(var(--color-background-light)/70%)_0%,transparent_55%),radial-gradient(90%_120%_at_100%_100%,--alpha(var(--color-primary)/10%)_0%,transparent_60%)]',
+  ]}
+>
+  {showBanner && banner && (
+    <>
+      <img
+        src={banner.url}
+        alt={banner.alt_text ?? ''}
+        decoding="async"
+        fetchpriority="high"
+        class="absolute inset-0 -z-10 size-full object-cover"
+      />
+      {/* Same brand-tinted scrim as the homepage, so the title stays readable over any photo. */}
+      <div class="absolute inset-0 -z-10 bg-linear-to-b from-accent/75 via-accent/55 to-hero/75" aria-hidden="true"></div>
+    </>
+  )}
+
   <Container>
     <div class="mx-auto max-w-4xl py-12 text-center sm:py-16 lg:py-20">
-      <h1 class="text-4xl leading-[1.1] tracking-tight sm:text-5xl lg:text-6xl">{title}</h1>
+      <h1 class:list={['text-4xl leading-[1.1] tracking-tight sm:text-5xl lg:text-6xl', { 'text-white': showBanner }]}>{title}</h1>
       {Astro.slots.has('default') && (
-        <div class="mt-5 text-muted">
+        <div class:list={['mt-5', showBanner ? 'text-white/85' : 'text-muted']}>
           <slot />
         </div>
       )}

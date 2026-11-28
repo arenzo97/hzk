@@ -14,6 +14,7 @@ use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
@@ -133,6 +134,10 @@ class SiteSettings extends Page
                         static::imageSelect('banner_asset_id', 'banner')
                             ->label('Banner image')
                             ->helperText('Background picture for the top of the homepage. A wide landscape photo works best.'),
+
+                        Toggle::make('banner_on_all_pages')
+                            ->label('Show the banner on every page')
+                            ->helperText('Off: homepage only. On: the banner also appears behind the title of every other page.'),
                     ]),
 
                 Section::make('Highlights')

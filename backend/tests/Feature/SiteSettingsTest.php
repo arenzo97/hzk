@@ -56,6 +56,7 @@ class SiteSettingsTest extends TestCase
                 'accent_color' => null,
                 'accent_color_dark' => null,
                 'banner' => null,
+                'banner_on_all_pages' => false,
                 'favicon' => null,
             ]);
     }
@@ -78,6 +79,7 @@ class SiteSettingsTest extends TestCase
             'accent_color' => '#4b1d3f',
             'accent_color_dark' => '#2e1128',
             'banner_asset_id' => $banner->id,
+            'banner_on_all_pages' => true,
             'favicon_asset_id' => $favicon->id,
         ]);
 
@@ -93,6 +95,7 @@ class SiteSettingsTest extends TestCase
             ->assertJsonPath('banner.id', $banner->id)
             ->assertJsonPath('banner.kind', 'image')
             ->assertJsonPath('banner.url', $banner->url)
+            ->assertJsonPath('banner_on_all_pages', true)
             ->assertJsonPath('favicon.mime_type', 'image/png');
     }
 
@@ -123,6 +126,7 @@ class SiteSettingsTest extends TestCase
                 'accent_color' => '#336699',
                 'accent_color_dark' => '#112233',
                 'banner_asset_id' => $banner->id,
+                'banner_on_all_pages' => true,
                 'favicon_asset_id' => $favicon->id,
             ])
             ->call('save')
@@ -138,6 +142,7 @@ class SiteSettingsTest extends TestCase
         $this->assertSame('#336699', $settings->accent_color);
         $this->assertSame('#112233', $settings->accent_color_dark);
         $this->assertTrue($settings->banner->is($banner));
+        $this->assertTrue($settings->banner_on_all_pages);
         $this->assertTrue($settings->favicon->is($favicon));
     }
 

@@ -29,11 +29,14 @@ class SiteSetting extends Model
         'accent_color',
         'accent_color_dark',
         'banner_asset_id',
+        'banner_on_all_pages',
         'favicon_asset_id',
     ];
 
     protected $casts = [
-        'highlights' => 'array',    ];
+        'highlights' => 'array',
+        'banner_on_all_pages' => 'boolean',
+    ];
 
     public static function current(): static
     {

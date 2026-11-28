@@ -49,6 +49,8 @@ export interface SiteSettings {
   accent_color: string | null;
   accent_color_dark: string | null;
   banner: Asset | null;
+  /** Show the banner behind every page title, not just on the homepage. */
+  banner_on_all_pages: boolean;
   favicon: Asset | null;
 }
 
@@ -94,9 +96,12 @@ export async function apiGet<T>(path: string): Promise<T | null> {
   return null;
 }
 
-const emptySettings: SiteSettings = { site_name: null, logo: null, subtitle: null, highlights: [], footer_text: null, accent_color: null, accent_color_dark: null, banner: null, favicon: null };
+const emptySettings: SiteSettings = { site_name: null, logo: null, subtitle: null, highlights: [], footer_text: null, accent_color: null, accent_color_dark: null, banner: null, banner_on_all_pages: false, favicon: null };
 
 export const getSettings = async () => (await apiGet<SiteSettings>('/settings')) ?? emptySettings;
+
+/** Site settings, fetched at most once per request: pass `Astro.locals`. */
+export const siteSettings = (locals: App.Locals) => (locals.settings ??= getSettings());
 export const getPages = async () => (await apiGet<Page[]>('/pages')) ?? [];
 export const getPage = (slug: string) => apiGet<Page>(`/pages/${encodeURIComponent(slug)}`);
 export const getFeaturedLinks = async (pageId: number) =>

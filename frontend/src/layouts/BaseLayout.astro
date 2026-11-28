@@ -3,7 +3,7 @@ import '../styles/global.css';
 import headingFont from '@fontsource-variable/playfair-display/files/playfair-display-latin-wght-normal.woff2?url';
 import Header from '../components/Layout/Header.astro';
 import Footer from '../components/Layout/Footer.astro';
-import { getSettings } from '../lib/api';
+import { siteSettings } from '../lib/api';
 import { accentCss } from '../lib/theme';
 
 interface Props {
@@ -12,7 +12,7 @@ interface Props {
 }
 
 const { title, description } = Astro.props;
-const { site_name, logo, subtitle, favicon, footer_text, accent_color, accent_color_dark } = await getSettings();
+const { site_name, logo, subtitle, favicon, footer_text, accent_color, accent_color_dark } = await siteSettings(Astro.locals);
 const themeCss = accentCss(accent_color, accent_color_dark);
 const siteName = site_name?.trim() || null;
 // "Page | Site name", or whichever of the two exists.
