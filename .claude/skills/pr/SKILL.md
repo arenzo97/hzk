@@ -28,11 +28,11 @@ Fill in `pull_request_template.md` (repo root) based on what actually changed on
 
 4. **Title** — `<TICKET>: <concise summary>` if there's a ticket ID, otherwise a conventional summary like `feat: add collection pages`.
 
-5. **Show the user the title and filled body and ask for confirmation** before creating anything on GitHub.
+5. **Write the filled body to `pr.md` in the repo root** (overwrite it; it is gitignored), show the user the title and body, and ask for confirmation before creating anything on GitHub. The user may edit `pr.md` directly before confirming.
 
-6. **Create or update the PR** (write the body to a temp file and pass `--body-file`):
-   - No PR yet: if the branch isn't pushed, ask before running `git push -u origin HEAD`; then `gh pr create --base main --title "<title>" --body-file <file>`. Add `--draft` if the user asks.
-   - PR exists: `gh pr edit <number> --title "<title>" --body-file <file>`.
+6. **Create or update the PR** from `pr.md` (re-read it first in case the user edited it):
+   - No PR yet: if the branch isn't pushed, ask before running `git push -u origin HEAD`; then `gh pr create --base main --title "<title>" --body-file pr.md`. Add `--draft` if the user asks.
+   - PR exists: `gh pr edit <number> --title "<title>" --body-file pr.md`.
    - End the PR body with:
      `🤖 Generated with [Claude Code](https://claude.com/claude-code)`
 
