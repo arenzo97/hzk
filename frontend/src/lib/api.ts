@@ -1,6 +1,6 @@
 // Server-side base URL for the Laravel API, read at runtime (API_URL env var).
 // Defaults to the nginx service in docker-compose.
-const API_BASE_URL = (process.env.API_URL || 'http://web:80/api').replace(/\/$/, '');
+export const API_BASE_URL = (process.env.API_URL || 'http://web:80/api').replace(/\/$/, '');
 
 export interface Page {
   id: number;
