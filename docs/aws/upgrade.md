@@ -44,23 +44,44 @@ docker compose version             # needs >= 2.24 for the !reset / !override ta
 
 ### 3. Code and secrets
 
+The repo is public, so the server clones over HTTPS with no key. Production runs from `main`.
+
 ```bash
 sudo mkdir -p /opt/app && sudo chown ubuntu: /opt/app
-git clone https://github.com/<org>/<repo>.git /opt/app
-cd /opt/app && git checkout <release-tag>
-
-cp backend/.env.example backend/.env && chmod 600 backend/.env
+git clone https://github.com/arenzo97/hzk.git /opt/app
+cd /opt/app
+git log --oneline -1
 ```
 
-Edit `backend/.env`: `APP_ENV=production`, `APP_DEBUG=false`, `DB_CONNECTION=pgsql`, a strong
-`DB_PASSWORD`, `SESSION_SECURE_COOKIE=true`. Then create `/opt/app/.env` (read by compose itself):
+Generate one strong database password and keep it in your password manager:
 
-```env
-APP_DOMAIN=example.org
-DB_PASSWORD=<same strong password>
+```bash
+openssl rand -base64 24 | tr -d '/+='
+```
+
+`/opt/app/.env` (read by Docker Compose itself; replace `<db-password>`):
+
+```bash
+cat > /opt/app/.env <<'ENV'
+APP_DOMAIN=jlwc.org.uk
+DB_PASSWORD=<db-password>
 LOCAL_UID=1000
 LOCAL_GID=1000
+ENV
+chmod 600 /opt/app/.env
 ```
+
+`backend/.env` (Laravel). Start from the example and set the production values:
+
+```bash
+cp backend/.env.example backend/.env && chmod 600 backend/.env
+sed -i -e 's/^APP_NAME=.*/APP_NAME="JLWC"/' -e 's/^APP_ENV=.*/APP_ENV=production/' -e 's/^APP_DEBUG=.*/APP_DEBUG=false/' -e 's|^APP_URL=.*|APP_URL=https://admin.jlwc.org.uk|' -e 's/^LOG_LEVEL=.*/LOG_LEVEL=warning/' -e 's/^DB_CONNECTION=.*/DB_CONNECTION=pgsql/' backend/.env
+printf 'SESSION_SECURE_COOKIE=true\nDB_HOST=db\nDB_PORT=5432\nDB_DATABASE=church\nDB_USERNAME=postgres\n' >> backend/.env
+grep -E '^(APP_|DB_|SESSION_SECURE|LOG_LEVEL)' backend/.env
+```
+
+`DB_PASSWORD` doesn't go in `backend/.env`: compose passes it to Laravel and Postgres from
+`/opt/app/.env`. `APP_KEY` stays empty until `php artisan key:generate` in the next step.
 
 ### 4. First start (HTTP only, before the certificate exists)
 
@@ -81,21 +102,22 @@ dc exec backend php artisan make:filament-user          # first admin
 ```
 
 Test before cutover: on your laptop, map the domain to the Elastic IP in `/etc/hosts`
-(`<elastic-ip> example.org www.example.org admin.example.org`) and check
-`http://example.org/` and `http://admin.example.org/up`. Admin login only works after
+(`<elastic-ip> jlwc.org.uk www.jlwc.org.uk admin.jlwc.org.uk`) and check
+`http://jlwc.org.uk/` and `http://admin.jlwc.org.uk/up`. Admin login only works after
 HTTPS is on (secure cookies). Remove the `/etc/hosts` lines afterwards.
 
 ### 5. Cutover: DNS, certificate, TLS
 
-1. In Microsoft DNS, point the `@`, `www` and `admin` A records at the Elastic IP (TTL lowered to
-   300 the day before). Leave MX/TXT/CNAME email records alone. Wait until
-   `dig +short example.org www.example.org admin.example.org` all show the new IP.
+1. In Microsoft 365 DNS (admin centre > Settings > Domains > jlwc.org.uk), set `@` A and `admin` A
+   to the Elastic IP and `www` CNAME to `jlwc.org.uk` (TTL lowered the day before; see the
+   [domain doc](domain-and-wildcards.md#2-dns-records-microsoft-365)). Leave MX/TXT/CNAME email records alone. Wait until
+   `resolvectl query jlwc.org.uk`, `www.jlwc.org.uk` and `admin.jlwc.org.uk` all show the new IP.
 2. Issue the certificate (port 80 must be free, so stop nginx briefly):
 
    ```bash
    sudo mkdir -p /var/www/certbot
    dc stop web
-   sudo docker run --rm -p 80:80 -v /etc/letsencrypt:/etc/letsencrypt certbot/certbot certonly --standalone -d example.org -d www.example.org -d admin.example.org --agree-tos -m <email> --non-interactive
+   sudo docker run --rm -p 80:80 -v /etc/letsencrypt:/etc/letsencrypt certbot/certbot certonly --standalone -d jlwc.org.uk -d www.jlwc.org.uk -d admin.jlwc.org.uk --agree-tos -m <email> --non-interactive
    ```
 3. Switch to the TLS template and start nginx:
 
@@ -176,8 +198,8 @@ stays up while images build.
 dc ps                                                      # all "running"/"healthy"
 dc exec backend php -v | head -1                           # >= 8.4.27 (8.4.28 at time of writing)
 dc exec backend composer audit --locked                    # "No security vulnerability advisories found"
-for h in example.org www.example.org admin.example.org; do printf '%s ' $h; curl -so /dev/null -w '%{http_code}\n' https://$h/; done
-curl -s -o /dev/null -w '%{http_code}\n' https://admin.example.org/up    # 200
+for h in jlwc.org.uk www.jlwc.org.uk admin.jlwc.org.uk; do printf '%s ' $h; curl -so /dev/null -w '%{http_code}\n' https://$h/; done
+curl -s -o /dev/null -w '%{http_code}\n' https://admin.jlwc.org.uk/up    # 200
 dc logs --since 10m backend frontend web | grep -iE 'error|fatal' || echo "no errors"
 ```
 
@@ -213,7 +235,7 @@ What changes on the server compared to the previous version:
 | Composer deps | Laravel 12.74, Filament 4.17, Shield 4.3, symfony/guzzle/commonmark patched | `composer install --no-dev` (in runbook) |
 | Node | `node:18` (EOL) -> `node:22.23.5`; Astro 5 -> 7, Tailwind 3 -> 4 | Rebuild the frontend image |
 | nginx | Config moved to `backend/docker/nginx/templates/` and rendered with `APP_DOMAIN`; host-based routing; listens on 80 (was 8000) | Set `APP_DOMAIN` in `/opt/app/.env`; update security group if you relied on 8000 |
-| Laravel | `/` on the admin host redirects to `/admin`; `APP_URL` is now the admin host | `APP_URL=https://admin.example.org` |
+| Laravel | `/` on the admin host redirects to `/admin`; `APP_URL` is now the admin host | `APP_URL=https://admin.jlwc.org.uk` |
 | Frontend | API base URL from `API_URL` env (default `http://web/api`) | None, unless the API lives elsewhere |
 | DB | Three migrations: `create_permission_tables` (Shield) and `create_redirects_table` are additive. **`edit_users_table_split_names` drops `users.name` without copying it** into `first_name`/`last_name`, and its `down()` can't restore the data | If the server already has users: take the pre-upgrade dump (mandatory), and either fix the migration to copy names first or re-enter names after. On a fresh database it's harmless |
 

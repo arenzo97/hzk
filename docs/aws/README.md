@@ -5,20 +5,20 @@ This folder describes how Hezekiah runs on AWS for the MVP, and how to apply upg
 | Doc | What it covers |
 |---|---|
 | [upgrade.md](upgrade.md) | First-time server setup, the repeatable upgrade runbook, rollback |
-| [domain-and-wildcards.md](domain-and-wildcards.md) | DNS (apex, `www.`, `admin.`, `*.`), TLS certificates incl. wildcard, nginx |
+| [domain-and-wildcards.md](domain-and-wildcards.md) | Microsoft 365 DNS records (apex, `www.`, `admin.`), Let's Encrypt TLS (HTTP-01), nginx |
 
-Throughout, `example.org` stands for the real domain. Replace it.
+The domain is `jlwc.org.uk` (DNS at Microsoft 365).
 
 ## Target architecture
 
 ```
-     DNS (Microsoft):  example.org, www., admin.  ->  Elastic IP
+     DNS (Microsoft):  jlwc.org.uk, www., admin.  ->  Elastic IP
                                         |
                          EC2 t2.micro (Ubuntu 24.04, Docker Compose)
    +--------------------------------------------------------------------+
    |  web (nginx :80/:443, TLS)   <- stands in for an AWS load balancer  |
-   |    example.org, www., *.   -> frontend (Astro SSR, node :4321)       |
-   |    admin.example.org        -> backend  (Laravel/Filament, php-fpm)  |
+   |    jlwc.org.uk, www., *.   -> frontend (Astro SSR, node :4321)       |
+   |    admin.jlwc.org.uk        -> backend  (Laravel/Filament, php-fpm)  |
    |    web (internal only)      -> backend  (frontend's SSR API calls)   |
    |  db (PostgreSQL, not exposed)                                       |
    +--------------------------------------------------------------------+
@@ -27,7 +27,7 @@ Throughout, `example.org` stands for the real domain. Replace it.
 This is the same host-based routing you get locally with `hzk.test` / `www.hzk.test` /
 `admin.hzk.test` (see the root README). The nginx config is one template
 (`backend/docker/nginx/templates/default.conf.template`) rendered with `APP_DOMAIN`, so
-local and AWS differ only by `APP_DOMAIN=hzk.test` vs `APP_DOMAIN=example.org` plus TLS.
+local and AWS differ only by `APP_DOMAIN=hzk.test` vs `APP_DOMAIN=jlwc.org.uk` plus TLS.
 
 Why nginx on the box instead of an Application Load Balancer + ACM: an ALB is a fixed monthly
 cost that's larger than the instance itself at this size. When traffic or uptime needs grow,
