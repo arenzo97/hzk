@@ -28,8 +28,7 @@ return new class extends Migration
                 ->comment('Accent colour (hex, e.g. #4b1d3f) for light mode: footer and hero glow');
             $table->string('accent_color_dark', 7)
                 ->nullable()
-                ->comment('Accent colour (hex) used when the visitor\'s device is in dark mode');
-        });
+                ->comment('Accent colour (hex) used when the visitor\'s device is in dark mode');        });
     }
 
     public function down(): void

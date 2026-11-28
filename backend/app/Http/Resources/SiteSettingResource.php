@@ -30,8 +30,7 @@ class SiteSettingResource extends JsonResource
                 ->values(),
             'footer_text' => $this->footer_text,
             'accent_color' => $this->accent_color,
-            'accent_color_dark' => $this->accent_color_dark,
-            'banner' => $this->banner,
+            'accent_color_dark' => $this->accent_color_dark,            'banner' => $this->banner,
             'favicon' => $this->favicon,
         ];
     }

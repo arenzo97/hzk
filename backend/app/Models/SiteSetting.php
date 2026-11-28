@@ -15,6 +15,11 @@ class SiteSetting extends Model
     /** Six-digit hex colour, e.g. #4b1d3f. */
     public const HEX_COLOR_PATTERN = '/^#[0-9a-fA-F]{6}$/';
 
+    /** Website defaults when no accent is set; keep in sync with --color-accent in frontend/src/styles/global.css. */
+    public const DEFAULT_ACCENT_COLOR = '#4b1d3f';
+
+    public const DEFAULT_ACCENT_COLOR_DARK = '#2e1128';
+
     protected $fillable = [
         'site_name',
         'logo_asset_id',
@@ -28,8 +33,7 @@ class SiteSetting extends Model
     ];
 
     protected $casts = [
-        'highlights' => 'array',
-    ];
+        'highlights' => 'array',    ];
 
     public static function current(): static
     {

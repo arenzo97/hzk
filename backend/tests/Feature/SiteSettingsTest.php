@@ -194,6 +194,60 @@ class SiteSettingsTest extends TestCase
         $this->assertSame('#ABCDEF', SiteSetting::sole()->accent_color);
     }
 
+    public function test_match_box_copies_the_light_accent_into_dark_mode_and_locks_it(): void
+    {
+        SiteSetting::current()->update(['accent_color' => '#4b1d3f', 'accent_color_dark' => '#2e1128']);
+
+        $this->actingAs($this->admin);
+
+        Livewire::test(SiteSettings::class)
+            ->assertSchemaStateSet(['accent_colors_match' => false])
+            ->assertFormFieldEnabled('accent_color_dark')
+            ->fillForm(['accent_colors_match' => true])
+            ->assertSchemaStateSet(['accent_color_dark' => '#4b1d3f'])
+            ->assertFormFieldDisabled('accent_color_dark')
+            ->fillForm(['accent_color' => '#336699'])
+            ->assertSchemaStateSet(['accent_color_dark' => '#336699'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $settings = SiteSetting::sole();
+        $this->assertSame('#336699', $settings->accent_color);
+        $this->assertSame('#336699', $settings->accent_color_dark);
+        $this->assertArrayNotHasKey('accent_colors_match', $settings->getAttributes(), 'The box is not stored.');
+
+        // Reopening the page with matching colours starts with the box ticked.
+        Livewire::test(SiteSettings::class)
+            ->assertSchemaStateSet(['accent_colors_match' => true])
+            ->assertFormFieldDisabled('accent_color_dark')
+            ->fillForm(['accent_colors_match' => false])
+            ->assertFormFieldEnabled('accent_color_dark')
+            ->fillForm(['accent_color_dark' => '#112233'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('#112233', SiteSetting::sole()->accent_color_dark);
+    }
+
+    public function test_match_box_uses_the_default_accent_when_no_light_colour_is_set(): void
+    {
+        $this->actingAs($this->admin);
+
+        Livewire::test(SiteSettings::class)
+            ->fillForm(['accent_colors_match' => true])
+            ->assertSchemaStateSet(['accent_color_dark' => SiteSetting::DEFAULT_ACCENT_COLOR])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $settings = SiteSetting::sole();
+        $this->assertNull($settings->accent_color);
+        $this->assertSame(SiteSetting::DEFAULT_ACCENT_COLOR, $settings->accent_color_dark);
+
+        Livewire::test(SiteSettings::class)
+            ->assertSchemaStateSet(['accent_colors_match' => true])
+            ->assertFormFieldDisabled('accent_color_dark');
+    }
+
     public function test_admin_panel_is_branded_with_the_site_name(): void
     {
         $this->actingAs($this->admin);

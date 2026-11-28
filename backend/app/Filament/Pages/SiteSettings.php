@@ -8,6 +8,7 @@ use App\Models\SiteSetting;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -19,6 +20,8 @@ use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
@@ -52,7 +55,12 @@ class SiteSettings extends Page
     {
         $this->settings = SiteSetting::current();
 
-        $this->form->fill($this->settings->only($this->settings->getFillable()));
+        $this->form->fill([
+            ...$this->settings->only($this->settings->getFillable()),
+            // Not stored: start ticked when both colours are already the same.
+            'accent_colors_match' => static::matchingDarkAccent($this->settings->accent_color)
+                === $this->settings->accent_color_dark,
+        ]);
     }
 
     public function form(Schema $schema): Schema
@@ -76,23 +84,43 @@ class SiteSettings extends Page
                     ]),
 
                 Section::make('Colours')
-                    ->description('Accent colour for the footer and the glow in the homepage banner. The website follows each visitor\'s light or dark mode, so set a colour for both. Leave blank to use the default purple.')
-                    ->columns(2)
+                    ->description('Accent colour for the footer and the glow in the homepage banner. The website follows each visitor\'s light or dark mode. Leave blank to use the default purple.')
                     ->schema([
                         ColorPicker::make('accent_color')
                             ->label('Accent colour (light mode)')
                             ->hex()
                             ->regex(SiteSetting::HEX_COLOR_PATTERN)
                             ->validationMessages(['regex' => 'Use a hex colour like #4b1d3f.'])
-                            ->placeholder('#4b1d3f'),
+                            ->placeholder(SiteSetting::DEFAULT_ACCENT_COLOR)
+                            ->live(onBlur: true)
+                            ->afterStateUpdated(function (Get $get, Set $set, ?string $state): void {
+                                if ($get('accent_colors_match')) {
+                                    $set('accent_color_dark', static::matchingDarkAccent($state));
+                                }
+                            }),
+
+                        // Form-only helper, not stored: copies the light colour into the dark one.
+                        Checkbox::make('accent_colors_match')
+                            ->label('Use the same colour in dark mode')
+                            ->dehydrated(false)
+                            ->live()
+                            ->afterStateUpdated(function (Get $get, Set $set, bool $state): void {
+                                if ($state) {
+                                    $set('accent_color_dark', static::matchingDarkAccent($get('accent_color')));
+                                }
+                            }),
 
                         ColorPicker::make('accent_color_dark')
+                            ->disabled(fn (Get $get): bool => (bool) $get('accent_colors_match'))
+                            ->dehydrated()
                             ->label('Accent colour (dark mode)')
                             ->hex()
                             ->regex(SiteSetting::HEX_COLOR_PATTERN)
                             ->validationMessages(['regex' => 'Use a hex colour like #2e1128.'])
-                            ->placeholder('#2e1128')
-                            ->helperText('Usually a deeper shade of the light-mode colour.'),
+                            ->placeholder(SiteSetting::DEFAULT_ACCENT_COLOR_DARK)
+                            ->helperText(fn (Get $get): string => $get('accent_colors_match')
+                                ? 'Matches the light-mode colour. Untick the box above to change it.'
+                                : 'Usually a deeper shade of the light-mode colour.'),
                     ]),
 
                 Section::make('Homepage')
@@ -148,6 +176,15 @@ class SiteSettings extends Page
     }
 
     /**
+     * Dark-mode accent for "Use the same colour in dark mode". An empty light colour
+     * shows the default purple, so dark mode gets that default too.
+     */
+    protected static function matchingDarkAccent(?string $lightAccent): string
+    {
+        return filled($lightAccent) ? $lightAccent : SiteSetting::DEFAULT_ACCENT_COLOR;
+    }
+
+    /**
      * Pick an image from Files & media, or upload a new one.
      */
     protected static function imageSelect(string $name, string $relationship): Select
@@ -186,7 +223,13 @@ class SiteSettings extends Page
 
     public function save(): void
     {
-        $this->settings->update($this->form->getState());
+        $state = $this->form->getState();
+
+        if ($this->data['accent_colors_match'] ?? false) {
+            $state['accent_color_dark'] = static::matchingDarkAccent($state['accent_color'] ?? null);
+        }
+
+        $this->settings->update($state);
 
         Notification::make()
             ->success()
