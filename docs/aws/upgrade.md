@@ -78,7 +78,6 @@ dc exec backend php artisan storage:link
 dc exec backend php artisan optimize
 dc exec backend php artisan filament:optimize
 dc exec backend php artisan make:filament-user          # first admin
-dc exec backend php artisan db:seed --class=OldSiteRedirectsSeeder --force
 ```
 
 Test before cutover: on your laptop, map the domain to the Elastic IP in `/etc/hosts`
@@ -230,4 +229,3 @@ pinned `php:8.4.x-fpm` tag in `backend/Dockerfile` when PHP announces security r
 * `frontend/Dockerfile`: `dev` target for local compose, `prod` target runs `node dist/server/entry.mjs` as `node`.
 * `backend/docker/nginx/templates-prod/default.conf.template`: TLS, www -> apex, ACME webroot on :80.
 * `backend/docker/php-fpm/zz-tuning.conf`: php-fpm `ondemand`, 4 workers.
-* `backend/database/seeders/OldSiteRedirectsSeeder.php`: short links from the old Wagtail site.

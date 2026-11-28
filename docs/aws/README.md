@@ -74,7 +74,7 @@ Infrastructure (one-off, see [upgrade.md § First-time setup](upgrade.md#first-t
 - [ ] Security group: 80 and 443 open; 22 only from your IP (or use SSM Session Manager and close 22)
 - [ ] DNS (Microsoft): A records for apex, `www` and `admin` -> Elastic IP; MX/TXT left alone ([domain doc](domain-and-wildcards.md))
 - [ ] Let's Encrypt cert (HTTP-01) for apex + `www.` + `admin.`, auto-renewing via webroot
-- [ ] Old site's short links imported: `php artisan db:seed --class=OldSiteRedirectsSeeder --force`
+- [ ] Old site's short links re-entered in Filament > Redirects (list in [old-site/redirects.csv](old-site/redirects.csv), skip the `/` row)
 - [ ] Daily `pg_dump` to S3 and/or EBS snapshots via Data Lifecycle Manager
 - [ ] Old site audit done: [old-site/AUDIT.md](old-site/AUDIT.md)
 
