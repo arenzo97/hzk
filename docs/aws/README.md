@@ -12,9 +12,9 @@ Throughout, `example.org` stands for the real domain. Replace it.
 ## Target architecture
 
 ```
-                 Route 53:  example.org, *.example.org  ->  Elastic IP
+     DNS (Microsoft):  example.org, www., admin.  ->  Elastic IP
                                         |
-                         EC2 (Ubuntu 24.04, Docker Compose)
+                         EC2 t2.micro (Ubuntu 24.04, Docker Compose)
    +--------------------------------------------------------------------+
    |  web (nginx :80/:443, TLS)   <- stands in for an AWS load balancer  |
    |    example.org, www., *.   -> frontend (Astro SSR, node :4321)       |
@@ -49,32 +49,40 @@ A `t3.nano` / `t4g.nano` has **0.5 GiB RAM**. The running stack is roughly:
 That's already at or over 0.5 GiB at rest, and **building images on the box
 (`composer install`, `npm ci`, `astro build`) will run out of memory on a nano**.
 
-Recommendation:
+Chosen: **`t2.micro` (1 GiB, x86_64) in eu-west-2**, the same as the old Wagtail site. It works with:
 
-* **MVP: `t4g.small` (2 GiB)**, or `t4g.micro` (1 GiB) as the minimum, plus a 2 GiB swap file either way.
-* A nano only works if images are built elsewhere (GitHub Actions -> GHCR/ECR) and the box
-  only pulls and runs them, with php-fpm and Postgres tuned down. Treat it as a later
-  optimisation, not the MVP.
-* `t4g` (Graviton, arm64) is cheaper than `t3` for the same size. All base images used here
-  (php, node, nginx, postgres) are multi-arch, so building on the box just works.
+* **A 2 GiB swap file (mandatory).** Building images on the box (`composer install`, `npm ci`,
+  `astro build`) needs it; without swap the build is killed. Builds are slow-ish, but the site
+  stays up while they run (see the upgrade runbook).
+* **The low-memory tuning in `docker-compose.prod.yml`:** php-fpm `ondemand` with 4 workers
+  (`backend/docker/php-fpm/zz-tuning.conf`), Postgres `shared_buffers=64MB`/`max_connections=20`,
+  and node capped at 256 MB heap.
+* **Watching CPU credits.** t2 is burstable; sustained builds spend credits. If the
+  `CPUCreditBalance` metric sits near 0, move to `t3.micro` (same RAM, cheaper credits, unlimited mode).
+* Use the **x86_64** Ubuntu AMI. t2 isn't Graviton; all base images here are multi-arch anyway.
 * Root volume: 20 GiB gp3 (the 8 GiB default fills up with Docker images quickly).
+
+Later options: `t3.small`/`t4g.small` (2 GiB) if memory gets tight, or build images in CI
+(GitHub Actions -> GHCR/ECR) so the box only pulls and runs them.
 
 ## MVP checklist
 
 Infrastructure (one-off, see [upgrade.md § First-time setup](upgrade.md#first-time-setup)):
 
-- [ ] EC2 `t4g.small`, Ubuntu 24.04 LTS, 20 GiB gp3, IAM role for Route 53 cert renewal
+- [ ] EC2 `t2.micro` (eu-west-2), Ubuntu 24.04 LTS x86_64, 20 GiB gp3, 2 GiB swap
 - [ ] Elastic IP attached
 - [ ] Security group: 80 and 443 open; 22 only from your IP (or use SSM Session Manager and close 22)
-- [ ] Route 53 hosted zone with apex + wildcard A records -> Elastic IP ([domain doc](domain-and-wildcards.md))
-- [ ] Wildcard TLS cert for `example.org` + `*.example.org`, auto-renewing
+- [ ] DNS (Microsoft): A records for apex, `www` and `admin` -> Elastic IP; MX/TXT left alone ([domain doc](domain-and-wildcards.md))
+- [ ] Let's Encrypt cert (HTTP-01) for apex + `www.` + `admin.`, auto-renewing via webroot
+- [ ] Old site's short links imported: `php artisan db:seed --class=OldSiteRedirectsSeeder --force`
 - [ ] Daily `pg_dump` to S3 and/or EBS snapshots via Data Lifecycle Manager
+- [ ] Old site audit done: [old-site/AUDIT.md](old-site/AUDIT.md)
 
-Repo changes still needed before the first production deploy (not in the codebase yet):
+Repo changes for the first production deploy:
 
-- [ ] `docker-compose.prod.yml` override: production env, no DB port, no source mounts for the
-      frontend, ports 80/443, restart policies ([snippet](upgrade.md#production-compose-override))
-- [ ] Multi-stage `frontend/Dockerfile` with a `prod` target that runs the built server
-      (`node dist/server/entry.mjs`) instead of `astro dev` ([snippet](upgrade.md#frontend-production-image))
-- [ ] TLS version of the nginx template ([snippet](domain-and-wildcards.md#nginx-with-tls))
+- [x] `docker-compose.prod.yml` override: production env, no DB/frontend ports, built frontend
+      image, ports 80/443, restart policies, low-memory tuning
+- [x] Multi-stage `frontend/Dockerfile`: `dev` (local) and `prod` (`node dist/server/entry.mjs`, non-root)
+- [x] TLS nginx template: `backend/docker/nginx/templates-prod/default.conf.template`
+- [x] PHP `gd` + `opcache` in `backend/Dockerfile`; composer dependencies patched (`composer audit` clean)
 - [ ] Real secrets in `.env` on the server (`APP_KEY`, `DB_PASSWORD`, not the dev `secret`)

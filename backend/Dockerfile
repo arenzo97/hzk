@@ -9,11 +9,18 @@ RUN apt-get update && apt-get install -y \
     curl \
     libzip-dev \
     libicu-dev \
+    libpng-dev \
+    libjpeg62-turbo-dev \
+    libfreetype6-dev \
+    && docker-php-ext-configure gd --with-jpeg --with-freetype \
     && docker-php-ext-install \
         pdo \
         pdo_pgsql \
         zip \
-        intl
+        intl \
+        gd \
+        opcache \
+    && rm -rf /var/lib/apt/lists/*
 
 # Upload limits: assets are capped at 25MB by the app (config/assets.php); PHP gets a
 # little headroom so oversized files get a friendly validation error, not a PHP failure.
