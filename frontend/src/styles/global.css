@@ -1,3 +1,140 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+@plugin '@tailwindcss/typography';
+
+@theme {
+  --color-primary: #0e7c7b; /* Teal - main action colour */
+  --color-primary-hover: #17bebb; /* Verdigris - primary hovers/accents */
+  --color-secondary: #d62246; /* Rusty Red - emphasis, secondary actions */
+  --color-background-light: #d4f4dd; /* Nyanza - light background sections */
+  --color-dark: #4b1d3f; /* Violet JTC - dark backgrounds, main text */
+
+  --font-sans: 'SF Pro Display', 'Helvetica Neue', 'Segoe UI', Roboto, ui-sans-serif, system-ui, sans-serif;
+  --font-serif: 'Playfair Display', Georgia, ui-serif, serif;
+
+  --animate-fade-in: fade-in 1s ease-out both;
+  --animate-fade-in-down: fade-in-down 0.8s ease-out both;
+  --animate-fade-in-up: fade-in-up 0.8s ease-out both;
+  --animate-blob: blob 7s infinite cubic-bezier(0.68, -0.55, 0.27, 1.55);
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes fade-in-down {
+    from { opacity: 0; transform: translateY(-20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fade-in-up {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes blob {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    33% { transform: translate(30px, -50px) scale(1.1); }
+    66% { transform: translate(-20px, 20px) scale(0.9); }
+  }
+}
+
+/* animation-delay helpers (Tailwind's delay-* only affects transitions) */
+@utility animation-delay-* {
+  animation-delay: calc(--value(integer) * 1ms);
+}
+
+:root {
+  --glass-base-bg: rgb(255 255 255 / 0.2);
+  --glass-base-border: rgb(255 255 255 / 0.7);
+  --glass-base-shadow: rgb(31 38 135 / 0.15);
+  --glass-inset-shadow-light: rgb(255 255 255 / 0.4);
+  --liquid-shine-color: rgb(255 255 255 / 0.5);
+}
+
+@layer base {
+  html {
+    @apply scroll-smooth;
+  }
+
+  body {
+    background-color: #f0f8ff;
+    color: #333;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-serif font-bold text-gray-900;
+  }
+  h1 { @apply text-4xl md:text-5xl; }
+  h2 { @apply text-3xl md:text-4xl; }
+  h3 { @apply text-2xl md:text-3xl; }
+  h4 { @apply text-xl md:text-2xl; }
+  h5 { @apply text-lg md:text-xl; }
+  h6 { @apply text-base md:text-lg; }
+
+  /* Accordion styling for <details> blocks in CMS content */
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary svg { transition: transform 0.2s ease; }
+  details[open] > summary svg { transform: rotate(45deg); }
+}
+
+@layer components {
+  .card {
+    @apply overflow-hidden rounded-lg bg-white shadow-md transition-all hover:shadow-lg;
+  }
+
+  .glass-button {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 200px;
+    max-width: 300px;
+    overflow: hidden;
+    border: 1px solid var(--glass-base-border);
+    border-radius: 2rem;
+    background: var(--glass-base-bg);
+    backdrop-filter: blur(8px) saturate(180%);
+    box-shadow:
+      0 8px 32px var(--glass-base-shadow),
+      inset 0 4px 20px var(--glass-inset-shadow-light);
+    transition: all 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .glass-button:hover {
+    animation: glass-pulse 1.5s infinite alternate;
+  }
+
+  .glass-button::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: 2rem;
+    background: linear-gradient(215deg, transparent 30%, var(--liquid-shine-color) 50%, transparent 70%);
+    opacity: 0;
+    transform: translateX(-100%) translateY(-100%) rotate(45deg);
+    transition: opacity 0.5s ease-out, transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .glass-button:hover::after {
+    opacity: 1;
+    transform: translateX(100%) translateY(100%) rotate(45deg);
+  }
+
+  .glass-button:active::after {
+    opacity: 0.5;
+    transform: translateX(0) translateY(0) rotate(45deg);
+    transition: opacity 0.1s ease-out, transform 0.1s ease-in;
+  }
+}
+
+@keyframes glass-pulse {
+  0%, 100% { box-shadow: 0 8px 32px var(--glass-base-shadow), inset 0 4px 20px var(--glass-inset-shadow-light); }
+  50% { box-shadow: 0 10px 38px rgb(31 38 135 / 0.2), inset 0 4px 20px var(--glass-inset-shadow-light); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

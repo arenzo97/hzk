@@ -1,21 +1,12 @@
 ---
-const API_URL = 'http://web:80/api/pages';
+import { getPages } from '../../lib/api';
 
-let pages = [];
-try {
-  const response = await fetch(API_URL);
-  if (response.ok) {
-    pages = await response.json();
-  } else {
-    console.error('Failed to fetch pages for navigation:', response.status, response.statusText);
-  }
-} catch (error) {
-  console.error('Error fetching pages for navigation:', error);
-}
+const navPages = (await getPages()).filter((page) => page.homepage !== true);
+const currentPath = Astro.url.pathname.replace(/\/$/, '');
 ---
 
 <header class="bg-primary text-white shadow-md">
-  <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row justify-between items-center">
+  <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row justify-between items-center" aria-label="Main">
     <div class="flex items-center justify-between w-full sm:w-auto mb-4 sm:mb-0">
       <a href="/" class="text-3xl font-extrabold tracking-tight hover:text-background-light transition-colors duration-200 font-serif">
         JLWC
@@ -23,20 +14,22 @@ try {
     </div>
 
     <div class="w-full sm:w-auto">
-      {pages.length > 0 ? (
+      {navPages.length > 0 ? (
         <ul class="flex flex-col sm:flex-row sm:space-x-8 space-y-3 sm:space-y-0 text-lg font-medium">
-          {pages
-            .filter(page => page.homepage !== true)
-            .map((page) => (
-            <li>
-              <a
-                href={`/${page.slug}`}
-                class="block py-2 px-3 rounded-lg hover:bg-primary hover:text-white transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-primary-hover focus:ring-opacity-50"
-              >
-                {page.title}
-              </a>
-            </li>
-          ))}
+          {navPages.map((page) => {
+            const href = `/${page.slug}`;
+            return (
+              <li>
+                <a
+                  href={href}
+                  aria-current={currentPath === href ? 'page' : undefined}
+                  class="block py-2 px-3 rounded-lg hover:bg-white/10 aria-[current=page]:bg-white/15 transition-colors duration-200 focus:outline-hidden focus:ring-2 focus:ring-primary-hover/50"
+                >
+                  {page.title}
+                </a>
+              </li>
+            );
+          })}
         </ul>
       ) : (
         <p class="text-background-light text-center sm:text-right">No pages available.</p>
