@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Models\SiteSetting;
 use Filament\Http\Middleware\Authenticate;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -32,7 +33,7 @@ class AdminPanelProvider extends PanelProvider
                     ->label('Settings'),
                     
             ])
-            ->brandName('JLWC')
+            ->brandName(fn (): string => SiteSetting::query()->oldest('id')->value('site_name') ?: config('app.name'))
             ->default()
             ->id('admin')
             ->path('admin')

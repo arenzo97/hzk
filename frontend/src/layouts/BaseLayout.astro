@@ -11,9 +11,11 @@ interface Props {
 }
 
 const { title, description } = Astro.props;
-const pageTitle = title || 'JLWC Church';
-const pageDescription = description || 'A welcoming church community.';
-const { favicon } = await getSettings();
+const { site_name, logo, subtitle, favicon, footer_text } = await getSettings();
+const siteName = site_name?.trim() || null;
+// "Page | Site name", or whichever of the two exists.
+const pageTitle = [title, siteName].filter((part, i, parts) => part && parts.indexOf(part) === i).join(' | ');
+const pageDescription = description || subtitle;
 ---
 <!doctype html>
 <html lang="en-GB">
@@ -22,12 +24,10 @@ const { favicon } = await getSettings();
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#0e7c7b" />
   <meta name="color-scheme" content="light" />
-  {favicon
-    ? <link rel="icon" type={favicon.mime_type ?? undefined} href={favicon.url} />
-    : <link rel="icon" type="image/svg+xml" href="/favicon.svg" />}
+  {favicon && <link rel="icon" type={favicon.mime_type ?? undefined} href={favicon.url} />}
   <meta name="generator" content={Astro.generator} />
   <title>{pageTitle}</title>
-  <meta name="description" content={pageDescription} />
+  {pageDescription && <meta name="description" content={pageDescription} />}
   <!-- Self-hosted heading font: one small Latin file, no third-party request. -->
   <link rel="preload" href={headingFont} as="font" type="font/woff2" crossorigin />
 </head>
@@ -39,12 +39,12 @@ const { favicon } = await getSettings();
     Skip to content
   </a>
 
-  <Header />
+  <Header siteName={siteName} logo={logo} />
 
   <main id="main" class="grow">
     <slot />
   </main>
 
-  <Footer />
+  <Footer siteName={siteName} logo={logo} text={footer_text} />
 </body>
 </html>

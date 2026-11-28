@@ -13,8 +13,11 @@ class SiteSetting extends Model
     public const MAX_HIGHLIGHTS = 6;
 
     protected $fillable = [
+        'site_name',
+        'logo_asset_id',
         'subtitle',
         'highlights',
+        'footer_text',
         'banner_asset_id',
         'favicon_asset_id',
     ];
@@ -26,6 +29,11 @@ class SiteSetting extends Model
     public static function current(): static
     {
         return static::query()->oldest('id')->first() ?? static::create();
+    }
+
+    public function logo(): BelongsTo
+    {
+        return $this->belongsTo(Asset::class, 'logo_asset_id');
     }
 
     public function banner(): BelongsTo

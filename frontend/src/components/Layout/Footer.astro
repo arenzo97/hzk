@@ -1,11 +1,22 @@
 ---
 import Logo from './Logo.astro';
+import type { Asset } from '../../lib/api';
+
+interface Props {
+  siteName?: string | null;
+  logo?: Asset | null;
+  /** Copyright line from Site settings; the "© <year>" prefix is added here. */
+  text?: string | null;
+}
+
+const { siteName, logo, text } = Astro.props;
+const copyright = text?.trim() || [siteName, 'All rights reserved.'].filter(Boolean).join('. ');
 ---
 <footer class="mt-auto bg-dark text-white/75">
   <div class="mx-auto flex max-w-6xl flex-col items-center gap-4 px-4 py-10 text-center text-sm sm:flex-row sm:justify-between sm:px-6 sm:text-left lg:px-8">
-    <Logo inverted />
+    <Logo name={siteName} logo={logo} inverted />
     <div class="space-y-1">
-      <p>&copy; {new Date().getFullYear()} JLWC. All rights reserved.</p>
+      <p>&copy; {new Date().getFullYear()} {copyright}</p>
       <p class="text-white/50">Built with Astro and Tailwind CSS</p>
     </div>
   </div>

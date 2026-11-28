@@ -1,21 +1,32 @@
 ---
+// Homepage link in the header/footer. Name and logo come from Site settings.
+import type { Asset } from '../../lib/api';
+
 interface Props {
+  name?: string | null;
+  logo?: Asset | null;
   class?: string;
   /** Use on dark backgrounds. */
   inverted?: boolean;
 }
 
-const { class: className = '', inverted = false } = Astro.props;
+const { name, logo, class: className = '', inverted = false } = Astro.props;
+const label = name?.trim() || null;
 ---
 
-<a href="/" class={`group inline-flex items-center gap-2.5 rounded-lg ${className}`} aria-label="JLWC home">
-  <svg class="size-9 shrink-0 transition-transform duration-200 group-hover:-rotate-6" viewBox="0 0 32 32" aria-hidden="true">
-    <rect width="32" height="32" rx="9" fill={inverted ? '#ffffff' : '#0e7c7b'} />
-    <path
-      d="M16 5.5c-.3 0-.6.2-.8.5C13 9.3 9 14.6 9 19a7 7 0 0 0 14 0c0-4.4-4-9.7-6.2-13-.2-.3-.5-.5-.8-.5Z"
-      fill={inverted ? '#0e7c7b' : '#ffffff'}
+<a href="/" class={`inline-flex min-h-11 items-center gap-2.5 rounded-lg ${className}`} aria-label={label ? `${label} home` : 'Home'}>
+  {logo && (
+    <img
+      src={logo.url}
+      alt=""
+      height="36"
+      decoding="async"
+      class:list={['h-9 w-auto max-w-40 shrink-0 object-contain', { 'rounded-md bg-white p-1': inverted }]}
     />
-    <path d="M13.2 19.6a3 3 0 0 0 2.8 2.9" fill="none" stroke="#17bebb" stroke-width="1.6" stroke-linecap="round" />
-  </svg>
-  <span class:list={['font-serif text-2xl font-bold tracking-tight', inverted ? 'text-white' : 'text-ink']}>JLWC</span>
+  )}
+  {(label || !logo) && (
+    <span class:list={['font-serif text-xl font-bold tracking-tight sm:text-2xl', inverted ? 'text-white' : 'text-ink']}>
+      {label ?? 'Home'}
+    </span>
+  )}
 </a>

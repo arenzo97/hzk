@@ -57,9 +57,9 @@ class AssetTest extends TestCase
 
         Livewire::test(CreateAsset::class)
             ->fillForm([
-                'file_path' => UploadedFile::fake()->image('church-front.jpg', 40, 40),
-                'title' => 'Church front',
-                'alt_text' => 'The front of the church building',
+                'file_path' => UploadedFile::fake()->image('building-front.jpg', 40, 40),
+                'title' => 'Building front',
+                'alt_text' => 'The front of the building',
                 'pages' => [$page->id],
             ])
             ->call('create')
@@ -68,7 +68,7 @@ class AssetTest extends TestCase
         $asset = Asset::sole();
         Storage::disk('public')->assertExists($asset->file_path);
         $this->assertStringStartsWith('assets/', $asset->file_path);
-        $this->assertSame('church-front.jpg', $asset->original_name);
+        $this->assertSame('building-front.jpg', $asset->original_name);
         $this->assertSame('image/jpeg', $asset->mime_type);
         $this->assertGreaterThan(0, $asset->size);
         $this->assertSame($this->admin->id, $asset->uploaded_by);

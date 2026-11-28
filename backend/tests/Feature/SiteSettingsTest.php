@@ -48,8 +48,11 @@ class SiteSettingsTest extends TestCase
         $this->getJson('/api/settings')
             ->assertOk()
             ->assertExactJson([
+                'site_name' => null,
+                'logo' => null,
                 'subtitle' => null,
                 'highlights' => [],
+                'footer_text' => null,
                 'banner' => null,
                 'favicon' => null,
             ]);
@@ -57,23 +60,30 @@ class SiteSettingsTest extends TestCase
 
     public function test_api_returns_saved_settings_with_images(): void
     {
-        $banner = $this->image('Church front');
-        $favicon = $this->image('Logo', 'logo.png');
+        $banner = $this->image('Building front');
+        $favicon = $this->image('Icon', 'icon.png');
+        $logo = $this->image('Logo', 'logo.png');
 
         SiteSetting::current()->update([
-            'subtitle' => 'A welcoming church',
+            'site_name' => 'Example Org',
+            'logo_asset_id' => $logo->id,
+            'subtitle' => 'Serving our community',
             'highlights' => [
-                ['title' => 'Sunday service', 'description' => '10:30am every week'],
+                ['title' => 'Opening hours', 'description' => '9am to 5pm, Monday to Friday'],
                 ['title' => '', 'description' => 'dropped: no title'],
             ],
+            'footer_text' => 'Example Ltd. Registered in England.',
             'banner_asset_id' => $banner->id,
             'favicon_asset_id' => $favicon->id,
         ]);
 
         $this->getJson('/api/settings')
             ->assertOk()
-            ->assertJsonPath('subtitle', 'A welcoming church')
-            ->assertJsonPath('highlights', [['title' => 'Sunday service', 'description' => '10:30am every week']])
+            ->assertJsonPath('site_name', 'Example Org')
+            ->assertJsonPath('logo.id', $logo->id)
+            ->assertJsonPath('subtitle', 'Serving our community')
+            ->assertJsonPath('highlights', [['title' => 'Opening hours', 'description' => '9am to 5pm, Monday to Friday']])
+            ->assertJsonPath('footer_text', 'Example Ltd. Registered in England.')
             ->assertJsonPath('banner.id', $banner->id)
             ->assertJsonPath('banner.kind', 'image')
             ->assertJsonPath('banner.url', $banner->url)
@@ -88,18 +98,22 @@ class SiteSettingsTest extends TestCase
 
     public function test_admin_can_save_settings(): void
     {
-        $banner = $this->image('Church front');
-        $favicon = $this->image('Logo', 'logo.png');
+        $banner = $this->image('Building front');
+        $favicon = $this->image('Icon', 'icon.png');
+        $logo = $this->image('Logo', 'logo.png');
 
         $this->actingAs($this->admin);
 
         Livewire::test(SiteSettings::class)
             ->fillForm([
-                'subtitle' => 'A welcoming church',
+                'site_name' => 'Example Org',
+                'logo_asset_id' => $logo->id,
+                'subtitle' => 'Serving our community',
                 'highlights' => [
-                    ['title' => 'Sunday service', 'description' => '10:30am'],
+                    ['title' => 'Opening hours', 'description' => '9am to 5pm'],
                     ['title' => 'Youth group', 'description' => null],
                 ],
+                'footer_text' => 'Example Ltd. Registered in England.',
                 'banner_asset_id' => $banner->id,
                 'favicon_asset_id' => $favicon->id,
             ])
@@ -108,8 +122,11 @@ class SiteSettingsTest extends TestCase
             ->assertNotified('Settings saved');
 
         $settings = SiteSetting::sole();
-        $this->assertSame('A welcoming church', $settings->subtitle);
-        $this->assertSame(['Sunday service', 'Youth group'], array_column($settings->highlights, 'title'));
+        $this->assertSame('Example Org', $settings->site_name);
+        $this->assertTrue($settings->logo->is($logo));
+        $this->assertSame('Serving our community', $settings->subtitle);
+        $this->assertSame(['Opening hours', 'Youth group'], array_column($settings->highlights, 'title'));
+        $this->assertSame('Example Ltd. Registered in England.', $settings->footer_text);
         $this->assertTrue($settings->banner->is($banner));
         $this->assertTrue($settings->favicon->is($favicon));
     }
@@ -150,9 +167,20 @@ class SiteSettingsTest extends TestCase
         $this->get(SiteSettings::getUrl())->assertOk();
     }
 
+    public function test_admin_panel_is_branded_with_the_site_name(): void
+    {
+        $this->actingAs($this->admin);
+
+        $this->get(SiteSettings::getUrl())->assertSee(config('app.name'));
+
+        SiteSetting::current()->update(['site_name' => 'Example Org']);
+
+        $this->get(SiteSettings::getUrl())->assertSee('Example Org');
+    }
+
     public function test_deleting_the_banner_asset_clears_the_setting(): void
     {
-        $banner = $this->image('Church front');
+        $banner = $this->image('Building front');
         SiteSetting::current()->update(['banner_asset_id' => $banner->id]);
 
         $banner->delete();

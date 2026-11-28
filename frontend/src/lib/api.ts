@@ -38,8 +38,13 @@ export interface Highlight {
 
 /** Organisation-wide settings managed under Settings → Site settings. */
 export interface SiteSettings {
+  /** Organisation name: homepage link text (top left), page titles, footer. */
+  site_name: string | null;
+  logo: Asset | null;
   subtitle: string | null;
   highlights: Highlight[];
+  /** Copyright line for the footer, shown after "© <year>". */
+  footer_text: string | null;
   banner: Asset | null;
   favicon: Asset | null;
 }
@@ -86,7 +91,7 @@ export async function apiGet<T>(path: string): Promise<T | null> {
   return null;
 }
 
-const emptySettings: SiteSettings = { subtitle: null, highlights: [], banner: null, favicon: null };
+const emptySettings: SiteSettings = { site_name: null, logo: null, subtitle: null, highlights: [], footer_text: null, banner: null, favicon: null };
 
 export const getSettings = async () => (await apiGet<SiteSettings>('/settings')) ?? emptySettings;
 export const getPages = async () => (await apiGet<Page[]>('/pages')) ?? [];

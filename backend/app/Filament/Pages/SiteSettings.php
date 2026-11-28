@@ -23,8 +23,8 @@ use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
 /**
- * Organisation-wide details for the website: homepage subtitle, highlights,
- * banner image and favicon.
+ * Organisation-wide details for the website: site name and logo, homepage
+ * subtitle, highlights, banner image, footer copyright text and favicon.
  */
 class SiteSettings extends Page
 {
@@ -61,12 +61,25 @@ class SiteSettings extends Page
             ->operation('edit')
             ->statePath('data')
             ->components([
+                Section::make('Identity')
+                    ->description('Shown in the top-left corner of every page, in the footer and in browser tab titles.')
+                    ->schema([
+                        TextInput::make('site_name')
+                            ->label('Site name')
+                            ->maxLength(100)
+                            ->helperText('Your organisation\'s name. It links to the homepage from the top-left corner.'),
+
+                        static::imageSelect('logo_asset_id', 'logo')
+                            ->label('Logo')
+                            ->helperText('Optional image shown before the site name. A square or wide PNG/SVG with a transparent background works best.'),
+                    ]),
+
                 Section::make('Homepage')
                     ->description('Shown at the top of the homepage.')
                     ->schema([
                         TextInput::make('subtitle')
                             ->maxLength(255)
-                            ->helperText('A short tagline under the homepage title, e.g. "A welcoming church in the heart of the city".'),
+                            ->helperText('A short tagline under the homepage title, e.g. "Serving our community since 1990".'),
 
                         static::imageSelect('banner_asset_id', 'banner')
                             ->label('Banner image')
@@ -92,6 +105,16 @@ class SiteSettings extends Page
                             ->collapsible()
                             ->defaultItems(0)
                             ->addActionLabel('Add highlight'),
+                    ]),
+
+                Section::make('Footer')
+                    ->description('Shown at the bottom of every page.')
+                    ->schema([
+                        TextInput::make('footer_text')
+                            ->label('Copyright text')
+                            ->maxLength(255)
+                            ->placeholder('All rights reserved.')
+                            ->helperText('Appears after "©" and the current year, which update automatically. Leave blank to show the site name followed by "All rights reserved."'),
                     ]),
 
                 Section::make('Browser')

@@ -11,7 +11,7 @@ if (!entry) {
 }
 
 const title = entry?.title || 'Page Not Found';
-const description = entry?.excerpt || (entry?.content ? excerpt(entry.content) : 'Post from JLWC.');
+const description = entry?.excerpt || (entry?.content ? excerpt(entry.content) : null);
 const published = formatDate(entry?.published_at);
 ---
 <BasicPageLayout title={title} description={description}>

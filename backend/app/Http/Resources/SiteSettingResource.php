@@ -18,6 +18,8 @@ class SiteSettingResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
+            'site_name' => $this->site_name,
+            'logo' => $this->logo,
             'subtitle' => $this->subtitle,
             'highlights' => collect($this->highlights ?? [])
                 ->map(fn (array $item) => [
@@ -26,6 +28,7 @@ class SiteSettingResource extends JsonResource
                 ])
                 ->filter(fn (array $item) => filled($item['title']))
                 ->values(),
+            'footer_text' => $this->footer_text,
             'banner' => $this->banner,
             'favicon' => $this->favicon,
         ];

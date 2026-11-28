@@ -13,6 +13,6 @@ class SiteSettingController extends Controller
         // Read-only: fall back to empty defaults rather than creating the row on a GET.
         $settings = SiteSetting::query()->oldest('id')->first() ?? new SiteSetting;
 
-        return new SiteSettingResource($settings->load(['banner', 'favicon']));
+        return new SiteSettingResource($settings->load(['logo', 'banner', 'favicon']));
     }
 }
