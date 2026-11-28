@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Site identity shown in the header and footer, so nothing is hard-coded in the frontend.
+     * Site identity (name, logo, footer text, accent colours), so nothing is hard-coded in the frontend.
      */
     public function up(): void
     {
@@ -23,6 +23,12 @@ return new class extends Migration
             $table->string('footer_text')
                 ->nullable()
                 ->comment('Copyright line in the site footer, shown after "© <current year>"');
+            $table->string('accent_color', 7)
+                ->nullable()
+                ->comment('Accent colour (hex, e.g. #4b1d3f) for light mode: footer and hero glow');
+            $table->string('accent_color_dark', 7)
+                ->nullable()
+                ->comment('Accent colour (hex) used when the visitor\'s device is in dark mode');
         });
     }
 
@@ -30,7 +36,7 @@ return new class extends Migration
     {
         Schema::table('site_settings', function (Blueprint $table) {
             $table->dropConstrainedForeignId('logo_asset_id');
-            $table->dropColumn(['site_name', 'footer_text']);
+            $table->dropColumn(['site_name', 'footer_text', 'accent_color', 'accent_color_dark']);
         });
     }
 };

@@ -29,6 +29,8 @@ class SiteSettingResource extends JsonResource
                 ->filter(fn (array $item) => filled($item['title']))
                 ->values(),
             'footer_text' => $this->footer_text,
+            'accent_color' => $this->accent_color,
+            'accent_color_dark' => $this->accent_color_dark,
             'banner' => $this->banner,
             'favicon' => $this->favicon,
         ];

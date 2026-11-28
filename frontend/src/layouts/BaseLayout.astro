@@ -4,6 +4,7 @@ import headingFont from '@fontsource-variable/playfair-display/files/playfair-di
 import Header from '../components/Layout/Header.astro';
 import Footer from '../components/Layout/Footer.astro';
 import { getSettings } from '../lib/api';
+import { accentCss } from '../lib/theme';
 
 interface Props {
   title?: string | null;
@@ -11,7 +12,8 @@ interface Props {
 }
 
 const { title, description } = Astro.props;
-const { site_name, logo, subtitle, favicon, footer_text } = await getSettings();
+const { site_name, logo, subtitle, favicon, footer_text, accent_color, accent_color_dark } = await getSettings();
+const themeCss = accentCss(accent_color, accent_color_dark);
 const siteName = site_name?.trim() || null;
 // "Page | Site name", or whichever of the two exists.
 const pageTitle = [title, siteName].filter((part, i, parts) => part && parts.indexOf(part) === i).join(' | ');
@@ -22,8 +24,11 @@ const pageDescription = description || subtitle;
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#0e7c7b" />
-  <meta name="color-scheme" content="light" />
+  <meta name="color-scheme" content="light dark" />
+  <!-- Browser UI colour matches the header in each mode. -->
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#151c1b" />
+  {themeCss && <style is:inline set:html={themeCss} />}
   {favicon && <link rel="icon" type={favicon.mime_type ?? undefined} href={favicon.url} />}
   <meta name="generator" content={Astro.generator} />
   <title>{pageTitle}</title>
@@ -34,7 +39,7 @@ const pageDescription = description || subtitle;
 <body class="min-h-dvh flex flex-col font-sans">
   <a
     href="#main"
-    class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-ink focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+    class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
   >
     Skip to content
   </a>

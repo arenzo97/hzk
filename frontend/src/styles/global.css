@@ -2,14 +2,21 @@
 @import 'tailwindcss';
 @plugin '@tailwindcss/typography';
 
+/*
+ * Colour tokens. Light-mode values live here; dark-mode values are in the
+ * prefers-color-scheme block below. The accent colours can be overridden from
+ * Site settings (BaseLayout injects them), so treat these as defaults.
+ */
 @theme {
   /* Brand palette */
-  --color-primary: #0e7c7b; /* Teal - main action colour */
-  --color-primary-hover: #0b6362; /* Darker teal - hover on primary surfaces */
+  --color-primary: #0e7c7b; /* Teal - main action colour, links */
+  --color-primary-hover: #0b6362; /* Hover on primary surfaces */
   --color-primary-light: #17bebb; /* Verdigris - accents on dark backgrounds */
+  --color-hero: #0e7c7b; /* Homepage banner background */
   --color-secondary: #d62246; /* Rusty Red - emphasis, secondary actions */
-  --color-background-light: #d4f4dd; /* Nyanza - light background sections */
-  --color-dark: #4b1d3f; /* Violet JTC - dark backgrounds */
+  --color-background-light: #d4f4dd; /* Nyanza - light tint for highlights */
+  --color-accent: #4b1d3f; /* Purple - footer, hero glow (Site settings) */
+  --color-on-accent: #ffffff; /* Text on the accent colour */
 
   /* Neutrals, tinted slightly towards the brand teal */
   --color-surface: #ffffff;
@@ -23,7 +30,26 @@
 }
 
 @layer base {
+  /* Follow the visitor's system light/dark preference. */
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --color-primary: #14918f;
+      --color-primary-hover: #17a5a3;
+      --color-hero: #0b5554;
+      --color-background-light: #163a33;
+      --color-accent: #2e1128;
+      --color-on-accent: #ffffff;
+
+      --color-surface: #151c1b;
+      --color-canvas: #0d1312;
+      --color-ink: #e6edeb;
+      --color-muted: #9aa8a5;
+      --color-line: #26302e;
+    }
+  }
+
   html {
+    color-scheme: light dark;
     @apply scroll-smooth;
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
@@ -79,6 +105,12 @@
     --tw-prose-quotes: var(--color-muted);
     --tw-prose-quote-borders: var(--color-primary);
     --tw-prose-hr: var(--color-line);
+    --tw-prose-counters: var(--color-muted);
+    --tw-prose-bullets: var(--color-muted);
+    --tw-prose-captions: var(--color-muted);
+    --tw-prose-code: var(--color-ink);
+    --tw-prose-th-borders: var(--color-line);
+    --tw-prose-td-borders: var(--color-line);
     overflow-wrap: break-word;
   }
 

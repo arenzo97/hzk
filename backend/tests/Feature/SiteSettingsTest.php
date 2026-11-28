@@ -53,6 +53,8 @@ class SiteSettingsTest extends TestCase
                 'subtitle' => null,
                 'highlights' => [],
                 'footer_text' => null,
+                'accent_color' => null,
+                'accent_color_dark' => null,
                 'banner' => null,
                 'favicon' => null,
             ]);
@@ -73,6 +75,8 @@ class SiteSettingsTest extends TestCase
                 ['title' => '', 'description' => 'dropped: no title'],
             ],
             'footer_text' => 'Example Ltd. Registered in England.',
+            'accent_color' => '#4b1d3f',
+            'accent_color_dark' => '#2e1128',
             'banner_asset_id' => $banner->id,
             'favicon_asset_id' => $favicon->id,
         ]);
@@ -84,6 +88,8 @@ class SiteSettingsTest extends TestCase
             ->assertJsonPath('subtitle', 'Serving our community')
             ->assertJsonPath('highlights', [['title' => 'Opening hours', 'description' => '9am to 5pm, Monday to Friday']])
             ->assertJsonPath('footer_text', 'Example Ltd. Registered in England.')
+            ->assertJsonPath('accent_color', '#4b1d3f')
+            ->assertJsonPath('accent_color_dark', '#2e1128')
             ->assertJsonPath('banner.id', $banner->id)
             ->assertJsonPath('banner.kind', 'image')
             ->assertJsonPath('banner.url', $banner->url)
@@ -114,6 +120,8 @@ class SiteSettingsTest extends TestCase
                     ['title' => 'Youth group', 'description' => null],
                 ],
                 'footer_text' => 'Example Ltd. Registered in England.',
+                'accent_color' => '#336699',
+                'accent_color_dark' => '#112233',
                 'banner_asset_id' => $banner->id,
                 'favicon_asset_id' => $favicon->id,
             ])
@@ -127,6 +135,8 @@ class SiteSettingsTest extends TestCase
         $this->assertSame('Serving our community', $settings->subtitle);
         $this->assertSame(['Opening hours', 'Youth group'], array_column($settings->highlights, 'title'));
         $this->assertSame('Example Ltd. Registered in England.', $settings->footer_text);
+        $this->assertSame('#336699', $settings->accent_color);
+        $this->assertSame('#112233', $settings->accent_color_dark);
         $this->assertTrue($settings->banner->is($banner));
         $this->assertTrue($settings->favicon->is($favicon));
     }
@@ -165,6 +175,23 @@ class SiteSettingsTest extends TestCase
         $this->actingAs($this->admin);
 
         $this->get(SiteSettings::getUrl())->assertOk();
+    }
+
+    public function test_accent_colours_must_be_hex(): void
+    {
+        $this->actingAs($this->admin);
+
+        Livewire::test(SiteSettings::class)
+            ->fillForm(['accent_color' => 'purple', 'accent_color_dark' => 'rgb(0, 0, 0)'])
+            ->call('save')
+            ->assertHasFormErrors(['accent_color' => 'regex', 'accent_color_dark' => 'regex']);
+
+        Livewire::test(SiteSettings::class)
+            ->fillForm(['accent_color' => '#ABCDEF', 'accent_color_dark' => null])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('#ABCDEF', SiteSetting::sole()->accent_color);
     }
 
     public function test_admin_panel_is_branded_with_the_site_name(): void

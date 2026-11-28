@@ -25,7 +25,7 @@ const label = name?.trim() || null;
     />
   )}
   {(label || !logo) && (
-    <span class:list={['font-serif text-xl font-bold tracking-tight sm:text-2xl', inverted ? 'text-white' : 'text-ink']}>
+    <span class:list={['font-serif text-xl font-bold tracking-tight sm:text-2xl', inverted ? 'text-on-accent' : 'text-ink']}>
       {label ?? 'Home'}
     </span>
   )}

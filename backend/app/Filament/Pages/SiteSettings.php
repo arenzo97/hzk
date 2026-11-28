@@ -8,6 +8,7 @@ use App\Models\SiteSetting;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Actions\Action;
+use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -23,8 +24,8 @@ use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
 /**
- * Organisation-wide details for the website: site name and logo, homepage
- * subtitle, highlights, banner image, footer copyright text and favicon.
+ * Organisation-wide details for the website: site name, logo, accent colours,
+ * homepage subtitle, highlights, banner image, footer copyright text and favicon.
  */
 class SiteSettings extends Page
 {
@@ -72,6 +73,26 @@ class SiteSettings extends Page
                         static::imageSelect('logo_asset_id', 'logo')
                             ->label('Logo')
                             ->helperText('Optional image shown before the site name. A square or wide PNG/SVG with a transparent background works best.'),
+                    ]),
+
+                Section::make('Colours')
+                    ->description('Accent colour for the footer and the glow in the homepage banner. The website follows each visitor\'s light or dark mode, so set a colour for both. Leave blank to use the default purple.')
+                    ->columns(2)
+                    ->schema([
+                        ColorPicker::make('accent_color')
+                            ->label('Accent colour (light mode)')
+                            ->hex()
+                            ->regex(SiteSetting::HEX_COLOR_PATTERN)
+                            ->validationMessages(['regex' => 'Use a hex colour like #4b1d3f.'])
+                            ->placeholder('#4b1d3f'),
+
+                        ColorPicker::make('accent_color_dark')
+                            ->label('Accent colour (dark mode)')
+                            ->hex()
+                            ->regex(SiteSetting::HEX_COLOR_PATTERN)
+                            ->validationMessages(['regex' => 'Use a hex colour like #2e1128.'])
+                            ->placeholder('#2e1128')
+                            ->helperText('Usually a deeper shade of the light-mode colour.'),
                     ]),
 
                 Section::make('Homepage')

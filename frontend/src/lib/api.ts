@@ -45,6 +45,9 @@ export interface SiteSettings {
   highlights: Highlight[];
   /** Copyright line for the footer, shown after "© <year>". */
   footer_text: string | null;
+  /** Hex colours, e.g. #4b1d3f. null = use the stylesheet default. */
+  accent_color: string | null;
+  accent_color_dark: string | null;
   banner: Asset | null;
   favicon: Asset | null;
 }
@@ -91,7 +94,7 @@ export async function apiGet<T>(path: string): Promise<T | null> {
   return null;
 }
 
-const emptySettings: SiteSettings = { site_name: null, logo: null, subtitle: null, highlights: [], footer_text: null, banner: null, favicon: null };
+const emptySettings: SiteSettings = { site_name: null, logo: null, subtitle: null, highlights: [], footer_text: null, accent_color: null, accent_color_dark: null, banner: null, favicon: null };
 
 export const getSettings = async () => (await apiGet<SiteSettings>('/settings')) ?? emptySettings;
 export const getPages = async () => (await apiGet<Page[]>('/pages')) ?? [];

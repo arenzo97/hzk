@@ -12,12 +12,17 @@ class SiteSetting extends Model
 {
     public const MAX_HIGHLIGHTS = 6;
 
+    /** Six-digit hex colour, e.g. #4b1d3f. */
+    public const HEX_COLOR_PATTERN = '/^#[0-9a-fA-F]{6}$/';
+
     protected $fillable = [
         'site_name',
         'logo_asset_id',
         'subtitle',
         'highlights',
         'footer_text',
+        'accent_color',
+        'accent_color_dark',
         'banner_asset_id',
         'favicon_asset_id',
     ];

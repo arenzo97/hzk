@@ -12,7 +12,7 @@ const { title, description, banner } = Astro.props;
 ---
 
 <BaseLayout title={title} description={description}>
-  <section class:list={['relative isolate overflow-hidden text-white', banner ? 'bg-dark' : 'bg-primary']}>
+  <section class:list={['relative isolate overflow-hidden text-white', banner ? 'bg-accent' : 'bg-hero']}>
     {banner ? (
       <>
         <img
@@ -23,12 +23,12 @@ const { title, description, banner } = Astro.props;
           class="absolute inset-0 -z-10 size-full object-cover"
         />
         {/* Brand-tinted scrim keeps the title readable over any photo. */}
-        <div class="absolute inset-0 -z-10 bg-linear-to-b from-dark/70 via-dark/45 to-primary/70" aria-hidden="true"></div>
+        <div class="absolute inset-0 -z-10 bg-linear-to-b from-accent/70 via-accent/45 to-hero/70" aria-hidden="true"></div>
       </>
     ) : (
       /* Static layered gradients: rich look, no images, blur filters or running animations. */
       <div
-        class="absolute inset-0 -z-10 bg-[radial-gradient(70%_90%_at_10%_0%,#17bebb_0%,transparent_60%),radial-gradient(60%_80%_at_100%_100%,#4b1d3f_0%,transparent_65%)] opacity-90"
+        class="absolute inset-0 -z-10 bg-[radial-gradient(70%_90%_at_10%_0%,var(--color-primary-light)_0%,transparent_60%),radial-gradient(60%_80%_at_100%_100%,var(--color-accent)_0%,transparent_65%)] opacity-90"
         aria-hidden="true"
       ></div>
     )}
