@@ -1,7 +1,8 @@
 ---
 import BasicPageLayout from '../layouts/BasicPageLayout.astro';
 import FeaturePageLayout from '../layouts/FeaturePageLayout.astro';
-import { getPage, excerpt } from '../lib/api';
+import EntryList from '../components/Sections/EntryList.astro';
+import { getPage, getEntries, excerpt } from '../lib/api';
 
 const { slug = '' } = Astro.params;
 const page = await getPage(slug);
@@ -13,6 +14,10 @@ if (!page) {
 const title = page?.title || 'Page Not Found';
 const description = page?.excerpt || (page?.content ? excerpt(page.content) : 'Content page from JLWC.');
 
+const isCollection = page?.type === 'collection';
+const pageNumber = Math.max(1, Number.parseInt(Astro.url.searchParams.get('page') ?? '1', 10) || 1);
+const entries = isCollection ? await getEntries(slug, pageNumber) : null;
+
 const layouts = {
   feature: FeaturePageLayout,
 };
@@ -20,11 +25,16 @@ const Layout = layouts[page?.type as keyof typeof layouts] ?? BasicPageLayout;
 ---
 <Layout title={title} description={description} pageId={page?.id}>
   {page ? (
-    <article class="w-full max-w-4xl mx-auto card p-8">
-      <div class="prose prose-xl max-w-none text-gray-700 leading-relaxed animate-fade-in animation-delay-200">
-        <Fragment set:html={page.content} />
-      </div>
-    </article>
+    <>
+      {(!isCollection || page.content) && (
+        <article class:list={['w-full max-w-4xl mx-auto card p-8', { 'mb-12': isCollection }]}>
+          <div class="prose prose-xl max-w-none text-gray-700 leading-relaxed animate-fade-in animation-delay-200">
+            <Fragment set:html={page.content} />
+          </div>
+        </article>
+      )}
+      {isCollection && <EntryList entries={entries} basePath={`/${page.slug}`} />}
+    </>
   ) : (
     <p class="text-red-600 text-lg text-center">Page content could not be loaded or was not found.</p>
   )}

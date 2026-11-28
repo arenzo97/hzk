@@ -36,7 +36,7 @@ The project is organized into distinct services managed by Docker Compose:
 
 * `backend/`: Contains the Laravel application, including:
     * Filament Admin Panel
-    * API endpoints for pages (`/api/pages`) and featured links (`/api/pages/{id}/featured`).
+    * API endpoints for pages (`/api/pages`), featured links (`/api/pages/{id}/featured`) and collection posts (`/api/pages/{slug}/entries`, `/api/pages/{slug}/entries/{entry}`).
     * Database migrations and models (`Page`, `FeaturedLink`).
 * `frontend/`: Contains the Astro application, including:
     * `src/pages/[slug].astro`: The dynamic route for rendering individual pages.

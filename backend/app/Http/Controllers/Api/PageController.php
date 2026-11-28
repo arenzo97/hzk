@@ -9,7 +9,8 @@ class PageController extends Controller
 {
     public function index()
     {
-        return Page::where('published', true)
+        return Page::topLevel()
+            ->live()
             ->with('author:id,first_name,last_name') // Include author info
             ->orderBy('sort')
             ->get();
@@ -17,8 +18,9 @@ class PageController extends Controller
 
     public function show(string $slug)
     {
-        return Page::where('slug', $slug)
-            ->where('published', true)
+        return Page::topLevel()
+            ->live()
+            ->where('slug', $slug)
             ->with('author:id,first_name,last_name')
             ->firstOrFail();
     }

@@ -61,7 +61,7 @@ class RedirectForm
                                         return;
                                     }
 
-                                    if (Page::where('slug', ltrim($path, '/'))->exists()) {
+                                    if (Page::pathExists($path)) {
                                         $fail("A page already uses {$path}. Change the page's slug first, or pick another path.");
                                     }
                                 },
