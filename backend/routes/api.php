@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\PageController;
 use App\Http\Controllers\Api\Pages\FeaturedLinkController;
+use App\Http\Controllers\Api\RedirectController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -13,3 +14,5 @@ Route::get('/pages', [PageController::class, 'index']);
 Route::get('/pages/{slug}', [PageController::class, 'show']);
 
 Route::get('/pages/{id}/featured', [FeaturedLinkController::class, 'index']);
+
+Route::get('/redirects/resolve', [RedirectController::class, 'resolve']);

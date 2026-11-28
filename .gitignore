@@ -12,3 +12,6 @@
 /.idea
 /.vscode
 /.phpunit.result.cache
+
+# Claude Code worktrees
+/.claude/worktrees/

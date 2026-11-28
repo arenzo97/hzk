@@ -6,6 +6,7 @@ use App\Enums\PageTypesEnum;
 use App\Filament\Resources\PageResource\Pages;
 use App\Filament\Resources\PageResource\RelationManagers\CollectionsRelationManager;
 use App\Models\Page;
+use App\Models\Redirect;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
@@ -53,7 +54,14 @@ class PageResource extends Resource
 
                         TextInput::make('slug')
                             ->maxLength(255)
-                            ->unique(ignoreRecord: true),
+                            ->unique(ignoreRecord: true)
+                            ->rules([
+                                fn (): \Closure => function (string $attribute, $value, \Closure $fail) {
+                                    if (Redirect::where('source_path', Redirect::normalisePath($value))->exists()) {
+                                        $fail('A redirect already uses /'.ltrim($value, '/').'. Remove the redirect or pick another slug.');
+                                    }
+                                },
+                            ]),
 
                         ToggleButtons::make('homepage')
                             ->label('Homepage')
