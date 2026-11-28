@@ -1,0 +1,7 @@
+# Dependencies are installed inside the image (npm ci); never copy the host's.
+node_modules
+dist
+.astro
+.env
+.env.*
+npm-debug.log*

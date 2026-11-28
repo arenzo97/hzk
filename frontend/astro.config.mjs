@@ -10,6 +10,8 @@ export default defineConfig({
   server: {
     host: true,
     port: 4321,
+    // Served behind nginx as hzk.test / www.hzk.test locally (leading dot = domain + subdomains).
+    allowedHosts: [`.${process.env.APP_DOMAIN || 'hzk.test'}`],
   },
   vite: {
     plugins: [tailwindcss()],
