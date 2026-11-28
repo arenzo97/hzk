@@ -2,6 +2,7 @@
 import HomepageLayout from '../layouts/HomepageLayout.astro';
 import Container from '../components/Layout/Container.astro';
 import Button from '../components/UI/Button.astro';
+import Attachments from '../components/Sections/Attachments.astro';
 import { getPages, excerpt } from '../lib/api';
 
 const homepage = (await getPages()).find((page) => page.homepage === true);
@@ -45,6 +46,7 @@ const description = homepage?.subtitle || (homepage?.content ? excerpt(homepage.
           <div class="prose prose-xl max-w-none text-gray-800 leading-relaxed card p-8">
             <Fragment set:html={homepage.content} />
           </div>
+          <Attachments assets={homepage.assets} />
         </article>
       ) : (
         <p class="text-center text-gray-700 text-lg">No content to display for the homepage.</p>

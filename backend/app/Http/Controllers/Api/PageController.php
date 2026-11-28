@@ -12,6 +12,7 @@ class PageController extends Controller
         return Page::topLevel()
             ->live()
             ->with('author:id,first_name,last_name') // Include author info
+            ->with('assets')
             ->orderBy('sort')
             ->get();
     }
@@ -22,6 +23,7 @@ class PageController extends Controller
             ->live()
             ->where('slug', $slug)
             ->with('author:id,first_name,last_name')
+            ->with('assets')
             ->firstOrFail();
     }
 }

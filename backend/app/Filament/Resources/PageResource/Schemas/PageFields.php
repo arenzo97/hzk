@@ -61,6 +61,7 @@ class PageFields
     {
         return RichEditor::make('content')
             ->fileAttachmentsDirectory('pages')
-            ->fileAttachmentsDisk('public');
+            ->fileAttachmentsDisk('public')
+            ->fileAttachmentsMaxSize(config('assets.max_upload_mb') * 1024);
     }
 }

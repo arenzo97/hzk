@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\Enums\PageTypesEnum;
+use App\Filament\Resources\Assets\Schemas\AssetForm;
 use App\Filament\Resources\PageResource\Pages;
 use App\Filament\Resources\PageResource\RelationManagers\EntriesRelationManager;
 use App\Filament\Resources\PageResource\Schemas\PageFields;
@@ -13,6 +14,7 @@ use Filament\Actions\BulkAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Notifications\Notification;
@@ -160,6 +162,20 @@ class PageResource extends Resource
 
                 PageFields::content()
                     ->label(fn (Get $get) => $get('type') === PageTypesEnum::COLLECTION->value ? 'Collection Intro Text' : 'Page Content'),
+
+                Section::make('Attachments')
+                    ->description('Pictures, files and documents listed at the bottom of the page.')
+                    ->collapsible()
+                    ->schema([
+                        Select::make('assets')
+                            ->label('Files & media')
+                            ->relationship('assets', 'title')
+                            ->multiple()
+                            ->searchable()
+                            ->preload()
+                            ->createOptionForm(AssetForm::fields())
+                            ->createOptionModalHeading('Upload a new file'),
+                    ]),
             ])
             ->columns(1);
     }

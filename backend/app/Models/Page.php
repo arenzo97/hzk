@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use LogicException;
@@ -77,6 +78,16 @@ class Page extends Model
     public function author()
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    /**
+     * Files and media attached to the page, in the order they were attached.
+     */
+    public function assets(): BelongsToMany
+    {
+        return $this->belongsToMany(Asset::class)
+            ->withTimestamps()
+            ->orderBy('asset_page.id');
     }
 
     public function featuredLinks(): HasMany

@@ -1,0 +1,70 @@
+---
+import { fileSize, type Asset } from '../../lib/api';
+
+interface Props {
+  assets?: Asset[];
+  class?: string;
+}
+
+const { assets = [], class: className = '' } = Astro.props;
+
+const images = assets.filter((asset) => asset.kind === 'image');
+const media = assets.filter((asset) => asset.kind === 'audio' || asset.kind === 'video');
+const files = assets.filter((asset) => !['image', 'audio', 'video'].includes(asset.kind));
+
+const extension = (asset: Asset) =>
+  (asset.original_name ?? asset.url).split('.').pop()?.toUpperCase() ?? '';
+---
+
+{assets.length > 0 && (
+  <section class={`w-full max-w-4xl mx-auto mt-10 card p-8 ${className}`} aria-labelledby="attachments-heading">
+    <h2 id="attachments-heading" class="text-2xl font-bold text-gray-800 mb-6">Attachments</h2>
+
+    {images.length > 0 && (
+      <ul class="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-8">
+        {images.map((image) => (
+          <li>
+            <a href={image.url} target="_blank" rel="noopener" class="group block">
+              <img
+                src={image.url}
+                alt={image.alt_text ?? image.title}
+                loading="lazy"
+                class="aspect-square w-full object-cover rounded-xl shadow-md transition-transform group-hover:scale-[1.02]"
+              />
+              <span class="block mt-2 text-sm text-gray-700">{image.title}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    )}
+
+    {media.map((item) => (
+      <figure class="mb-6">
+        {item.kind === 'audio' ? (
+          <audio controls preload="none" src={item.url} class="w-full" />
+        ) : (
+          <video controls preload="metadata" src={item.url} class="w-full rounded-xl" />
+        )}
+        <figcaption class="mt-2 text-sm text-gray-700">{item.title}</figcaption>
+      </figure>
+    ))}
+
+    {files.length > 0 && (
+      <ul class="divide-y divide-gray-200">
+        {files.map((file) => (
+          <li class="flex items-center justify-between gap-4 py-3">
+            <div class="min-w-0">
+              <a href={file.url} target="_blank" rel="noopener" class="font-medium text-primary hover:underline break-words">
+                {file.title}
+              </a>
+              {file.description && <p class="text-sm text-gray-600">{file.description}</p>}
+            </div>
+            <span class="shrink-0 text-xs text-gray-500 uppercase tracking-wide">
+              {[extension(file), fileSize(file.size)].filter(Boolean).join(' · ')}
+            </span>
+          </li>
+        ))}
+      </ul>
+    )}
+  </section>
+)}

@@ -2,6 +2,18 @@
 // Defaults to the nginx service in docker-compose.
 export const API_BASE_URL = (process.env.API_URL || 'http://web:80/api').replace(/\/$/, '');
 
+export interface Asset {
+  id: number;
+  title: string;
+  url: string;
+  kind: 'image' | 'document' | 'audio' | 'video' | 'file';
+  mime_type: string | null;
+  size: number | null;
+  original_name: string | null;
+  alt_text: string | null;
+  description: string | null;
+}
+
 export interface Page {
   id: number;
   title: string;
@@ -16,6 +28,7 @@ export interface Page {
   cta_link?: string | null;
   secondary_cta_text?: string | null;
   secondary_cta_link?: string | null;
+  assets?: Asset[];
 }
 
 export interface FeaturedLink {
@@ -75,6 +88,14 @@ export const getEntry = async (collectionSlug: string, entrySlug: string) =>
 export function formatDate(iso: string | null | undefined): string | null {
   if (!iso) return null;
   return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+/** Human-readable file size, e.g. 2.4 MB. */
+export function fileSize(bytes: number | null | undefined): string {
+  if (!bytes) return '';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+  return `${(bytes / 1024 ** i).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
 }
 
 /** Plain-text excerpt from CMS HTML, for meta descriptions. */
