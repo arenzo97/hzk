@@ -1,0 +1,33 @@
+<?php
+
+namespace App\Http\Resources;
+
+use App\Models\SiteSetting;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/**
+ * Public shape of the organisation settings.
+ *
+ * @mixin SiteSetting
+ */
+class SiteSettingResource extends JsonResource
+{
+    public static $wrap = null;
+
+    public function toArray(Request $request): array
+    {
+        return [
+            'subtitle' => $this->subtitle,
+            'highlights' => collect($this->highlights ?? [])
+                ->map(fn (array $item) => [
+                    'title' => $item['title'] ?? '',
+                    'description' => $item['description'] ?? null,
+                ])
+                ->filter(fn (array $item) => filled($item['title']))
+                ->values(),
+            'banner' => $this->banner,
+            'favicon' => $this->favicon,
+        ];
+    }
+}

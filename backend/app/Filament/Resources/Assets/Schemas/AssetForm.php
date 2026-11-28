@@ -39,13 +39,21 @@ class AssetForm
     }
 
     /**
-     * Upload + details fields, shared with the "upload new file" modal on the page form.
+     * Upload + details fields, shared with the "upload new file" modals on other forms.
      *
+     * @param  bool  $imagesOnly  restrict the upload to the image types in the allow-list
      * @return array<Component>
      */
-    public static function fields(): array
+    public static function fields(bool $imagesOnly = false): array
     {
         $maxMb = config('assets.max_upload_mb');
+        $types = collect(config('assets.accepted_mime_types'))
+            ->when($imagesOnly, fn ($types) => $types->filter(fn (string $type) => str_starts_with($type, 'image/')))
+            ->values()
+            ->all();
+        $helper = $imagesOnly
+            ? "JPG, PNG, GIF, WebP or ICO images. Up to {$maxMb}MB."
+            : "Images, PDFs, Office documents, audio or MP4 video. Up to {$maxMb}MB.";
 
         return [
             FileUpload::make('file_path')
@@ -55,11 +63,11 @@ class AssetForm
                 ->directory(config('assets.directory'))
                 ->visibility('public')
                 ->maxSize($maxMb * 1024)
-                ->acceptedFileTypes(config('assets.accepted_mime_types'))
+                ->acceptedFileTypes($types)
                 ->storeFileNamesIn('original_name')
                 ->downloadable()
                 ->openable()
-                ->helperText("Images, PDFs, Office documents, audio or MP4 video. Up to {$maxMb}MB.")
+                ->helperText($helper)
                 ->live()
                 ->afterStateUpdated(function ($state, Get $get, Set $set) {
                     $file = is_array($state) ? Arr::first($state) : $state;

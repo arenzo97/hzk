@@ -22,13 +22,26 @@ export interface Page {
   homepage?: boolean;
   content?: string | null;
   excerpt?: string | null;
-  subtitle?: string | null;
   image?: string | null;
   cta_text?: string | null;
   cta_link?: string | null;
   secondary_cta_text?: string | null;
   secondary_cta_link?: string | null;
   assets?: Asset[];
+}
+
+/** A key fact about the organisation, shown as a card on the homepage. */
+export interface Highlight {
+  title: string;
+  description: string | null;
+}
+
+/** Organisation-wide settings managed under Settings → Site settings. */
+export interface SiteSettings {
+  subtitle: string | null;
+  highlights: Highlight[];
+  banner: Asset | null;
+  favicon: Asset | null;
 }
 
 export interface FeaturedLink {
@@ -73,6 +86,9 @@ export async function apiGet<T>(path: string): Promise<T | null> {
   return null;
 }
 
+const emptySettings: SiteSettings = { subtitle: null, highlights: [], banner: null, favicon: null };
+
+export const getSettings = async () => (await apiGet<SiteSettings>('/settings')) ?? emptySettings;
 export const getPages = async () => (await apiGet<Page[]>('/pages')) ?? [];
 export const getPage = (slug: string) => apiGet<Page>(`/pages/${encodeURIComponent(slug)}`);
 export const getFeaturedLinks = async (pageId: number) =>

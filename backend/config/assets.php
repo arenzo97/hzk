@@ -25,6 +25,8 @@ return [
         'image/png',
         'image/gif',
         'image/webp',
+        'image/vnd.microsoft.icon', // .ico, for the favicon
+        'image/x-icon',
         // Documents
         'application/pdf',
         'application/msword',

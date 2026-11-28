@@ -1,18 +1,39 @@
 ---
 import BaseLayout from './BaseLayout.astro';
+import type { Asset } from '../lib/api';
 
 interface Props {
   title?: string | null;
   description?: string | null;
+  banner?: Asset | null;
 }
 
-const { title, description } = Astro.props;
+const { title, description, banner } = Astro.props;
 ---
 
 <BaseLayout title={title} description={description}>
-  <section class="relative py-24 px-4 sm:px-6 lg:px-8 text-center bg-linear-to-br from-blue-50 to-white overflow-hidden">
-    <div class="absolute -bottom-10 -left-10 w-48 h-48 bg-blue-200 opacity-20 rounded-full mix-blend-multiply blur-xl animate-blob z-0" aria-hidden="true"></div>
-    <div class="absolute -top-10 -right-10 w-48 h-48 bg-purple-200 opacity-20 rounded-full mix-blend-multiply blur-xl animate-blob animation-delay-2000 z-0" aria-hidden="true"></div>
+  <section
+    class:list={[
+      'relative py-24 px-4 sm:px-6 lg:px-8 text-center overflow-hidden',
+      banner ? 'banner bg-dark text-white' : 'bg-linear-to-br from-blue-50 to-white',
+    ]}
+  >
+    {banner ? (
+      <>
+        <img
+          src={banner.url}
+          alt={banner.alt_text ?? ''}
+          class="absolute inset-0 w-full h-full object-cover z-0"
+          fetchpriority="high"
+        />
+        <div class="absolute inset-0 bg-black/50 z-0" aria-hidden="true"></div>
+      </>
+    ) : (
+      <>
+        <div class="absolute -bottom-10 -left-10 w-48 h-48 bg-blue-200 opacity-20 rounded-full mix-blend-multiply blur-xl animate-blob z-0" aria-hidden="true"></div>
+        <div class="absolute -top-10 -right-10 w-48 h-48 bg-purple-200 opacity-20 rounded-full mix-blend-multiply blur-xl animate-blob animation-delay-2000 z-0" aria-hidden="true"></div>
+      </>
+    )}
 
     <div class="relative z-10 max-w-5xl mx-auto">
       <slot name="main-content" />
@@ -21,3 +42,10 @@ const { title, description } = Astro.props;
 
   <slot />
 </BaseLayout>
+
+<style>
+  /* Headings default to dark text; keep the hero title readable over the photo. */
+  .banner :global(h1) {
+    color: inherit;
+  }
+</style>

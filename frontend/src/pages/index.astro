@@ -3,20 +3,25 @@ import HomepageLayout from '../layouts/HomepageLayout.astro';
 import Container from '../components/Layout/Container.astro';
 import Button from '../components/UI/Button.astro';
 import Attachments from '../components/Sections/Attachments.astro';
-import { getPages, excerpt } from '../lib/api';
+import Highlights from '../components/Sections/Highlights.astro';
+import { getPages, getSettings, excerpt } from '../lib/api';
 
-const homepage = (await getPages()).find((page) => page.homepage === true);
-const description = homepage?.subtitle || (homepage?.content ? excerpt(homepage.content) : null);
+const [pages, settings] = await Promise.all([getPages(), getSettings()]);
+const homepage = pages.find((page) => page.homepage === true);
+const description = settings.subtitle || (homepage?.content ? excerpt(homepage.content) : null);
+const outlineClass = settings.banner
+  ? 'bg-white/10 text-white border-white/70 hover:bg-white/20 backdrop-blur-xs'
+  : 'bg-white/10 text-gray-700 border-gray-300 hover:bg-gray-100 hover:text-gray-900 backdrop-blur-xs';
 ---
-<HomepageLayout title={homepage?.title} description={description}>
+<HomepageLayout title={homepage?.title} description={description} banner={settings.banner}>
   <Fragment slot="main-content">
     <div class="relative z-10 max-w-4xl mx-auto text-center px-4 sm:px-6 lg:px-8">
       <h1 class="text-4xl md:text-6xl font-black leading-tight mb-4 animate-fade-in-down">
         {homepage?.title}
       </h1>
-      {homepage?.subtitle && (
+      {settings.subtitle && (
         <p class="text-xl md:text-2xl opacity-90 mb-8 animate-fade-in animation-delay-200">
-          {homepage.subtitle}
+          {settings.subtitle}
         </p>
       )}
       <div class="flex flex-wrap justify-center gap-4 animate-fade-in animation-delay-400">
@@ -30,7 +35,7 @@ const description = homepage?.subtitle || (homepage?.content ? excerpt(homepage.
             href={homepage.secondary_cta_link}
             variant="outline"
             size="lg"
-            class="bg-white/10 text-gray-700 border-gray-300 hover:bg-gray-100 hover:text-gray-900 backdrop-blur-xs"
+            class={outlineClass}
           >
             {homepage.secondary_cta_text}
           </Button>
@@ -38,6 +43,8 @@ const description = homepage?.subtitle || (homepage?.content ? excerpt(homepage.
       </div>
     </div>
   </Fragment>
+
+  <Highlights highlights={settings.highlights} />
 
   <section class="py-16">
     <Container>

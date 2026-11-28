@@ -13,8 +13,9 @@
 /.vscode
 /.phpunit.result.cache
 
-# Claude Code worktrees
+# Claude Code worktrees and personal settings
 /.claude/worktrees/
+/.claude/settings.local.json
 
 # Generated PR description (/pr skill)
 /pr.md
