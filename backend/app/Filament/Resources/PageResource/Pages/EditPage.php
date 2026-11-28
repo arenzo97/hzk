@@ -36,7 +36,9 @@ class EditPage extends EditRecord
                 ->visible(fn ($record) => $record->published === true),
             DeleteAction::make()
                 ->icon('heroicon-o-trash')
-                ->iconButton(),
+                ->iconButton()
+                ->disabled(fn ($record): bool => $record->hasEntries())
+                ->tooltip(fn ($record): ?string => $record->hasEntries() ? 'Delete its posts first' : null),
         ];
     }
 

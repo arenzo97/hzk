@@ -1,0 +1,52 @@
+---
+// Cards for a collection page's posts, with previous/next pagination.
+import type { Entry, Paginated } from '../../lib/api';
+import { formatDate } from '../../lib/api';
+
+interface Props {
+  entries: Paginated<Entry> | null;
+  basePath: string;
+}
+
+const { entries, basePath } = Astro.props;
+const posts = entries?.data ?? [];
+const current = entries?.meta.current_page ?? 1;
+const last = entries?.meta.last_page ?? 1;
+const pageHref = (n: number) => (n <= 1 ? basePath : `${basePath}?page=${n}`);
+---
+
+{posts.length > 0 ? (
+  <section class="w-full max-w-5xl mx-auto">
+    <ul class="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
+      {posts.map((post, i) => (
+        <li class="animate-fade-in-up" style={`animation-delay: ${i * 80}ms`}>
+          <a href={post.path} class="card flex h-full flex-col hover:-translate-y-1 focus:outline-hidden focus:ring-2 focus:ring-primary">
+            {post.image && (
+              <img src={post.image} alt="" loading="lazy" class="aspect-video w-full object-cover" />
+            )}
+            <div class="flex grow flex-col p-6">
+              {post.published_at && (
+                <time datetime={post.published_at} class="text-sm text-gray-500">
+                  {formatDate(post.published_at)}
+                </time>
+              )}
+              <h2 class="mt-1 text-xl font-bold text-gray-800">{post.title}</h2>
+              {post.excerpt && <p class="mt-3 text-gray-600 line-clamp-3">{post.excerpt}</p>}
+              <span class="mt-auto pt-4 font-medium text-primary">Read more →</span>
+            </div>
+          </a>
+        </li>
+      ))}
+    </ul>
+
+    {last > 1 && (
+      <nav class="mt-12 flex items-center justify-center gap-6 text-gray-700" aria-label="Pagination">
+        {current > 1 ? <a href={pageHref(current - 1)} class="hover:text-primary">← Newer</a> : <span />}
+        <span>Page {current} of {last}</span>
+        {current < last ? <a href={pageHref(current + 1)} class="hover:text-primary">Older →</a> : <span />}
+      </nav>
+    )}
+  </section>
+) : (
+  <p class="text-center text-gray-700 text-lg">Nothing has been posted here yet.</p>
+)}

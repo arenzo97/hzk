@@ -3,30 +3,38 @@
 namespace App\Models;
 
 use App\Enums\PageTypesEnum;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use LogicException;
 
 class Page extends Model
 {
     use HasFactory, SoftDeletes;
 
     protected $fillable = [
+        'parent_id',
         'title',
         'type',
         'user_id',
         'sort',
         'slug',
         'content',
+        'excerpt',
+        'image',
         'homepage',
         'published',
+        'published_at',
     ];
 
     protected $casts = [
         'type' => PageTypesEnum::class,
         'homepage' => 'boolean',
         'published' => 'boolean',
+        'published_at' => 'datetime',
     ];
 
     protected static function booted(): void
@@ -38,11 +46,30 @@ class Page extends Model
         });
 
         static::saving(function (Page $page) {
+            if ($page->parent_id) {
+                $page->guardEntryHierarchy();
+                $page->homepage = false;
+            }
+
+            if ($page->isDirty('type') && ! $page->isCollection() && $page->hasEntries()) {
+                throw new LogicException('A collection page with entries must stay a collection.');
+            }
+
+            if ($page->published && is_null($page->published_at)) {
+                $page->published_at = now();
+            }
+
             if ($page->homepage) {
 
                 Page::where('homepage', true)
                     ->where('id', '!=', $page->id)
                     ->update(['homepage' => false]);
+            }
+        });
+
+        static::deleting(function (Page $page) {
+            if ($page->hasEntries()) {
+                throw new LogicException("Page [{$page->id}] still has entries; move or delete them first.");
             }
         });
     }
@@ -55,5 +82,83 @@ class Page extends Model
     public function featuredLinks(): HasMany
     {
         return $this->hasMany(FeaturedLink::class, 'page_id');
+    }
+
+    public function parent(): BelongsTo
+    {
+        return $this->belongsTo(Page::class, 'parent_id');
+    }
+
+    public function entries(): HasMany
+    {
+        return $this->hasMany(Page::class, 'parent_id');
+    }
+
+    public function isCollection(): bool
+    {
+        return $this->type === PageTypesEnum::COLLECTION;
+    }
+
+    public function hasEntries(): bool
+    {
+        return $this->exists && $this->entries()->exists();
+    }
+
+    /**
+     * Public URL path on the frontend, e.g. "/about" or "/articles/my-post".
+     */
+    public function path(): string
+    {
+        return $this->parent
+            ? '/'.$this->parent->slug.'/'.$this->slug
+            : '/'.$this->slug;
+    }
+
+    /**
+     * Whether any page (top-level or entry) is served at the given frontend path.
+     */
+    public static function pathExists(string $path): bool
+    {
+        $segments = array_values(array_filter(explode('/', trim($path, '/'))));
+
+        return match (count($segments)) {
+            1 => static::topLevel()->where('slug', $segments[0])->exists(),
+            2 => static::where('slug', $segments[1])
+                ->whereHas('parent', fn (Builder $query) => $query->where('slug', $segments[0]))
+                ->exists(),
+            default => false,
+        };
+    }
+
+    public function scopeTopLevel(Builder $query): Builder
+    {
+        return $query->whereNull('parent_id');
+    }
+
+    /**
+     * Published and not scheduled for the future.
+     */
+    public function scopeLive(Builder $query): Builder
+    {
+        return $query->where('published', true)
+            ->where(fn (Builder $query) => $query
+                ->whereNull('published_at')
+                ->orWhere('published_at', '<=', now()));
+    }
+
+    /**
+     * Entries live one level deep, under a collection page.
+     */
+    protected function guardEntryHierarchy(): void
+    {
+        $parent = Page::find($this->parent_id);
+
+        if (! $parent || $parent->is($this) || $parent->parent_id || ! $parent->isCollection()) {
+            throw new LogicException('An entry\'s parent must be a top-level collection page.');
+        }
+
+        if ($this->hasEntries()) {
+            throw new LogicException('A page with its own entries cannot become an entry.');
+        }
     }
 }

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\PageController;
+use App\Http\Controllers\Api\Pages\EntryController;
 use App\Http\Controllers\Api\Pages\FeaturedLinkController;
 use App\Http\Controllers\Api\RedirectController;
 use Illuminate\Http\Request;
@@ -14,5 +15,8 @@ Route::get('/pages', [PageController::class, 'index']);
 Route::get('/pages/{slug}', [PageController::class, 'show']);
 
 Route::get('/pages/{id}/featured', [FeaturedLinkController::class, 'index']);
+
+Route::get('/pages/{slug}/entries', [EntryController::class, 'index']);
+Route::get('/pages/{slug}/entries/{entry}', [EntryController::class, 'show']);
 
 Route::get('/redirects/resolve', [RedirectController::class, 'resolve']);

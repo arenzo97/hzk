@@ -4,18 +4,18 @@ namespace App\Filament\Resources;
 
 use App\Enums\PageTypesEnum;
 use App\Filament\Resources\PageResource\Pages;
-use App\Filament\Resources\PageResource\RelationManagers\CollectionsRelationManager;
+use App\Filament\Resources\PageResource\RelationManagers\EntriesRelationManager;
+use App\Filament\Resources\PageResource\Schemas\PageFields;
 use App\Models\Page;
-use App\Models\Redirect;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Repeater;
-use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\ToggleButtons;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Fieldset;
 use Filament\Schemas\Components\Section;
@@ -25,8 +25,8 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Str;
 use UnitEnum;
 
 class PageResource extends Resource
@@ -39,6 +39,14 @@ class PageResource extends Resource
 
     protected static ?string $navigationLabel = 'Pages';
 
+    /**
+     * Top-level pages only; collection entries are managed under their collection page.
+     */
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->topLevel();
+    }
+
     public static function form(Schema $schema): Schema
     {
         return $schema
@@ -46,22 +54,9 @@ class PageResource extends Resource
                 Section::make('Details')
                     ->columns(2)
                     ->schema([
-                        TextInput::make('title')
-                            ->required()
-                            ->maxLength(255)
-                            ->live(onBlur: true)
-                            ->afterStateUpdated(fn ($state, callable $set) => $set('slug', Str::slug($state))),
+                        PageFields::title(),
 
-                        TextInput::make('slug')
-                            ->maxLength(255)
-                            ->unique(ignoreRecord: true)
-                            ->rules([
-                                fn (): \Closure => function (string $attribute, $value, \Closure $fail) {
-                                    if (Redirect::where('source_path', Redirect::normalisePath($value))->exists()) {
-                                        $fail('A redirect already uses /'.ltrim($value, '/').'. Remove the redirect or pick another slug.');
-                                    }
-                                },
-                            ]),
+                        PageFields::slug(fn () => null),
 
                         ToggleButtons::make('homepage')
                             ->label('Homepage')
@@ -83,6 +78,10 @@ class PageResource extends Resource
                             ->label('Type')
                             ->inline()
                             ->live()
+                            ->disabled(fn (?Page $record): bool => (bool) $record?->hasEntries())
+                            ->helperText(fn (?Page $record): ?string => $record?->hasEntries()
+                                ? 'This collection has posts, so its type is locked.'
+                                : null)
                             ->icons(collect(PageTypesEnum::cases())->mapWithKeys(function ($case) {
                                 return [$case->value => $case->icon()];
                             }))
@@ -159,10 +158,8 @@ class PageResource extends Resource
                             ]),
                     ]),
 
-                RichEditor::make('content')
-                    ->label(fn (Get $get) => $get('type') === PageTypesEnum::COLLECTION->value ? 'Collection Intro Text' : 'Page Content')
-                    ->fileAttachmentsDirectory('pages')
-                    ->fileAttachmentsDisk('public'),
+                PageFields::content()
+                    ->label(fn (Get $get) => $get('type') === PageTypesEnum::COLLECTION->value ? 'Collection Intro Text' : 'Page Content'),
             ])
             ->columns(1);
     }
@@ -181,6 +178,10 @@ class PageResource extends Resource
                     ),
                 TextColumn::make('title')->label('Title')->searchable(),
                 TextColumn::make('slug')->label('Slug')->searchable(),
+                TextColumn::make('entries_count')
+                    ->counts('entries')
+                    ->label('Posts')
+                    ->formatStateUsing(fn (int $state, Page $record) => $record->isCollection() ? $state : null),
                 TextColumn::make('author.name')
                     ->label('Author')
                     ->sortable()
@@ -199,19 +200,33 @@ class PageResource extends Resource
             ])
             ->recordActions([
                 EditAction::make(),
-                DeleteAction::make(),
+                DeleteAction::make()
+                    ->disabled(fn (Page $record): bool => $record->hasEntries())
+                    ->tooltip(fn (Page $record): ?string => $record->hasEntries() ? 'Delete its posts first' : null),
             ])
             ->toolbarActions([
                 BulkAction::make('delete')
                     ->requiresConfirmation()
-                    ->action(fn (Collection $records) => $records->each->delete()),
+                    ->action(function (Collection $records): void {
+                        [$blocked, $deletable] = $records->partition(fn (Page $page) => $page->hasEntries());
+
+                        $deletable->each->delete();
+
+                        if ($blocked->isNotEmpty()) {
+                            Notification::make()
+                                ->warning()
+                                ->title('Some pages were not deleted')
+                                ->body('These collections still have posts: '.$blocked->pluck('title')->join(', '))
+                                ->send();
+                        }
+                    }),
             ]);
     }
 
     public static function getRelations(): array
     {
         return [
-            // CollectionsRelationManager::class,
+            EntriesRelationManager::class,
         ];
     }
 

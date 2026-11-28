@@ -23,6 +23,25 @@ export interface FeaturedLink {
   url: string;
 }
 
+/** A post inside a collection page, e.g. /articles/my-post. */
+export interface Entry {
+  id: number;
+  title: string;
+  slug: string;
+  path: string;
+  excerpt: string | null;
+  image: string | null;
+  published_at: string | null;
+  author?: string | null;
+  content?: string | null;
+}
+
+/** Laravel paginated resource response. */
+export interface Paginated<T> {
+  data: T[];
+  meta: { current_page: number; last_page: number; total: number };
+}
+
 /**
  * GET a JSON resource from the API. Returns null (and logs) on network errors or
  * non-2xx responses so pages can render a fallback instead of crashing.
@@ -45,6 +64,18 @@ export const getPages = async () => (await apiGet<Page[]>('/pages')) ?? [];
 export const getPage = (slug: string) => apiGet<Page>(`/pages/${encodeURIComponent(slug)}`);
 export const getFeaturedLinks = async (pageId: number) =>
   (await apiGet<FeaturedLink[]>(`/pages/${pageId}/featured`)) ?? [];
+export const getEntries = (collectionSlug: string, page = 1) =>
+  apiGet<Paginated<Entry>>(`/pages/${encodeURIComponent(collectionSlug)}/entries?page=${page}`);
+export const getEntry = async (collectionSlug: string, entrySlug: string) =>
+  (await apiGet<{ data: Entry }>(
+    `/pages/${encodeURIComponent(collectionSlug)}/entries/${encodeURIComponent(entrySlug)}`,
+  ))?.data ?? null;
+
+/** e.g. "28 November 2026" */
+export function formatDate(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+}
 
 /** Plain-text excerpt from CMS HTML, for meta descriptions. */
 export function excerpt(html: string, length = 150): string {
