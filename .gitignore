@@ -15,3 +15,6 @@
 
 # Claude Code worktrees
 /.claude/worktrees/
+
+# Generated PR description (/pr skill)
+/pr.md
