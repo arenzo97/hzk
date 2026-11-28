@@ -26,6 +26,7 @@ class Page extends Model
         'content',
         'excerpt',
         'image',
+        'banner_asset_id',
         'homepage',
         'published',
         'published_at',
@@ -88,6 +89,14 @@ class Page extends Model
         return $this->belongsToMany(Asset::class)
             ->withTimestamps()
             ->orderBy('asset_page.id');
+    }
+
+    /**
+     * Banner for this page; overrides the site banner from Site settings.
+     */
+    public function banner(): BelongsTo
+    {
+        return $this->belongsTo(Asset::class, 'banner_asset_id');
     }
 
     public function featuredLinks(): HasMany

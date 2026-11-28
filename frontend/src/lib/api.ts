@@ -23,6 +23,8 @@ export interface Page {
   content?: string | null;
   excerpt?: string | null;
   image?: string | null;
+  /** This page's own banner; overrides the site banner from Site settings. */
+  banner?: Asset | null;
   cta_text?: string | null;
   cta_link?: string | null;
   secondary_cta_text?: string | null;
@@ -38,9 +40,19 @@ export interface Highlight {
 
 /** Organisation-wide settings managed under Settings → Site settings. */
 export interface SiteSettings {
+  /** Organisation name: homepage link text (top left), page titles, footer. */
+  site_name: string | null;
+  logo: Asset | null;
   subtitle: string | null;
   highlights: Highlight[];
+  /** Copyright line for the footer, shown after "© <year>". */
+  footer_text: string | null;
+  /** Hex colours, e.g. #4b1d3f. null = use the stylesheet default. */
+  accent_color: string | null;
+  accent_color_dark: string | null;
   banner: Asset | null;
+  /** Show the banner behind every page title, not just on the homepage. */
+  banner_on_all_pages: boolean;
   favicon: Asset | null;
 }
 
@@ -86,9 +98,12 @@ export async function apiGet<T>(path: string): Promise<T | null> {
   return null;
 }
 
-const emptySettings: SiteSettings = { subtitle: null, highlights: [], banner: null, favicon: null };
+const emptySettings: SiteSettings = { site_name: null, logo: null, subtitle: null, highlights: [], footer_text: null, accent_color: null, accent_color_dark: null, banner: null, banner_on_all_pages: false, favicon: null };
 
 export const getSettings = async () => (await apiGet<SiteSettings>('/settings')) ?? emptySettings;
+
+/** Site settings, fetched at most once per request: pass `Astro.locals`. */
+export const siteSettings = (locals: App.Locals) => (locals.settings ??= getSettings());
 export const getPages = async () => (await apiGet<Page[]>('/pages')) ?? [];
 export const getPage = (slug: string) => apiGet<Page>(`/pages/${encodeURIComponent(slug)}`);
 export const getFeaturedLinks = async (pageId: number) =>

@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\Assets\Schemas;
 
+use App\Models\Asset;
+use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -11,6 +13,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
@@ -93,5 +96,24 @@ class AssetForm
                 ->maxLength(1000)
                 ->columnSpanFull(),
         ];
+    }
+
+    /**
+     * Pick an image from Files & media for a belongs-to relationship, or upload a new one.
+     */
+    public static function imageSelect(string $name, string $relationship): Select
+    {
+        return Select::make($name)
+            ->relationship(
+                $relationship,
+                'title',
+                fn (Builder $query) => $query->where('mime_type', 'like', 'image/%'),
+            )
+            ->searchable()
+            ->preload()
+            ->createOptionForm(static::fields(imagesOnly: true))
+            ->createOptionModalHeading('Upload a new image')
+            ->createOptionAction(fn (Action $action) => $action
+                ->visible(fn (): bool => (bool) auth()->user()?->can('create', Asset::class)));
     }
 }

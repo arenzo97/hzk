@@ -1,23 +1,28 @@
 ---
 import BaseLayout from './BaseLayout.astro';
 import Container from '../components/Layout/Container.astro';
+import PageHeader from '../components/Layout/PageHeader.astro';
+import type { Asset } from '../lib/api';
 
 interface Props {
   title: string;
-  description?: string;
+  description?: string | null;
   pageId?: number;
+  /** Page's own banner, overriding the site banner. */
+  banner?: Asset | null;
 }
 
-const { title, description } = Astro.props;
+const { title, description, banner } = Astro.props;
 ---
 
 <BaseLayout title={title} description={description}>
-  <div class="grow py-12 px-4 sm:px-6 lg:px-8 min-h-[50vh] flex flex-col items-center justify-center">
-    <Container>
-      <h1 class="text-4xl md:text-6xl font-black leading-tight text-center mb-10 text-gray-800 drop-shadow-xs animate-fade-in-down">
-        {title}
-      </h1>
-      <slot />
-    </Container>
-  </div>
+  {Astro.slots.has('header') ? (
+    <PageHeader title={title} banner={banner}><slot name="header" /></PageHeader>
+  ) : (
+    <PageHeader title={title} banner={banner} />
+  )}
+
+  <Container class="py-10 sm:py-14 lg:py-16">
+    <slot />
+  </Container>
 </BaseLayout>

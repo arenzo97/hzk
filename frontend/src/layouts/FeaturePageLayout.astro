@@ -1,54 +1,62 @@
 ---
 import BaseLayout from './BaseLayout.astro';
 import Container from '../components/Layout/Container.astro';
-import { getFeaturedLinks } from '../lib/api';
+import PageHeader from '../components/Layout/PageHeader.astro';
+import { getFeaturedLinks, type Asset } from '../lib/api';
 
 interface Props {
   title: string;
-  description?: string;
+  description?: string | null;
   pageId?: number;
+  /** Page's own banner, overriding the site banner. */
+  banner?: Asset | null;
 }
 
-const { title, description, pageId } = Astro.props;
+const { title, description, pageId, banner } = Astro.props;
 
 const featuredLinks = Number.isInteger(pageId) ? await getFeaturedLinks(pageId!) : [];
 ---
 
 <BaseLayout title={title} description={description}>
-  <div class="py-12 px-4 sm:px-6 lg:px-8 min-h-[50vh] flex items-center justify-center">
-    <Container>
-      <h1 class="text-4xl md:text-6xl font-black leading-tight text-center mb-10 text-gray-800 drop-shadow-xs animate-fade-in-down">
-        {title}
-      </h1>
-
-      {featuredLinks.length > 0 && (
-        <div class="flex flex-wrap justify-center gap-6 mb-12 max-w-5xl mx-auto animate-fade-in-up">
-          {featuredLinks.map((link) => (
+  {featuredLinks.length > 0 ? (
+    <PageHeader title={title} banner={banner}>
+      <ul class="flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+        {featuredLinks.map((link) => (
+          <li>
             <a
               href={link.url}
               target="_blank"
               rel="noopener noreferrer"
-              class="glass-button shrink-0 px-8 py-5 rounded-3xl shadow-xl hover:scale-105 hover:shadow-2xl"
+              class="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-7 text-lg font-semibold text-white shadow-sm transition-colors hover:bg-primary-hover sm:w-auto"
             >
-              <span class="relative z-10 text-xl font-semibold text-gray-800 pointer-events-none">{link.label}</span>
+              {link.label}
+              <svg class="size-4 opacity-80" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <path d="M11 3a1 1 0 100 2h2.59l-6.3 6.3a1 1 0 101.42 1.4L15 6.42V9a1 1 0 102 0V4a1 1 0 00-1-1h-5z" />
+                <path d="M5 5a2 2 0 00-2 2v8a2 2 0 002 2h8a2 2 0 002-2v-3a1 1 0 10-2 0v3H5V7h3a1 1 0 000-2H5z" />
+              </svg>
+              <span class="sr-only">(opens in a new tab)</span>
             </a>
-          ))}
-        </div>
-      )}
+          </li>
+        ))}
+      </ul>
+    </PageHeader>
+  ) : (
+    <PageHeader title={title} banner={banner} />
+  )}
 
-      <slot />
-    </Container>
-  </div>
+  <Container class="py-10 sm:py-14 lg:py-16">
+    <slot />
 
-  <section class="text-center mt-16 mb-8">
-    <a
-      href="/"
-      class="inline-flex items-center px-8 py-4 border border-gray-300 shadow-md text-base font-medium rounded-xl text-gray-700 bg-white/80 backdrop-blur-xs hover:bg-gray-100 hover:text-gray-900 transition-all duration-300 ease-in-out hover:scale-105 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-primary"
-    >
-      <svg class="h-6 w-6 mr-3" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-        <path fill-rule="evenodd" d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H16a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z" clip-rule="evenodd" />
-      </svg>
-      Back to Home
-    </a>
-  </section>
+    <p class="mt-12 text-center">
+      <a
+        href="/"
+        class="inline-flex min-h-11 items-center gap-2 rounded-full px-5 font-medium text-muted ring-1 ring-line transition-colors hover:bg-surface hover:text-ink"
+      >
+        <svg class="size-5" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+          <path fill-rule="evenodd" d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H16a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z" clip-rule="evenodd" />
+        </svg>
+        Back to Home
+      </a>
+    </p>
+  </Container>
 </BaseLayout>

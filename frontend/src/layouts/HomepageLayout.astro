@@ -12,40 +12,39 @@ const { title, description, banner } = Astro.props;
 ---
 
 <BaseLayout title={title} description={description}>
-  <section
-    class:list={[
-      'relative py-24 px-4 sm:px-6 lg:px-8 text-center overflow-hidden',
-      banner ? 'banner bg-dark text-white' : 'bg-linear-to-br from-blue-50 to-white',
-    ]}
-  >
+  <section class:list={['relative isolate overflow-hidden text-white', banner ? 'bg-accent' : 'bg-hero']}>
     {banner ? (
       <>
         <img
           src={banner.url}
           alt={banner.alt_text ?? ''}
-          class="absolute inset-0 w-full h-full object-cover z-0"
+          decoding="async"
           fetchpriority="high"
+          class="absolute inset-0 -z-10 size-full object-cover"
         />
-        <div class="absolute inset-0 bg-black/50 z-0" aria-hidden="true"></div>
+        {/* Brand-tinted scrim keeps the title readable over any photo. */}
+        <div class="absolute inset-0 -z-10 bg-linear-to-b from-accent/70 via-accent/45 to-hero/70" aria-hidden="true"></div>
       </>
     ) : (
-      <>
-        <div class="absolute -bottom-10 -left-10 w-48 h-48 bg-blue-200 opacity-20 rounded-full mix-blend-multiply blur-xl animate-blob z-0" aria-hidden="true"></div>
-        <div class="absolute -top-10 -right-10 w-48 h-48 bg-purple-200 opacity-20 rounded-full mix-blend-multiply blur-xl animate-blob animation-delay-2000 z-0" aria-hidden="true"></div>
-      </>
+      /* Static layered gradients: rich look, no images, blur filters or running animations. */
+      <div
+        class="absolute inset-0 -z-10 bg-[radial-gradient(70%_90%_at_10%_0%,var(--color-primary-light)_0%,transparent_60%),radial-gradient(60%_80%_at_100%_100%,var(--color-accent)_0%,transparent_65%)] opacity-90"
+        aria-hidden="true"
+      ></div>
     )}
+    <svg
+      class="absolute inset-x-0 bottom-0 -z-10 h-12 w-full text-canvas sm:h-20"
+      viewBox="0 0 1440 80"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <path fill="currentColor" d="M0 48c160 26 320 32 480 18S800 14 960 14s320 30 480 46v20H0Z" />
+    </svg>
 
-    <div class="relative z-10 max-w-5xl mx-auto">
+    <div class="mx-auto max-w-4xl px-4 pt-16 pb-24 text-center sm:px-6 sm:pt-24 sm:pb-32 lg:px-8 lg:pt-28 lg:pb-36">
       <slot name="main-content" />
     </div>
   </section>
 
   <slot />
 </BaseLayout>
-
-<style>
-  /* Headings default to dark text; keep the hero title readable over the photo. */
-  .banner :global(h1) {
-    color: inherit;
-  }
-</style>

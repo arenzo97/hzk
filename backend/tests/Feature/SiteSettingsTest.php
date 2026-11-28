@@ -48,35 +48,54 @@ class SiteSettingsTest extends TestCase
         $this->getJson('/api/settings')
             ->assertOk()
             ->assertExactJson([
+                'site_name' => null,
+                'logo' => null,
                 'subtitle' => null,
                 'highlights' => [],
+                'footer_text' => null,
+                'accent_color' => null,
+                'accent_color_dark' => null,
                 'banner' => null,
+                'banner_on_all_pages' => false,
                 'favicon' => null,
             ]);
     }
 
     public function test_api_returns_saved_settings_with_images(): void
     {
-        $banner = $this->image('Church front');
-        $favicon = $this->image('Logo', 'logo.png');
+        $banner = $this->image('Building front');
+        $favicon = $this->image('Icon', 'icon.png');
+        $logo = $this->image('Logo', 'logo.png');
 
         SiteSetting::current()->update([
-            'subtitle' => 'A welcoming church',
+            'site_name' => 'Example Org',
+            'logo_asset_id' => $logo->id,
+            'subtitle' => 'Serving our community',
             'highlights' => [
-                ['title' => 'Sunday service', 'description' => '10:30am every week'],
+                ['title' => 'Opening hours', 'description' => '9am to 5pm, Monday to Friday'],
                 ['title' => '', 'description' => 'dropped: no title'],
             ],
+            'footer_text' => 'Example Ltd. Registered in England.',
+            'accent_color' => '#4b1d3f',
+            'accent_color_dark' => '#2e1128',
             'banner_asset_id' => $banner->id,
+            'banner_on_all_pages' => true,
             'favicon_asset_id' => $favicon->id,
         ]);
 
         $this->getJson('/api/settings')
             ->assertOk()
-            ->assertJsonPath('subtitle', 'A welcoming church')
-            ->assertJsonPath('highlights', [['title' => 'Sunday service', 'description' => '10:30am every week']])
+            ->assertJsonPath('site_name', 'Example Org')
+            ->assertJsonPath('logo.id', $logo->id)
+            ->assertJsonPath('subtitle', 'Serving our community')
+            ->assertJsonPath('highlights', [['title' => 'Opening hours', 'description' => '9am to 5pm, Monday to Friday']])
+            ->assertJsonPath('footer_text', 'Example Ltd. Registered in England.')
+            ->assertJsonPath('accent_color', '#4b1d3f')
+            ->assertJsonPath('accent_color_dark', '#2e1128')
             ->assertJsonPath('banner.id', $banner->id)
             ->assertJsonPath('banner.kind', 'image')
             ->assertJsonPath('banner.url', $banner->url)
+            ->assertJsonPath('banner_on_all_pages', true)
             ->assertJsonPath('favicon.mime_type', 'image/png');
     }
 
@@ -88,19 +107,26 @@ class SiteSettingsTest extends TestCase
 
     public function test_admin_can_save_settings(): void
     {
-        $banner = $this->image('Church front');
-        $favicon = $this->image('Logo', 'logo.png');
+        $banner = $this->image('Building front');
+        $favicon = $this->image('Icon', 'icon.png');
+        $logo = $this->image('Logo', 'logo.png');
 
         $this->actingAs($this->admin);
 
         Livewire::test(SiteSettings::class)
             ->fillForm([
-                'subtitle' => 'A welcoming church',
+                'site_name' => 'Example Org',
+                'logo_asset_id' => $logo->id,
+                'subtitle' => 'Serving our community',
                 'highlights' => [
-                    ['title' => 'Sunday service', 'description' => '10:30am'],
+                    ['title' => 'Opening hours', 'description' => '9am to 5pm'],
                     ['title' => 'Youth group', 'description' => null],
                 ],
+                'footer_text' => 'Example Ltd. Registered in England.',
+                'accent_color' => '#336699',
+                'accent_color_dark' => '#112233',
                 'banner_asset_id' => $banner->id,
+                'banner_on_all_pages' => true,
                 'favicon_asset_id' => $favicon->id,
             ])
             ->call('save')
@@ -108,9 +134,15 @@ class SiteSettingsTest extends TestCase
             ->assertNotified('Settings saved');
 
         $settings = SiteSetting::sole();
-        $this->assertSame('A welcoming church', $settings->subtitle);
-        $this->assertSame(['Sunday service', 'Youth group'], array_column($settings->highlights, 'title'));
+        $this->assertSame('Example Org', $settings->site_name);
+        $this->assertTrue($settings->logo->is($logo));
+        $this->assertSame('Serving our community', $settings->subtitle);
+        $this->assertSame(['Opening hours', 'Youth group'], array_column($settings->highlights, 'title'));
+        $this->assertSame('Example Ltd. Registered in England.', $settings->footer_text);
+        $this->assertSame('#336699', $settings->accent_color);
+        $this->assertSame('#112233', $settings->accent_color_dark);
         $this->assertTrue($settings->banner->is($banner));
+        $this->assertTrue($settings->banner_on_all_pages);
         $this->assertTrue($settings->favicon->is($favicon));
     }
 
@@ -150,9 +182,91 @@ class SiteSettingsTest extends TestCase
         $this->get(SiteSettings::getUrl())->assertOk();
     }
 
+    public function test_accent_colours_must_be_hex(): void
+    {
+        $this->actingAs($this->admin);
+
+        Livewire::test(SiteSettings::class)
+            ->fillForm(['accent_color' => 'purple', 'accent_color_dark' => 'rgb(0, 0, 0)'])
+            ->call('save')
+            ->assertHasFormErrors(['accent_color' => 'regex', 'accent_color_dark' => 'regex']);
+
+        Livewire::test(SiteSettings::class)
+            ->fillForm(['accent_color' => '#ABCDEF', 'accent_color_dark' => null])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('#ABCDEF', SiteSetting::sole()->accent_color);
+    }
+
+    public function test_match_box_copies_the_light_accent_into_dark_mode_and_locks_it(): void
+    {
+        SiteSetting::current()->update(['accent_color' => '#4b1d3f', 'accent_color_dark' => '#2e1128']);
+
+        $this->actingAs($this->admin);
+
+        Livewire::test(SiteSettings::class)
+            ->assertSchemaStateSet(['accent_colors_match' => false])
+            ->assertFormFieldEnabled('accent_color_dark')
+            ->fillForm(['accent_colors_match' => true])
+            ->assertSchemaStateSet(['accent_color_dark' => '#4b1d3f'])
+            ->assertFormFieldDisabled('accent_color_dark')
+            ->fillForm(['accent_color' => '#336699'])
+            ->assertSchemaStateSet(['accent_color_dark' => '#336699'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $settings = SiteSetting::sole();
+        $this->assertSame('#336699', $settings->accent_color);
+        $this->assertSame('#336699', $settings->accent_color_dark);
+        $this->assertArrayNotHasKey('accent_colors_match', $settings->getAttributes(), 'The box is not stored.');
+
+        // Reopening the page with matching colours starts with the box ticked.
+        Livewire::test(SiteSettings::class)
+            ->assertSchemaStateSet(['accent_colors_match' => true])
+            ->assertFormFieldDisabled('accent_color_dark')
+            ->fillForm(['accent_colors_match' => false])
+            ->assertFormFieldEnabled('accent_color_dark')
+            ->fillForm(['accent_color_dark' => '#112233'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('#112233', SiteSetting::sole()->accent_color_dark);
+    }
+
+    public function test_match_box_uses_the_default_accent_when_no_light_colour_is_set(): void
+    {
+        $this->actingAs($this->admin);
+
+        Livewire::test(SiteSettings::class)
+            ->fillForm(['accent_colors_match' => true])
+            ->assertSchemaStateSet(['accent_color_dark' => SiteSetting::DEFAULT_ACCENT_COLOR])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $settings = SiteSetting::sole();
+        $this->assertNull($settings->accent_color);
+        $this->assertSame(SiteSetting::DEFAULT_ACCENT_COLOR, $settings->accent_color_dark);
+
+        Livewire::test(SiteSettings::class)
+            ->assertSchemaStateSet(['accent_colors_match' => true])
+            ->assertFormFieldDisabled('accent_color_dark');
+    }
+
+    public function test_admin_panel_is_branded_with_the_site_name(): void
+    {
+        $this->actingAs($this->admin);
+
+        $this->get(SiteSettings::getUrl())->assertSee(config('app.name'));
+
+        SiteSetting::current()->update(['site_name' => 'Example Org']);
+
+        $this->get(SiteSettings::getUrl())->assertSee('Example Org');
+    }
+
     public function test_deleting_the_banner_asset_clears_the_setting(): void
     {
-        $banner = $this->image('Church front');
+        $banner = $this->image('Building front');
         SiteSetting::current()->update(['banner_asset_id' => $banner->id]);
 
         $banner->delete();

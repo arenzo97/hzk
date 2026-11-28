@@ -1,0 +1,32 @@
+---
+// Homepage link in the header/footer. Name and logo come from Site settings.
+import type { Asset } from '../../lib/api';
+
+interface Props {
+  name?: string | null;
+  logo?: Asset | null;
+  class?: string;
+  /** Use on dark backgrounds. */
+  inverted?: boolean;
+}
+
+const { name, logo, class: className = '', inverted = false } = Astro.props;
+const label = name?.trim() || null;
+---
+
+<a href="/" class={`inline-flex min-h-11 items-center gap-2.5 rounded-lg ${className}`} aria-label={label ? `${label} home` : 'Home'}>
+  {logo && (
+    <img
+      src={logo.url}
+      alt=""
+      height="36"
+      decoding="async"
+      class:list={['h-9 w-auto max-w-40 shrink-0 object-contain', { 'rounded-md bg-white p-1': inverted }]}
+    />
+  )}
+  {(label || !logo) && (
+    <span class:list={['font-serif text-xl font-bold tracking-tight sm:text-2xl', inverted ? 'text-on-accent' : 'text-ink']}>
+      {label ?? 'Home'}
+    </span>
+  )}
+</a>
