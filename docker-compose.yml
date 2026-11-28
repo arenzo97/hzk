@@ -24,6 +24,7 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      target: dev
     container_name: jlwc-frontend
     # Browse via http://hzk.test (nginx). Direct port kept for debugging, localhost only.
     ports:

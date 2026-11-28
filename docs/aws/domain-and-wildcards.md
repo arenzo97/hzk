@@ -1,5 +1,12 @@
 # Domain, wildcard DNS and TLS
 
+> **Chosen setup for this site:** DNS stays at Microsoft (it carries the email records), so there is
+> no Route 53, no wildcard certificate and no IAM role. The certificate covers the apex, `www.` and
+> `admin.` via HTTP-01; the exact cutover and renewal commands are in
+> [upgrade.md § Cutover](upgrade.md#5-cutover-dns-certificate-tls), and the TLS nginx config is
+> `backend/docker/nginx/templates-prod/default.conf.template`. The Route 53 / wildcard route below
+> is kept for reference.
+
 Goal: `example.org` and `www.example.org` serve the Astro site, `admin.example.org` serves
 Filament, and any other subdomain also resolves (to the site) without adding records one by one.
 

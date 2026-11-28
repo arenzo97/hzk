@@ -1,0 +1,46 @@
+# Production override, layered on top of docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# Needs /opt/app/.env with APP_DOMAIN and DB_PASSWORD. See docs/aws/upgrade.md.
+#
+# Before the TLS certificate exists, start with NGINX_TEMPLATES=templates (the HTTP-only
+# template); afterwards leave it unset so templates-prod (TLS) is used.
+
+services:
+  backend:
+    restart: unless-stopped
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_URL: https://admin.${APP_DOMAIN:?set APP_DOMAIN}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+    volumes:
+      - ./backend/docker/php-fpm/zz-tuning.conf:/usr/local/etc/php-fpm.d/zz-tuning.conf:ro
+
+  frontend:
+    build:
+      target: prod
+    restart: unless-stopped
+    ports: !reset []
+    volumes: !reset []
+    environment:
+      NODE_ENV: production
+      NODE_OPTIONS: --max-old-space-size=256
+
+  db:
+    restart: unless-stopped
+    # Sized for a 1 GiB instance (t2.micro).
+    command: postgres -c shared_buffers=64MB -c max_connections=20 -c work_mem=4MB
+    ports: !reset []
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+
+  web:
+    restart: unless-stopped
+    ports: !override
+      - "80:80"
+      - "443:443"
+    volumes: !override
+      - ./backend:/var/www/html:ro
+      - ./backend/docker/nginx/${NGINX_TEMPLATES:-templates-prod}:/etc/nginx/templates:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+      - /var/www/certbot:/var/www/certbot:ro

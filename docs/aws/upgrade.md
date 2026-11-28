@@ -13,9 +13,10 @@ alias dc='docker compose -f /opt/app/docker-compose.yml -f /opt/app/docker-compo
 
 ### 1. Instance
 
-* AMI: **Ubuntu 24.04 LTS** (Docker's apt repo ships the compose plugin; unattended security updates are built in).
-* Type: `t4g.small` (see [README § Instance size](README.md#instance-size-is-a-nano-enough)).
-* Storage: 20 GiB gp3. Elastic IP attached. IAM role from [domain doc § IAM](domain-and-wildcards.md#iam-role-for-the-instance).
+* Region: **eu-west-2 (London)**, same as the old site.
+* AMI: **Ubuntu 24.04 LTS, x86_64** (Docker's apt repo ships the compose plugin; unattended security updates are built in).
+* Type: `t2.micro`, matching the old site (see [README § Instance size](README.md#instance-size-is-a-nano-enough)). The 2 GiB swap below is mandatory.
+* Storage: 20 GiB gp3. Elastic IP attached. No IAM role needed for TLS (HTTP-01, see the domain doc).
 * Security group: inbound 80, 443 from anywhere; 22 from your IP only (or none, using SSM Session Manager).
   **Never open 5432.**
 
@@ -61,14 +62,13 @@ LOCAL_UID=1000
 LOCAL_GID=1000
 ```
 
-### 4. DNS and certificate
+### 4. First start (HTTP only, before the certificate exists)
 
-Follow [domain-and-wildcards.md](domain-and-wildcards.md) steps 1–3 **before** starting nginx
-with TLS (it won't start without the certificate files).
-
-### 5. First start
+nginx with TLS won't start without certificate files, and the certificate can only be issued once
+DNS points here. So the first start uses the HTTP-only template, while DNS still points at the old site:
 
 ```bash
+export NGINX_TEMPLATES=templates
 dc build --pull
 dc up -d
 dc exec backend composer install --no-dev --optimize-autoloader
@@ -80,7 +80,42 @@ dc exec backend php artisan filament:optimize
 dc exec backend php artisan make:filament-user          # first admin
 ```
 
-Then run the [verification checks](#verify).
+Test before cutover: on your laptop, map the domain to the Elastic IP in `/etc/hosts`
+(`<elastic-ip> example.org www.example.org admin.example.org`) and check
+`http://example.org/` and `http://admin.example.org/up`. Admin login only works after
+HTTPS is on (secure cookies). Remove the `/etc/hosts` lines afterwards.
+
+### 5. Cutover: DNS, certificate, TLS
+
+1. In Microsoft DNS, point the `@`, `www` and `admin` A records at the Elastic IP (TTL lowered to
+   300 the day before). Leave MX/TXT/CNAME email records alone. Wait until
+   `dig +short example.org www.example.org admin.example.org` all show the new IP.
+2. Issue the certificate (port 80 must be free, so stop nginx briefly):
+
+   ```bash
+   sudo mkdir -p /var/www/certbot
+   dc stop web
+   sudo docker run --rm -p 80:80 -v /etc/letsencrypt:/etc/letsencrypt certbot/certbot certonly --standalone -d example.org -d www.example.org -d admin.example.org --agree-tos -m <email> --non-interactive
+   ```
+3. Switch to the TLS template and start nginx:
+
+   ```bash
+   unset NGINX_TEMPLATES
+   dc up -d web
+   ```
+4. Renewal (webroot, nginx keeps running), in `/etc/cron.d/certbot-renew`:
+
+   ```
+   17 3,15 * * * root docker run --rm -v /etc/letsencrypt:/etc/letsencrypt -v /var/www/certbot:/var/www/certbot certbot/certbot renew --quiet --webroot -w /var/www/certbot && docker compose -f /opt/app/docker-compose.yml -f /opt/app/docker-compose.prod.yml exec -T web nginx -s reload
+   ```
+
+   `--webroot` on the command line replaces the `standalone` method the certificate was first
+   issued with, and certbot saves it for later renewals. Test it once: add `--dry-run` to the
+   `renew` part and run it by hand.
+
+Rollback during cutover: point the A records back at the old site's IP.
+
+Then run the [verification checks](#verify) and log in to Filament.
 
 ### 6. Backups
 
@@ -187,85 +222,10 @@ pinned `php:8.4.x-fpm` tag in `backend/Dockerfile` when PHP announces security r
 
 ---
 
-## Production files to add to the repo
+## Production files (in the repo)
 
-These don't exist yet. They're the remaining MVP work (see [README checklist](README.md#mvp-checklist)).
-
-### Production compose override
-
-`docker-compose.prod.yml`, layered on top of `docker-compose.yml`:
-
-```yaml
-services:
-  backend:
-    restart: unless-stopped
-    environment:
-      APP_ENV: production
-      APP_DEBUG: "false"
-      APP_URL: https://admin.${APP_DOMAIN:?set APP_DOMAIN}
-      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
-
-  frontend:
-    build:
-      target: prod
-    restart: unless-stopped
-    ports: !reset []          # only reachable through nginx
-    volumes: !reset []        # run the built image, not the source tree
-    environment:
-      NODE_ENV: production
-
-  db:
-    restart: unless-stopped
-    ports: !reset []          # never expose Postgres
-    environment:
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
-
-  web:
-    restart: unless-stopped
-    ports: !override
-      - "80:80"
-      - "443:443"
-    volumes: !override
-      - ./backend:/var/www/html:ro
-      - ./backend/docker/nginx/templates-prod:/etc/nginx/templates:ro
-      - /etc/letsencrypt:/etc/letsencrypt:ro
-```
-
-The backend still bind-mounts the git checkout (same as dev), which keeps the MVP simple:
-`git checkout` + `composer install` *is* the deploy. Baking code into images built in CI is the
-next step when you want zero-build deploys or a smaller instance.
-
-### Frontend production image
-
-`frontend/Dockerfile` as multi-stage (`dev` stays the default for local compose):
-
-```dockerfile
-FROM node:22.23.5-slim AS dev
-WORKDIR /app
-COPY package*.json ./
-RUN npm ci
-COPY . .
-EXPOSE 4321
-CMD ["npm", "run", "dev"]
-
-FROM dev AS build
-RUN npm run build
-
-FROM node:22.23.5-slim AS prod
-WORKDIR /app
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=4321
-COPY package*.json ./
-RUN npm ci --omit=dev
-COPY --from=build /app/dist ./dist
-USER node
-EXPOSE 4321
-CMD ["node", "dist/server/entry.mjs"]
-```
-
-Local compose would then set `build.target: dev` on the frontend service.
-
-### Small-instance tuning (optional)
-
-* php-fpm: `pm = ondemand`, `pm.max_children = 4` (a `zz-tuning.conf` in `/usr/local/etc/php-fpm.d/`),
-  and enable OPcache (`docker-php-ext-install opcache` in `backend/Dockerfile`).
-* Postgres: `command: postgres -c shared_buffers=64MB -c max_connections=20`.
+* `docker-compose.prod.yml`: production override (env, restart policies, no DB/frontend ports,
+  built frontend image, 80/443, low-memory tuning for t2.micro, `NGINX_TEMPLATES` switch).
+* `frontend/Dockerfile`: `dev` target for local compose, `prod` target runs `node dist/server/entry.mjs` as `node`.
+* `backend/docker/nginx/templates-prod/default.conf.template`: TLS, www -> apex, ACME webroot on :80.
+* `backend/docker/php-fpm/zz-tuning.conf`: php-fpm `ondemand`, 4 workers.
