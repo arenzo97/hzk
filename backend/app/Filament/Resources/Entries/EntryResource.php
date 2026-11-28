@@ -55,17 +55,27 @@ class EntryResource extends Resource
                     ->schema([
                         PageFields::title(),
                         PageFields::slug($parent),
+                    ]),
+
+                PageFields::content()
+                    ->label('Post content')
+                    ->required(),
+
+                Section::make('Listing card')
+                    ->description('Optional: how this post appears on the collection page.')
+                    ->collapsible()
+                    ->collapsed(fn (?Page $record): bool => blank($record?->excerpt) && blank($record?->image))
+                    ->schema([
                         Textarea::make('excerpt')
+                            ->label('Summary')
                             ->rows(3)
                             ->maxLength(500)
-                            ->helperText('Short summary shown on the collection page.')
-                            ->columnSpanFull(),
+                            ->helperText('Leave empty to use the start of the post.'),
                         FileUpload::make('image')
                             ->label('Featured image')
                             ->image()
                             ->disk('public')
-                            ->directory('pages/images')
-                            ->columnSpanFull(),
+                            ->directory('pages/images'),
                     ]),
 
                 Section::make('Publishing')
@@ -77,9 +87,6 @@ class EntryResource extends Resource
                             ->label('Publish date')
                             ->helperText('Leave empty to use the time it is published. A future date schedules it.'),
                     ]),
-
-                PageFields::content()
-                    ->label('Post content'),
             ])
             ->columns(1);
     }

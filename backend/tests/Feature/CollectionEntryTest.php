@@ -136,6 +136,18 @@ class CollectionEntryTest extends TestCase
             ->assertJsonPath('meta.total', 2);
     }
 
+    public function test_entries_api_falls_back_to_content_for_missing_summary(): void
+    {
+        Page::factory()->entryOf($this->articles)->create([
+            'excerpt' => null,
+            'content' => '<h2>Heading</h2><p>First paragraph.</p>',
+        ]);
+
+        $this->getJson('/api/pages/articles/entries')
+            ->assertOk()
+            ->assertJsonPath('data.0.excerpt', 'Heading First paragraph.');
+    }
+
     public function test_entry_api_returns_content_and_hides_drafts(): void
     {
         Page::factory()->entryOf($this->articles)->create(['slug' => 'hello', 'content' => '<p>Hi</p>']);
@@ -168,6 +180,7 @@ class CollectionEntryTest extends TestCase
                 'title' => 'First post',
                 'slug' => 'first-post',
                 'excerpt' => 'Summary',
+                'content' => '<p>The body of the post</p>',
                 'published' => true,
             ])
             ->call('create')
@@ -177,6 +190,7 @@ class CollectionEntryTest extends TestCase
         $this->assertTrue($entry->parent->is($this->articles));
         $this->assertSame($this->admin->id, $entry->user_id);
         $this->assertSame('/articles/first-post', $entry->path());
+        $this->assertStringContainsString('The body of the post', $entry->content);
     }
 
     public function test_entry_form_rejects_sibling_slug_and_redirect_clash(): void
