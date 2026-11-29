@@ -2,10 +2,13 @@
 
 namespace App\Filament\Resources\Users\Schemas;
 
+use App\Models\User;
+use App\Policies\UserPolicy;
 use Filament\Forms\Components\DateTimePicker;
-use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Builder;
 
 class UserForm
 {
@@ -26,9 +29,24 @@ class UserForm
                     ->password()
                     ->required(),
                 Select::make('roles')
-                ->relationship('roles', 'name')
-                ->multiple()
-                ->preload()
+                    ->relationship(
+                        'roles',
+                        'name',
+                        // Only a super admin can hand out the super admin role. Filament also
+                        // validates submitted values against this query, so it can't be forced.
+                        modifyQueryUsing: fn (Builder $query) => static::canGrantSuperAdmin()
+                            ? $query
+                            : $query->where('name', '!=', config('filament-shield.super_admin.name')),
+                    )
+                    ->multiple()
+                    ->preload(),
             ]);
+    }
+
+    protected static function canGrantSuperAdmin(): bool
+    {
+        $user = auth()->user();
+
+        return $user instanceof User && UserPolicy::isSuperAdmin($user);
     }
 }
