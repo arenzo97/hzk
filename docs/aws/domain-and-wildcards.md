@@ -1,211 +1,125 @@
-# Domain, wildcard DNS and TLS
+# Domain, DNS and TLS (Microsoft 365 DNS)
 
-> **Chosen setup for this site:** DNS stays at Microsoft (it carries the email records), so there is
-> no Route 53, no wildcard certificate and no IAM role. The certificate covers the apex, `www.` and
-> `admin.` via HTTP-01; the exact cutover and renewal commands are in
-> [upgrade.md § Cutover](upgrade.md#5-cutover-dns-certificate-tls), and the TLS nginx config is
-> `backend/docker/nginx/templates-prod/default.conf.template`. The Route 53 / wildcard route below
-> is kept for reference.
+Goal: `jlwc.org.uk` serves the Astro site, `www.jlwc.org.uk` redirects to it, and
+`admin.jlwc.org.uk` serves Filament.
 
-Goal: `example.org` and `www.example.org` serve the Astro site, `admin.example.org` serves
-Filament, and any other subdomain also resolves (to the site) without adding records one by one.
+DNS for `jlwc.org.uk` is hosted by **Microsoft 365** (nameservers `ns1–4.bdm.microsoftonline.com`)
+and also carries the church's email records. It stays there: **no Route 53, no nameserver change,
+no IAM role.** Records are edited in the Microsoft 365 admin centre: **Settings > Domains >
+jlwc.org.uk > DNS records**.
 
 ## 1. Elastic IP
 
-Allocate an Elastic IP and associate it with the instance, so the address survives stop/start.
+Allocate an Elastic IP in **eu-west-2** and associate it with the instance, so the address
+survives stop/start. (If the instance isn't in the Associate list yet, wait until it shows
+**Running**.)
 
-> Release order matters: delete the DNS records **before** releasing the Elastic IP. A wildcard
-> record pointing at an IP that someone else can later allocate is a subdomain-takeover risk.
+> **Release order:** an Elastic IP that's released goes back to AWS and can be handed to anyone.
+> If a DNS record still points at it, their server answers for `jlwc.org.uk`. So always
+> **change or delete the DNS record first, then release the IP.** The same applies to the old
+> site's IP 3.9.189.87 and to the `jlwc.org.uk` S3 bucket behind the current `www` record.
 
-## 2. DNS records (Route 53)
+## 2. DNS records (Microsoft 365)
 
-Create a public hosted zone for `example.org` (about $0.50/month). If the domain is registered
-elsewhere, set the registrar's nameservers to the four `NS` values Route 53 gives you.
-Route 53 is recommended over registrar DNS because certbot can then renew the wildcard
-certificate automatically (step 3).
+Change only these three at cutover ([upgrade.md § Cutover](upgrade.md#5-cutover-dns-certificate-tls)).
+Leave the MX, SPF/TXT, autodiscover and verification records alone; email depends on them.
 
-| Name | Type | Value | Why |
+| Name | Type | Today | Change to |
 |---|---|---|---|
-| `example.org` | A | Elastic IP | apex: a wildcard does **not** match the bare domain |
-| `*.example.org` | A | Elastic IP | `www.`, `admin.` and every other subdomain |
+| `@` | A | 3.9.189.87 (old site) | new Elastic IP |
+| `www` | CNAME | `jlwc.org.uk.s3-website.eu-west-2.amazonaws.com` (returns 403) | `jlwc.org.uk` |
+| `admin` | A | (doesn't exist) | new Elastic IP |
 
-That's all that's needed. Explicit records always win over the wildcard, so if `admin.` later
-moves elsewhere (e.g. its own instance or a load balancer), add an `admin` record and it takes over.
-MX/TXT records for email are unaffected by an A wildcard.
+A day before cutover, set the TTL on `@` and `www` to the lowest Microsoft allows (e.g. 5 min
+/ 300 s), so the switch and any rollback take effect quickly.
 
-Check (from your machine):
+There are no wildcard records: Microsoft 365's DNS editor doesn't reliably support `*` records,
+and only these three names are needed. Add another name as its own record if one is ever needed
+(and add it to the certificate's `-d` list).
 
-```bash
-dig +short example.org www.example.org admin.example.org anything.example.org
-# all four should print the Elastic IP
-```
-
-## 3. TLS certificate (Let's Encrypt)
-
-Let's Encrypt **only issues wildcard certificates via the DNS-01 challenge** (proving you
-control DNS), not the usual HTTP-01 webroot check. With Route 53 that's automated by certbot's
-`dns-route53` plugin using the instance's IAM role, so no keys live on the server.
-
-### IAM role for the instance
-
-Attach a role with this policy (replace the zone ID):
-
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    { "Effect": "Allow", "Action": ["route53:ListHostedZones", "route53:GetChange"], "Resource": "*" },
-    { "Effect": "Allow", "Action": "route53:ChangeResourceRecordSets",
-      "Resource": "arn:aws:route53:::hostedzone/ZONE_ID" }
-  ]
-}
-```
-
-### Issue the certificate
-
-Containers can't reach the instance metadata service through Docker's bridge network with the
-default IMDSv2 hop limit of 1, so run certbot with `--network host`:
+Check (works without `dig`, using the system resolver):
 
 ```bash
-sudo docker run --rm --network host \
-  -v /etc/letsencrypt:/etc/letsencrypt \
-  certbot/dns-route53 certonly --dns-route53 \
-  -d example.org -d '*.example.org' \
-  --agree-tos -m ops@example.org --non-interactive
+resolvectl query jlwc.org.uk
+resolvectl query www.jlwc.org.uk
+resolvectl query admin.jlwc.org.uk
 ```
 
-The cert lands in `/etc/letsencrypt/live/example.org/` and covers the apex, `www.`, `admin.`
-and any other subdomain.
+All three should end at the new Elastic IP.
 
-### Renewal
+## 3. TLS certificate (Let's Encrypt, HTTP-01)
 
-Certificates last 90 days. Add a systemd timer or cron job (twice daily is the norm; it only
-renews when under 30 days left), then reload nginx:
+Microsoft 365 DNS has no API that certbot can use, so the certificate is proven over HTTP
+(HTTP-01): Let's Encrypt fetches a file from `http://<name>/.well-known/acme-challenge/` on this
+server. That's why it can only be issued **after** DNS points here, and why it covers named hosts
+(no wildcard).
 
-```bash
-# /etc/cron.d/certbot-renew
-17 3,15 * * * root docker run --rm --network host -v /etc/letsencrypt:/etc/letsencrypt certbot/dns-route53 renew --quiet && docker compose -f /opt/app/docker-compose.yml -f /opt/app/docker-compose.prod.yml exec -T web nginx -s reload
-```
+* **First issue** (during cutover, nginx stopped briefly so certbot can use port 80):
 
-### No Route 53?
+  ```bash
+  sudo mkdir -p /var/www/certbot
+  dc stop web
+  sudo docker run --rm -p 80:80 -v /etc/letsencrypt:/etc/letsencrypt certbot/certbot certonly --standalone -d jlwc.org.uk -d www.jlwc.org.uk -d admin.jlwc.org.uk --agree-tos -m <email> --non-interactive
+  ```
 
-If DNS stays at a registrar without an API, skip the wildcard *certificate*: keep the wildcard
-*DNS record*, and issue a normal cert for the names you actually serve
-(`-d example.org -d www.example.org -d admin.example.org`) with HTTP-01 (`--webroot`).
-Unlisted subdomains will still resolve, but browsers will show a certificate warning for them.
+  The cert lands in `/etc/letsencrypt/live/jlwc.org.uk/`, which is the path the TLS nginx
+  template expects (it uses `${APP_DOMAIN}`).
+
+* **Renewal** (webroot, nginx keeps running). Certificates last 90 days; this runs twice a day and
+  only renews when under 30 days remain. In `/etc/cron.d/certbot-renew`:
+
+  ```
+  17 3,15 * * * root docker run --rm -v /etc/letsencrypt:/etc/letsencrypt -v /var/www/certbot:/var/www/certbot certbot/certbot renew --quiet --webroot -w /var/www/certbot && docker compose -f /opt/app/docker-compose.yml -f /opt/app/docker-compose.prod.yml exec -T web nginx -s reload
+  ```
+
+  Test it once by hand with `--dry-run` in place of `--quiet`.
+
+* **Rate limits:** Let's Encrypt allows 5 duplicate certificates per week and 5 failed attempts per
+  hostname per hour. If anything is uncertain, add `--dry-run` (or `--staging`) to the first-issue
+  command to test without spending the real limit. Don't loop retries on failure; fix DNS first.
 
 ## 4. nginx with TLS
 
-The local template only listens on port 80. Production needs a TLS version, e.g.
-`backend/docker/nginx/templates-prod/default.conf.template`, mounted instead of `templates/`
-by the prod compose override. Key points:
+The TLS config is `backend/docker/nginx/templates-prod/default.conf.template`, mounted by
+`docker-compose.prod.yml` in place of the HTTP-only `templates/`. It:
 
-* Port 80 redirects to HTTPS, **except** the internal `web` host: the frontend's
-  server-side API calls (`http://web/api`) stay on plain HTTP inside the Docker network.
-* `admin.${APP_DOMAIN}` is an exact name, so it beats `*.${APP_DOMAIN}`.
-* Optional: make one canonical public host (`www.` -> apex below) for SEO.
+* redirects port 80 to HTTPS, except `/.well-known/acme-challenge/` (renewals) and the internal
+  `web` host (the frontend's server-side API calls stay plain HTTP inside Docker);
+* serves `admin.jlwc.org.uk` from Laravel (`fastcgi_params` passes `HTTPS=on`, so Laravel builds
+  `https://` URLs);
+* redirects `www.` to the apex and proxies the apex to the Astro frontend;
+* sends HSTS without `includeSubDomains` (the old site sent none, so nothing to match).
 
-```nginx
-map $http_upgrade $connection_upgrade { default upgrade; '' close; }
-
-# Internal API calls from the frontend container: plain HTTP, Docker network only.
-server {
-    listen 80;
-    server_name web;
-    root /var/www/html/public;
-    location / { try_files $uri $uri/ /index.php?$query_string; }
-    location ~ \.php$ {
-        include fastcgi_params;
-        fastcgi_pass backend:9000;
-        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
-    }
-}
-
-# Everything else on :80 -> HTTPS.
-server {
-    listen 80 default_server;
-    server_name _;
-    return 301 https://$host$request_uri;
-}
-
-ssl_certificate     /etc/letsencrypt/live/${APP_DOMAIN}/fullchain.pem;
-ssl_certificate_key /etc/letsencrypt/live/${APP_DOMAIN}/privkey.pem;
-ssl_protocols       TLSv1.2 TLSv1.3;
-
-# Admin: Laravel / Filament.
-server {
-    listen 443 ssl;
-    http2 on;
-    server_name admin.${APP_DOMAIN};
-    root /var/www/html/public;
-    index index.php;
-    client_max_body_size 64m;
-    add_header Strict-Transport-Security "max-age=31536000" always;
-
-    location / { try_files $uri $uri/ /index.php?$query_string; }
-    location ~ \.php$ {
-        include fastcgi_params;            # passes HTTPS=on, so Laravel builds https:// URLs
-        fastcgi_pass backend:9000;
-        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
-    }
-    location ~ /\.(?!well-known) { deny all; }
-}
-
-# Optional canonical host: www -> apex.
-server {
-    listen 443 ssl;
-    http2 on;
-    server_name www.${APP_DOMAIN};
-    return 301 https://${APP_DOMAIN}$request_uri;
-}
-
-# Public site: apex + any other subdomain -> Astro.
-server {
-    listen 443 ssl;
-    http2 on;
-    server_name ${APP_DOMAIN} *.${APP_DOMAIN};
-    add_header Strict-Transport-Security "max-age=31536000" always;
-
-    resolver 127.0.0.11 valid=10s;
-    set $frontend http://frontend:4321;
-
-    location / {
-        proxy_pass $frontend;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto https;
-        proxy_set_header X-Forwarded-Host $host;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection $connection_upgrade;
-    }
-}
-```
-
-Start without `includeSubDomains` in HSTS until every subdomain you care about serves HTTPS.
+Until the certificate exists, start with `NGINX_TEMPLATES=templates` (HTTP only); see
+[upgrade.md § First start](upgrade.md#4-first-start-http-only-before-the-certificate-exists).
 
 ## 5. App settings tied to the domain
 
-On the server's `.env` / compose environment:
+`/opt/app/.env` (read by compose):
 
 ```env
-APP_DOMAIN=example.org
-APP_URL=https://admin.example.org     # Laravel: Filament links, storage URLs
-SESSION_SECURE_COOKIE=true            # admin session cookie only over HTTPS
-SESSION_DOMAIN=null                   # cookie stays on admin.example.org only
+APP_DOMAIN=jlwc.org.uk
+```
+
+`backend/.env`:
+
+```env
+APP_URL=https://admin.jlwc.org.uk
+SESSION_SECURE_COOKIE=true
+SESSION_DOMAIN=null
 ```
 
 The frontend needs no domain setting in production: the built Astro server doesn't check the
-Host header (`server.allowedHosts` only applies to the dev server), and it talks to Laravel
-via `API_URL=http://web/api` inside Docker.
+Host header, and it talks to Laravel via `API_URL=http://web/api` inside Docker.
 
 ## Checks after go-live
 
 ```bash
-for h in example.org www.example.org admin.example.org anything.example.org; do
-  curl -sI "https://$h/" | head -1
-done
-curl -s https://admin.example.org/up      # Laravel health check -> 200
-curl -sI http://example.org/ | grep -i location   # -> https://
+for h in jlwc.org.uk www.jlwc.org.uk admin.jlwc.org.uk; do curl -sI "https://$h/" | head -1; done
+curl -s -o /dev/null -w '%{http_code}\n' https://admin.jlwc.org.uk/up
+curl -sI http://jlwc.org.uk/ | grep -i location
+echo | openssl s_client -connect jlwc.org.uk:443 -servername jlwc.org.uk 2>/dev/null | openssl x509 -noout -enddate -ext subjectAltName
 ```
+
+Expect `200` (or `301` for `www.`), `200` for `/up`, a `location: https://` redirect, and a
+certificate listing all three names.
