@@ -264,6 +264,18 @@ class SiteSettingsTest extends TestCase
         $this->get(SiteSettings::getUrl())->assertSee('Example Org');
     }
 
+    public function test_admin_panel_uses_the_site_favicon(): void
+    {
+        $this->actingAs($this->admin);
+
+        $this->get(SiteSettings::getUrl())->assertDontSee('rel="icon"', false);
+
+        $favicon = $this->image('Icon', 'icon.png');
+        SiteSetting::current()->update(['favicon_asset_id' => $favicon->id]);
+
+        $this->get(SiteSettings::getUrl())->assertSee($favicon->url, false);
+    }
+
     public function test_deleting_the_banner_asset_clears_the_setting(): void
     {
         $banner = $this->image('Building front');
