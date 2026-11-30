@@ -27,6 +27,7 @@ class Page extends Model
         'excerpt',
         'image',
         'banner_asset_id',
+        'embed_id',
         'homepage',
         'published',
         'published_at',
@@ -100,6 +101,14 @@ class Page extends Model
     public function banner(): BelongsTo
     {
         return $this->belongsTo(Asset::class, 'banner_asset_id');
+    }
+
+    /**
+     * Embed (video, map, form...) shown below the page content.
+     */
+    public function embed(): BelongsTo
+    {
+        return $this->belongsTo(Embed::class);
     }
 
     public function featuredLinks(): HasMany

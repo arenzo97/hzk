@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
-use Illuminate\Foundation\Auth\User as AuthUser;
 use App\Models\Page;
 use Illuminate\Auth\Access\HandlesAuthorization;
+use Illuminate\Foundation\Auth\User as AuthUser;
 
 class PagePolicy
 {
     use HandlesAuthorization;
-    
+
     public function viewAny(AuthUser $authUser): bool
     {
         return $authUser->can('ViewAny:Page');
@@ -30,6 +30,15 @@ class PagePolicy
     public function update(AuthUser $authUser, Page $page): bool
     {
         return $authUser->can('Update:Page');
+    }
+
+    /**
+     * Attach, change or remove a page's embed. Separate from update because
+     * embed code is output unescaped on the public site.
+     */
+    public function embed(AuthUser $authUser): bool
+    {
+        return $authUser->can('Embed:Page');
     }
 
     public function delete(AuthUser $authUser, Page $page): bool
@@ -71,5 +80,4 @@ class PagePolicy
     {
         return $authUser->can('Reorder:Page');
     }
-
 }

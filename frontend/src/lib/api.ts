@@ -14,6 +14,13 @@ export interface Asset {
   description: string | null;
 }
 
+/** Embed code (video, map, form...) pasted in the CMS; rendered unescaped. */
+export interface Embed {
+  id: number;
+  title: string;
+  code: string;
+}
+
 export interface Page {
   id: number;
   title: string;
@@ -30,6 +37,8 @@ export interface Page {
   secondary_cta_text?: string | null;
   secondary_cta_link?: string | null;
   assets?: Asset[];
+  /** At most one embed per page, shown below the content. */
+  embed?: Embed | null;
 }
 
 /** A key fact about the organisation, shown as a card on the homepage. */

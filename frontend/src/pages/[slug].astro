@@ -3,6 +3,7 @@ import BasicPageLayout from '../layouts/BasicPageLayout.astro';
 import FeaturePageLayout from '../layouts/FeaturePageLayout.astro';
 import EntryList from '../components/Sections/EntryList.astro';
 import Attachments from '../components/Sections/Attachments.astro';
+import Embed from '../components/Sections/Embed.astro';
 import { getPage, getEntries, excerpt } from '../lib/api';
 
 const { slug = '' } = Astro.params;
@@ -34,6 +35,7 @@ const Layout = layouts[page?.type as keyof typeof layouts] ?? BasicPageLayout;
           </div>
         </article>
       )}
+      <Embed embed={page.embed} />
       <Attachments assets={page.assets} />
       {isCollection && <EntryList entries={entries} basePath={`/${page.slug}`} />}
     </>

@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use App\Filament\Resources\PageResource;
 use BezhanSalleh\FilamentShield\Resources\Roles\RoleResource;
 use Filament\Pages\Dashboard;
 use Filament\Widgets\AccountWidget;
@@ -175,6 +176,10 @@ return [
                 'create',
                 'update',
                 'delete',
+            ],
+            // Merged with the default methods: adds "Embed:Page" to choose a page's embed.
+            PageResource::class => [
+                'embed',
             ],
         ],
         'exclude' => [
