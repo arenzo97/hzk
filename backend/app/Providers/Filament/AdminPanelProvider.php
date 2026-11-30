@@ -34,6 +34,8 @@ class AdminPanelProvider extends PanelProvider
                     
             ])
             ->brandName(fn (): string => SiteSetting::query()->oldest('id')->value('site_name') ?: config('app.name'))
+            // Same tab icon as the public website (Site settings → Browser).
+            ->favicon(fn (): ?string => SiteSetting::query()->oldest('id')->first()?->favicon?->url)
             ->default()
             ->id('admin')
             ->path('admin')
