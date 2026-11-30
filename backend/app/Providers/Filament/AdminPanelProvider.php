@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Models\SiteSetting;
+use App\Support\AdminFavicon;
 use Filament\Http\Middleware\Authenticate;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -34,8 +35,8 @@ class AdminPanelProvider extends PanelProvider
                     
             ])
             ->brandName(fn (): string => SiteSetting::query()->oldest('id')->value('site_name') ?: config('app.name'))
-            // Same tab icon as the public website (Site settings → Browser).
-            ->favicon(fn (): ?string => SiteSetting::query()->oldest('id')->first()?->favicon?->url)
+            // The website's favicon (Site settings → Browser) with a gear badge, to tell the tabs apart.
+            ->favicon(fn (): ?string => AdminFavicon::url(SiteSetting::query()->oldest('id')->first()?->favicon))
             ->default()
             ->id('admin')
             ->path('admin')

@@ -273,7 +273,26 @@ class SiteSettingsTest extends TestCase
         $favicon = $this->image('Icon', 'icon.png');
         SiteSetting::current()->update(['favicon_asset_id' => $favicon->id]);
 
+        // A badged copy, so the admin tab looks different from the website's.
+        $this->get(SiteSettings::getUrl())->assertSee('/storage/favicons/admin-'.$favicon->id.'-', false);
+
+        $files = Storage::disk('public')->files('favicons');
+        $this->assertCount(1, $files);
+        $this->assertSame([64, 64], array_slice(getimagesizefromstring(Storage::disk('public')->get($files[0])), 0, 2));
+    }
+
+    public function test_admin_panel_falls_back_to_the_plain_favicon_when_it_cannot_be_badged(): void
+    {
+        $favicon = Asset::create([
+            'title' => 'Icon',
+            'file_path' => UploadedFile::fake()->create('icon.ico', 1, 'image/x-icon')->store('assets', 'public'),
+        ]);
+        SiteSetting::current()->update(['favicon_asset_id' => $favicon->id]);
+
+        $this->actingAs($this->admin);
+
         $this->get(SiteSettings::getUrl())->assertSee($favicon->url, false);
+        $this->assertSame([], Storage::disk('public')->files('favicons'));
     }
 
     public function test_deleting_the_banner_asset_clears_the_setting(): void
