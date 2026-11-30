@@ -1,0 +1,36 @@
+---
+import type { Embed } from '../../lib/api';
+
+interface Props {
+  embed?: Embed | null;
+  class?: string;
+}
+
+const { embed, class: className = '' } = Astro.props;
+---
+
+{embed?.code && (
+  <section class={`embed mx-auto mt-8 w-full max-w-3xl ${className}`} aria-label={embed.title}>
+    {/* Output exactly as pasted in the CMS: editors with the Embed:Page permission are trusted. */}
+    <Fragment set:html={embed.code} />
+  </section>
+)}
+
+<style>
+  /* Provider iframes come with fixed pixel sizes; make them fill the column. */
+  .embed :global(iframe) {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    border: 0;
+    border-radius: 0.75rem;
+  }
+
+  /* Video players without an explicit height default to 16:9. */
+  .embed :global(iframe[src*='youtube']),
+  .embed :global(iframe[src*='youtu.be']),
+  .embed :global(iframe[src*='vimeo']) {
+    height: auto;
+    aspect-ratio: 16 / 9;
+  }
+</style>

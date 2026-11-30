@@ -5,20 +5,28 @@
 # Run on the server:
 #   /opt/app/scripts/deploy.sh             deploy origin/main
 #   /opt/app/scripts/deploy.sh --backup    take a database dump first
+#   /opt/app/scripts/deploy.sh --shield-generate
+#                                          also create any new Shield permissions
+#                                          (alias: --shield:generate-all); use when a
+#                                          release adds a resource or policy ability
+#   Options can be combined, e.g. --backup --shield-generate
 #
 # Steps: pull, build images (site stays up), short maintenance window while
-# containers restart, composer install, migrate, rebuild caches, smoke test.
+# containers restart, composer install, migrate, [Shield permissions],
+# rebuild caches, smoke test.
 
 set -euo pipefail
 
 APP_DIR="${APP_DIR:-/opt/app}"
 BRANCH="${BRANCH:-main}"
 BACKUP=false
+SHIELD_GENERATE=false
 
 for arg in "$@"; do
   case "$arg" in
     --backup) BACKUP=true ;;
-    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+    --shield-generate|--shield:generate-all) SHIELD_GENERATE=true ;;
+    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
     *) echo "Unknown option: $arg" >&2; exit 1 ;;
   esac
 done
@@ -73,6 +81,10 @@ dc restart backend
 step "Updating backend"
 dc exec -T backend composer install --no-dev --optimize-autoloader --no-interaction
 dc exec -T backend php artisan migrate --force
+if $SHIELD_GENERATE; then
+  # Permissions only: never regenerate the policy files, which have custom rules.
+  dc exec -T backend php artisan shield:generate --all --panel=admin --option=permissions
+fi
 dc exec -T backend php artisan optimize
 dc exec -T backend php artisan filament:optimize
 dc exec -T backend php artisan up
