@@ -136,6 +136,30 @@ class AssetTest extends TestCase
         $this->getJson('/api/pages')->assertOk()->assertJsonPath('0.assets.0.title', 'Poster');
     }
 
+    public function test_attachments_chosen_in_the_page_form_are_saved_and_listed_in_order(): void
+    {
+        foreach (['ViewAny', 'View', 'Update'] as $action) {
+            $this->admin->givePermissionTo(Permission::create(['name' => "{$action}:Page"]));
+        }
+
+        $page = Page::create(['title' => 'About', 'slug' => 'about', 'published' => true, 'user_id' => $this->admin->id]);
+        $first = Asset::create(['title' => 'Rota', 'file_path' => UploadedFile::fake()->createWithContent('rota.txt', 'Sunday')->store('assets', 'public')]);
+        $second = Asset::create(['title' => 'Photo', 'file_path' => $this->storeImage()]);
+
+        // Neither asset is attached anywhere yet: that's the case that used to fail validation.
+        Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+            ->fillForm(['assets' => [$second->id, $first->id]])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertEqualsCanonicalizing([$first->id, $second->id], $page->fresh()->assets->pluck('id')->all());
+
+        $this->getJson('/api/pages/about')
+            ->assertOk()
+            ->assertJsonPath('assets.0.title', 'Photo')
+            ->assertJsonPath('assets.1.title', 'Rota');
+    }
+
     public function test_deleting_or_replacing_an_asset_removes_the_old_file(): void
     {
         $first = $this->storeImage('a.jpg');

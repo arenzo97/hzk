@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Page;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class PageController extends Controller
 {
@@ -12,7 +13,7 @@ class PageController extends Controller
         return Page::topLevel()
             ->live()
             ->with('author:id,first_name,last_name') // Include author info
-            ->with(['assets', 'banner'])
+            ->with(['assets' => $this->inAttachedOrder(...), 'banner'])
             ->orderBy('sort')
             ->get();
     }
@@ -23,7 +24,15 @@ class PageController extends Controller
             ->live()
             ->where('slug', $slug)
             ->with('author:id,first_name,last_name')
-            ->with(['assets', 'banner'])
+            ->with(['assets' => $this->inAttachedOrder(...), 'banner'])
             ->firstOrFail();
+    }
+
+    /**
+     * Attachments in the order they were added to the page.
+     */
+    protected function inAttachedOrder(BelongsToMany $query): void
+    {
+        $query->orderBy('asset_page.id');
     }
 }
