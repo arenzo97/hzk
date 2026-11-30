@@ -4,9 +4,11 @@ namespace App\Filament\Resources;
 
 use App\Enums\PageTypesEnum;
 use App\Filament\Resources\Assets\Schemas\AssetForm;
+use App\Filament\Resources\Embeds\Schemas\EmbedForm;
 use App\Filament\Resources\PageResource\Pages;
 use App\Filament\Resources\PageResource\RelationManagers\EntriesRelationManager;
 use App\Filament\Resources\PageResource\Schemas\PageFields;
+use App\Models\Embed;
 use App\Models\Page;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -171,6 +173,23 @@ class PageResource extends Resource
                             ->label('Banner image')
                             ->placeholder('Use the site banner')
                             ->helperText('Leave empty to use the site banner settings. A wide landscape photo works best.'),
+                    ]),
+
+                Section::make('Embed')
+                    ->visible(fn (): bool => (bool) auth()->user()?->can('embed', Page::class))
+                    ->description('Video, map, form or other embed shown below the page content. The same embed can be used on several pages.')
+                    ->collapsible()
+                    ->schema([
+                        Select::make('embed_id')
+                            ->label('Embed')
+                            ->relationship('embed', 'title')
+                            ->searchable()
+                            ->preload()
+                            ->placeholder('No embed')
+                            ->createOptionForm(fn (): ?array => auth()->user()?->can('create', Embed::class)
+                                ? EmbedForm::fields()
+                                : null)
+                            ->createOptionModalHeading('Add a new embed'),
                     ]),
 
                 Section::make('Attachments')
