@@ -82,13 +82,16 @@ class Page extends Model
     }
 
     /**
-     * Files and media attached to the page, in the order they were attached.
+     * Files and media attached to the page.
+     *
+     * No ordering here: Filament's Select reuses this relationship to validate choices
+     * without the pivot join, and selecting asset_page.id there nulls out assets.id,
+     * so every attachment was rejected on save. Order where it's read instead.
      */
     public function assets(): BelongsToMany
     {
         return $this->belongsToMany(Asset::class)
-            ->withTimestamps()
-            ->orderBy('asset_page.id');
+            ->withTimestamps();
     }
 
     /**
