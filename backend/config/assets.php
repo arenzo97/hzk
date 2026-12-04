@@ -12,6 +12,12 @@ return [
 
     'directory' => 'assets',
 
+    /*
+     * Public base URL of uploaded files (served by nginx at <domain>/documents/).
+     * The fallback keeps tests and bare installs on the /storage symlink.
+     */
+    'public_url' => env('ASSETS_PUBLIC_URL', rtrim(env('APP_URL', 'http://localhost'), '/').'/storage/assets'),
+
     'max_upload_mb' => (int) env('ASSET_MAX_UPLOAD_MB', 25),
 
     /*

@@ -85,9 +85,20 @@ class Asset extends Model
 
     protected function url(): Attribute
     {
-        return Attribute::get(fn () => $this->file_path
-            ? Storage::disk($this->disk ?? config('assets.disk'))->url($this->file_path)
-            : null);
+        return Attribute::get(function () {
+            if (! $this->file_path) {
+                return null;
+            }
+
+            $disk = $this->disk ?? config('assets.disk');
+            $prefix = trim(config('assets.directory'), '/').'/';
+
+            if ($disk === config('assets.disk') && $disk === 'public' && str_starts_with($this->file_path, $prefix)) {
+                return rtrim(config('assets.public_url'), '/').'/'.substr($this->file_path, strlen($prefix));
+            }
+
+            return Storage::disk($disk)->url($this->file_path);
+        });
     }
 
     /**

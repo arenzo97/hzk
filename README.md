@@ -142,6 +142,7 @@ docker compose exec backend php artisan make:filament-user
 |---|---|
 | http://hzk.test | Public site (any `*.hzk.test` works too) |
 | http://admin.hzk.test | Admin panel (log in with the user from step 4) |
+| http://hzk.test/documents/ | Uploaded files (documents, images, audio, video), served by nginx from `backend/storage/app/public/assets/` |
 
 Want a different local name? Put `APP_DOMAIN=myapp.test` in the root `.env` and run `scripts/setup-local-dns.sh myapp.test`.
 

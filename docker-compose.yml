@@ -10,6 +10,7 @@ services:
     user: "${LOCAL_UID}:${LOCAL_GID}"
     environment:
       APP_URL: http://admin.${APP_DOMAIN:-hzk.test}
+      ASSETS_PUBLIC_URL: http://${APP_DOMAIN:-hzk.test}/documents
       DB_HOST: db
       DB_PORT: 5432
       DB_DATABASE: church

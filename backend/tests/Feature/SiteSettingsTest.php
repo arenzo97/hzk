@@ -305,4 +305,22 @@ class SiteSettingsTest extends TestCase
         $this->assertNull(SiteSetting::current()->banner_asset_id);
         $this->getJson('/api/settings')->assertJsonPath('banner', null);
     }
+
+    public function test_settings_api_returns_documents_urls_for_logo_banner_favicon(): void
+    {
+        $banner = $this->image('Banner', 'banner.png');
+        $logo = $this->image('Logo', 'logo.png');
+        $favicon = $this->image('Icon', 'icon.png');
+        SiteSetting::current()->update([
+            'banner_asset_id' => $banner->id,
+            'logo_asset_id' => $logo->id,
+            'favicon_asset_id' => $favicon->id,
+        ]);
+
+        $response = $this->getJson('/api/settings')->assertOk();
+
+        foreach (['banner' => $banner, 'logo' => $logo, 'favicon' => $favicon] as $key => $asset) {
+            $response->assertJsonPath("$key.url", 'http://localhost/documents/'.basename($asset->file_path));
+        }
+    }
 }

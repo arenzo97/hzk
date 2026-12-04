@@ -10,7 +10,7 @@ class Redirect extends Model
     /**
      * Path prefixes that must never be captured by a redirect.
      */
-    public const RESERVED_PREFIXES = ['/admin', '/api', '/livewire', '/storage', '/filament'];
+    public const RESERVED_PREFIXES = ['/admin', '/api', '/livewire', '/storage', '/filament', '/documents'];
 
     protected $fillable = [
         'source_path',
