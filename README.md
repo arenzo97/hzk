@@ -18,6 +18,7 @@ Editors manage everything in a **Filament** admin panel; visitors get a fast **A
 
 - [What it does](#what-it-does)
 - [How it fits together](#how-it-fits-together)
+- [Sign in with Microsoft 365](#sign-in-with-microsoft-365)
 - [Quick start (local)](#quick-start-local)
 - [Everyday commands](#everyday-commands)
 - [Project layout](#project-layout)
@@ -40,6 +41,7 @@ Editors manage everything in a **Filament** admin panel; visitors get a fast **A
 | **Redirects** | Short links such as `/join` that point anywhere, with hit counts |
 | **Site settings** | Site name, logo, favicon, accent colours (light and dark), homepage subtitle, banner, highlight cards and footer text |
 | **Users & roles** | Add editors and control what each role can do (Filament Shield) |
+| **Integrations** | Super admins connect external services; today that is Sign in with Microsoft 365 ([setup](#sign-in-with-microsoft-365)) |
 
 **For visitors (the public site at `<domain>`)**
 
@@ -61,6 +63,32 @@ Editors manage everything in a **Filament** admin panel; visitors get a fast **A
 ```
 
 One nginx routes by hostname: the public domain goes to Astro, `admin.` goes to Laravel. Locally the domain is `hzk.test`; in production it's your own domain. The only difference between the two is `APP_DOMAIN` and TLS.
+
+---
+
+## Sign in with Microsoft 365
+
+Editors can sign in with their Microsoft 365 work account instead of a password. Password login keeps working. Only super admins can configure it.
+
+1. In Microsoft Entra, register an app. Single-tenant is recommended.
+2. Under **Authentication**, add a **Web** platform with both redirect URIs:
+
+   | Used for | Redirect URI |
+   |---|---|
+   | Signing in | `https://admin.<domain>/admin/oauth/callback/microsoft` |
+   | Linking from a user's profile | `https://admin.<domain>/admin/integrations/microsoft/link/callback` |
+
+3. Under **API permissions**, add the delegated permissions `openid`, `profile`, `email` and `User.Read`.
+4. Under **Certificates & secrets**, create a client secret and note its expiry date.
+5. In the admin panel, go to **Settings → Integrations → Microsoft 365**. Enter the client ID, client secret, secret expiry date, tenant ID(s) and email domains. Pick the default role, then turn it on.
+
+Things to know:
+
+- Personal Microsoft accounts are always refused. Only the tenants you list can sign in.
+- Email domains are required when "create accounts on first sign-in" is on and the default role can edit content.
+- The client secret is stored encrypted with `APP_KEY`. If you rotate `APP_KEY`, enter the secret again.
+- Enter the secret's expiry date on the page and renew the secret before it lapses.
+- Users can link or unlink their Microsoft account from their own profile.
 
 ---
 
