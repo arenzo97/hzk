@@ -3,6 +3,7 @@
 namespace App\Integrations\Contracts;
 
 use App\Models\Integration;
+use Filament\Schemas\Components\Component;
 use Laravel\Socialite\Contracts\User;
 
 interface SignInIntegration
@@ -29,6 +30,15 @@ interface SignInIntegration
 
     public function passesIdentityCheck(Integration $integration, User $user): bool;
 
-    /** @return array<int, \Filament\Schemas\Components\Component> */
+    /** @return array<int, Component> */
     public function identityFormComponents(): array;
+
+    /**
+     * Hard checks on the identity settings the form components edit, re-applied when saving so a
+     * crafted payload can't bypass them. Keyed by state path, e.g. ['settings.tenants' => 'message'].
+     *
+     * @param  array<string, mixed>  $settings
+     * @return array<string, string>
+     */
+    public function identitySettingsErrors(array $settings): array;
 }

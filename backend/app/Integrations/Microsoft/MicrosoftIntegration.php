@@ -83,13 +83,36 @@ class MicrosoftIntegration implements SignInIntegration
         return [
             TagsInput::make('settings.tenants')
                 ->label('Allowed tenant IDs')
-                ->required(fn (Get $get): bool => (bool) $get('enabled'))
+                // Required unless the form has an "enabled" toggle that is off (the legacy page);
+                // forms without that toggle (wizard step, edit modal) always require a tenant.
+                ->required(fn (Get $get): bool => (bool) ($get('enabled') ?? true))
                 ->helperText('Directory (tenant) IDs whose accounts may sign in.')
                 ->nestedRecursiveRules([
                     'regex:'.self::GUID_PATTERN,
                     'not_in:'.Provider::MS_ENTRA_CONSUMER_TENANT_ID,
                 ]),
         ];
+    }
+
+    public function identitySettingsErrors(array $settings): array
+    {
+        $tenants = $settings['tenants'] ?? [];
+
+        if (! is_array($tenants)) {
+            return ['settings.tenants' => 'The tenant IDs must be a list.'];
+        }
+
+        foreach ($tenants as $tenant) {
+            if (! is_string($tenant) || preg_match(self::GUID_PATTERN, $tenant) !== 1) {
+                return ['settings.tenants' => 'Each tenant ID must be a GUID.'];
+            }
+
+            if ($this->isConsumerTenant($tenant)) {
+                return ['settings.tenants' => 'The personal Microsoft account tenant is not allowed.'];
+            }
+        }
+
+        return [];
     }
 
     /** @return array<int, string> */
