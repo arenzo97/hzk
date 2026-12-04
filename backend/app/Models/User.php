@@ -6,6 +6,7 @@ namespace App\Models;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Spatie\Permission\Traits\HasRoles;
@@ -53,6 +54,16 @@ class User extends Authenticatable implements FilamentUser
     {
         // What each user can do inside the panel is controlled by Shield policies.
         return true;
+    }
+
+    public function socialiteUsers(): HasMany
+    {
+        return $this->hasMany(SocialiteUser::class);
+    }
+
+    public function hasPassword(): bool
+    {
+        return filled($this->getAuthPassword());
     }
 
     protected function name(): \Illuminate\Database\Eloquent\Casts\Attribute
