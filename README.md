@@ -80,14 +80,16 @@ Editors can sign in with their Microsoft 365 work account instead of a password.
 
 3. Under **API permissions**, add the delegated permissions `openid`, `profile`, `email` and `User.Read`.
 4. Under **Certificates & secrets**, create a client secret and note its expiry date.
-5. In the admin panel, go to **Settings → Integrations → Microsoft 365**. Enter the client ID, client secret, secret expiry date, tenant ID(s) and email domains. Pick the default role, then turn it on.
+5. In the admin panel, go to **Settings → Integrations → Microsoft 365 → Set up**. The setup wizard shows both redirect URIs to copy, then asks for the client ID, client secret, secret expiry date, tenant ID(s), email domains and the default role for new users. Leave **Turn on now** on to let people sign in straight away.
+
+Once it is set up, the Microsoft 365 card opens its page. Each section (connection, who can sign in, new users) has an **Edit** button for changing just that part; a blank secret keeps the stored one. The page also has **Turn on** / **Turn off**, **Run setup again**, the redirect URIs and the number of linked users.
 
 Things to know:
 
 - Personal Microsoft accounts are always refused. Only the tenants you list can sign in.
 - Email domains are required when "create accounts on first sign-in" is on and the default role can edit content.
-- The client secret is stored encrypted with `APP_KEY`. When you rotate `APP_KEY`, set `APP_PREVIOUS_KEYS` to the old key so the stored secret stays readable; otherwise Microsoft sign-in switches itself off (password login keeps working) until you enter the secret again on the Integrations page.
-- Enter the secret's expiry date on the page and renew the secret before it lapses.
+- The client secret is stored encrypted with `APP_KEY`. When you rotate `APP_KEY`, set `APP_PREVIOUS_KEYS` to the old key so the stored secret stays readable; otherwise Microsoft sign-in switches itself off (password login keeps working) until you enter the secret again (Edit on the Connection section of its integration page).
+- Enter the secret's expiry date and renew the secret before it lapses. A **Secret expires soon** badge shows within 30 days.
 - Users can link or unlink their Microsoft account from their own profile.
 
 ---

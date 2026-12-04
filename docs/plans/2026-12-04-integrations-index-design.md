@@ -100,7 +100,34 @@ You asked for the admin panel to live at `admin.<domain>` without the `/admin` p
 
 **Scope (decided 2026-12-04): all uploaded files.** PDFs, Office files, images, audio, video, and the logo, banner and favicon chosen in Site settings are all served from `<domain>/documents/`. The admin panel's own generated favicon (`storage/favicons/admin-…`) is not an uploaded file and stays on the admin domain.
 
-## 8. Builder's calls (from the builder check)
+## 8. Per-integration instructions (added 2026-12-04)
+
+You asked for instructions on where to find each value (for example the credentials) that are **specific to each integration**. They are only shown where the value comes from outside the app.
+
+- **Where they live:** each integration definition supplies its own help. The pages stay generic, so a second integration brings its own text.
+  - `instructions(): array<string, string>`, keyed by section: `register`, `connection`, `access`, `new_users`. Each value is short Markdown and may be omitted.
+  - `fieldHints(): array<string, string>`, keyed by form state path, for one-line hints under individual fields.
+  - `accessSummary(Integration): string` for the view page's "Who can sign in" line, which removes the Microsoft-only tenant count from the generic page.
+- **Where they show:**
+  - Wizard: at the top of each step, in a collapsible **"Where to find this"** panel, open by default in the wizard.
+  - View page: the same text in each Edit pop-up, collapsed by default.
+  - Field hints: shown as helper text under the field.
+- **Microsoft 365 content** (Entra admin center at `entra.microsoft.com`):
+  - **Register:** App registrations → New registration. Accounts in this organizational directory only (single tenant). Then Authentication → Add a platform → Web, and add both redirect URIs shown here.
+  - **Client ID:** your app → Overview → *Application (client) ID*.
+  - **Client secret:** your app → Certificates & secrets → New client secret. Copy the **Value**, not the *Secret ID*. It is shown only once, and the maximum lifetime is 24 months.
+  - **Secret expiry:** the *Expires* column next to that secret.
+  - **Tenant ID:** your app → Overview → *Directory (tenant) ID*.
+  - **Email domains:** your organisation's verified domains, listed under Domain names in the Entra admin center.
+  - **Permissions:** API permissions should list Microsoft Graph delegated *User.Read* (added by default), plus *openid*, *profile* and *email*. If your organisation blocks user consent, an admin selects **Grant admin consent**.
+  - **New users:** no external value, so no instructions.
+- The page's own copy (field labels, the domains rule, what "Turn on now" does) stays in the app as it is now.
+- Sources:
+  - [Register an app (Microsoft Learn)](https://learn.microsoft.com/en-us/graph/auth-register-app-v2)
+  - [Add a redirect URI (Microsoft Learn)](https://learn.microsoft.com/entra/identity-platform/how-to-add-redirect-uri)
+  - Domain-names location and admin-consent wording to be confirmed against the live portal.
+
+## 9. Builder's calls (from the builder check)
 
 - **Shared sign-in form pieces:** `App\Integrations\SignIn\SignInForm` returns the three field groups. **Connection** (client ID, secret, expiry) and **New users** (auto-register, default role) are shared by every sign-in integration. **Who can sign in** is the integration's `identityFormComponents()` plus email domains. The wizard steps and the edit modals both use these, so they can't drift apart.
 - **Saving lives in one place:** `IntegrationSettingsWriter::save(string $key, array $sectionData)`. It merges into stored values, keeps a blank secret, discards an unreadable stored payload, and validates the domains rule against the merged result. Both the wizard and the modals call it.

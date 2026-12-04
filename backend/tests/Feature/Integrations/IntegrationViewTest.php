@@ -309,6 +309,27 @@ class IntegrationViewTest extends TestCase
         $this->assertSame(IntegrationStatus::On, IntegrationStatus::for(Integration::for('microsoft'), $definition));
     }
 
+    public function test_turn_off_works_when_stored_default_role_was_deleted(): void
+    {
+        $this->actAsSuperAdmin();
+        $viewer = $this->viewerRole();
+        $this->storeSetUpMicrosoft(settings: ['auto_register' => true, 'default_role_id' => $viewer->id]);
+        $viewer->delete();
+        $definition = new MicrosoftIntegration;
+
+        $this->page()
+            ->callAction('turnOff')
+            ->assertNotified('Microsoft 365 is off');
+
+        $this->assertSame(IntegrationStatus::Off, IntegrationStatus::for(Integration::for('microsoft'), $definition));
+
+        $this->page()
+            ->callAction('turnOn')
+            ->assertNotified('Changes not saved');
+
+        $this->assertSame(IntegrationStatus::Off, IntegrationStatus::for(Integration::for('microsoft'), $definition));
+    }
+
     public function test_run_setup_again_links_to_the_wizard(): void
     {
         $this->actAsSuperAdmin();
@@ -322,11 +343,11 @@ class IntegrationViewTest extends TestCase
         $this->actAsSuperAdmin();
         $this->storeSetUpMicrosoft();
 
-        $page = $this->page();
+        $page = $this->page()->mountAction('turnOff');
 
         $this->actingAs(User::factory()->create());
 
-        $page->callAction('turnOff')->assertForbidden();
+        $page->callMountedAction()->assertForbidden();
 
         $this->assertTrue(Integration::for('microsoft')->enabled);
     }

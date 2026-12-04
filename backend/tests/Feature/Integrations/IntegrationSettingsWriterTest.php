@@ -151,6 +151,63 @@ class IntegrationSettingsWriterTest extends TestCase
         $this->assertFalse(Integration::for('microsoft')->enabled);
     }
 
+    public function test_switching_off_succeeds_when_stored_default_role_is_missing(): void
+    {
+        $viewer = $this->roleWith('viewer', 'View');
+        $this->writer()->save('microsoft', $this->fullSetup(['auto_register' => true, 'default_role_id' => $viewer->id]));
+        $viewer->delete();
+
+        $this->writer()->save('microsoft', ['enabled' => false]);
+
+        $integration = Integration::for('microsoft');
+        $this->assertFalse($integration->enabled);
+        $this->assertSame($viewer->id, $integration->settings['default_role_id']);
+        $this->assertSame('super-secret', $integration->credentials['client_secret']);
+    }
+
+    public function test_switching_off_succeeds_when_stored_settings_are_otherwise_invalid(): void
+    {
+        $editor = $this->roleWith('editor', 'Update');
+        $this->writer()->save('microsoft', $this->fullSetup());
+        $settings = ['tenants' => ['not-a-guid'], 'domains' => [], 'auto_register' => true, 'default_role_id' => $editor->id];
+        DB::table('integrations')->where('key', 'microsoft')->update(['settings' => json_encode($settings)]);
+
+        $this->writer()->save('microsoft', ['enabled' => false]);
+
+        $integration = Integration::for('microsoft');
+        $this->assertFalse($integration->enabled);
+        $this->assertSame($settings, $integration->settings);
+    }
+
+    public function test_switching_off_succeeds_with_unreadable_stored_credentials(): void
+    {
+        $this->writer()->save('microsoft', $this->fullSetup());
+        DB::table('integrations')->where('key', 'microsoft')->update(['credentials' => 'not-decryptable']);
+
+        $this->writer()->save('microsoft', ['enabled' => false]);
+
+        $this->assertFalse(Integration::for('microsoft')->enabled);
+    }
+
+    public function test_switching_on_still_validates_stored_settings(): void
+    {
+        $viewer = $this->roleWith('viewer', 'View');
+        $this->writer()->save('microsoft', $this->fullSetup(['auto_register' => true, 'default_role_id' => $viewer->id]));
+        $this->writer()->save('microsoft', ['enabled' => false]);
+        $viewer->delete();
+
+        $this->assertRejected(['enabled' => true], 'settings.default_role_id');
+        $this->assertFalse(Integration::for('microsoft')->enabled);
+    }
+
+    public function test_switching_off_with_other_changes_is_still_validated(): void
+    {
+        $this->writer()->save('microsoft', $this->fullSetup());
+
+        $this->assertRejected(['enabled' => false, 'settings' => ['tenants' => ['not-a-guid']]], 'settings.tenants');
+        $this->assertTrue(Integration::for('microsoft')->enabled);
+    }
+
     public function test_rejects_non_guid_tenant(): void
     {
         $this->assertRejected($this->fullSetup(['tenants' => ['not-a-guid']]), 'settings.tenants');

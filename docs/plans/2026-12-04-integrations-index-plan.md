@@ -8,7 +8,7 @@
 
 **Tech Stack:** Laravel 12, Filament 4 (Pages, Schemas `Wizard`, `Section`, Actions with modal schemas), PHPUnit feature tests on in-memory SQLite.
 
-**Spec:** `docs/plans/2026-12-04-integrations-index-design.md` (read §3 and §5–§8). Background: `docs/plans/2026-12-03-microsoft-sso-design.md` §6 and §11.
+**Spec:** `docs/plans/2026-12-04-integrations-index-design.md` (read §3 and §5–§9). Background: `docs/plans/2026-12-03-microsoft-sso-design.md` §6 and §11.
 
 ## Global Constraints
 
@@ -245,4 +245,44 @@
   - `test_linked_users_count`
 - [ ] **Step 2:** Run them. Expect FAIL.
 - [ ] **Step 3:** Implement, then switch the index card links to `getUrl()` and update the README wording.
+- [ ] **Step 4:** Run the task tests plus the full suite. Expect PASS.
+
+---
+
+### Task 6: Per-integration instructions and summaries
+
+**Files:**
+- Modify: `app/Integrations/Contracts/SignInIntegration.php`: add `instructions(): array`, `fieldHints(): array`, `accessSummary(Integration $i): string`
+- Modify: `app/Integrations/Microsoft/MicrosoftIntegration.php`: the content below
+- Modify: `app/Integrations/SignIn/SignInForm.php`: apply `fieldHints()` as `helperText` where a field has a hint. Keep existing helper text (e.g. the secret "Set / Not set" and the role/domains rule) and append the hint.
+- Modify: `app/Filament/Pages/IntegrationSetup.php`: step 1 body comes from `instructions()['register']` (remove the hard-coded Entra copy). Each step starts with a collapsible `Where to find this` section (open in the wizard) when that key exists.
+- Modify: `app/Filament/Pages/IntegrationView.php`: each Edit modal starts with the same collapsible section (collapsed). The "Who can sign in" summary uses `accessSummary()`.
+- Test: `tests/Feature/Integrations/IntegrationInstructionsTest.php`, plus adjust Setup/View tests
+
+**Interfaces:**
+- Produces: `instructions()` keys `register`, `connection`, `access`, `new_users` (Markdown strings; a key may be omitted). `fieldHints()` keyed by state path (`credentials.client_id`, `credentials.client_secret`, `credentials.secret_expires_at`, `settings.tenants`, `settings.domains`). Rendered as Markdown with HTML escaped (Filament `TextEntry`/`Text` with `->markdown()`, or `Str::markdown($text, ['html_input' => 'escape'])`).
+
+**Microsoft content (exact copy):**
+- `register`: "In the Microsoft Entra admin center (entra.microsoft.com), go to **App registrations → New registration**. Give it a name, choose **Accounts in this organizational directory only**, and register. Then open **Authentication → Add a platform → Web** and add both redirect URIs shown below. Under **API permissions**, Microsoft Graph **User.Read** is added by default; add **openid**, **profile** and **email** (delegated). If your organisation blocks user consent, select **Grant admin consent**."
+- `connection`: "Open your app registration in the Microsoft Entra admin center. The **Application (client) ID** is on the **Overview** page. For the secret, go to **Certificates & secrets → New client secret** and copy the **Value** (not the Secret ID). It is shown only once. Secrets last at most 24 months; the **Expires** column shows the date."
+- `access`: "The **Directory (tenant) ID** is on your app registration's **Overview** page. Email domains are your organisation's verified domains, listed under **Domain names** in the Microsoft Entra admin center."
+- (no `new_users` entry)
+- `fieldHints`:
+  - `credentials.client_id`: "Overview → Application (client) ID"
+  - `credentials.client_secret`: "Certificates & secrets → the secret's Value (shown once)"
+  - `credentials.secret_expires_at`: "Certificates & secrets → Expires"
+  - `settings.tenants`: "Overview → Directory (tenant) ID"
+  - `settings.domains`: "Verified domains, e.g. example.org"
+- `accessSummary`: "<n> tenant(s) · domains: <list or 'any'>" (singular/plural correct; domains escaped).
+
+- [ ] **Step 1: Write failing tests**
+  - `test_microsoft_provides_instructions_and_hints`: keys present, `new_users` absent, every hint key is a real SignInForm state path
+  - `test_wizard_step_one_uses_integration_instructions`: page shows "App registrations → New registration". `IntegrationSetup.php` has no hard-coded "Entra" text (assert via the page with a fake integration definition whose `register` text differs)
+  - `test_wizard_steps_show_where_to_find_this_when_defined`: Credentials and Who can sign in show the panel; New users doesn't
+  - `test_edit_modals_show_instructions`
+  - `test_field_hints_render_as_helper_text`
+  - `test_instructions_markdown_escapes_html`: a fake definition returning `<script>` → escaped
+  - `test_view_access_summary_comes_from_integration`
+- [ ] **Step 2:** Run them. Expect FAIL.
+- [ ] **Step 3:** Implement.
 - [ ] **Step 4:** Run the task tests plus the full suite. Expect PASS.

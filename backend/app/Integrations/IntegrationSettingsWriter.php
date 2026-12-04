@@ -33,6 +33,19 @@ class IntegrationSettingsWriter
 
         $data = Arr::undot($data);
         $integration = Integration::for($key);
+
+        // Switching off is the kill switch: it must work even when stored values have become
+        // invalid (e.g. the default role was deleted), so only `enabled` is written.
+        if (array_keys($data) === ['enabled'] && ! $data['enabled']) {
+            if ($integration->exists) {
+                $integration->newQuery()->whereKey($integration->getKey())->update(['enabled' => false]);
+                $integration->setRawAttributes(['enabled' => false] + $integration->getAttributes(), true);
+            } else {
+                $integration->fill(['enabled' => false])->save();
+            }
+
+            return $integration;
+        }
         $storedCredentials = $integration->safeCredentials();
 
         // Unreadable stored credentials (rotated APP_KEY): forget them, or Eloquent's dirty
