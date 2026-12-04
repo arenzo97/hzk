@@ -2,10 +2,20 @@
 
 namespace App\Providers\Filament;
 
+use App\Http\Middleware\ApplyIntegrationConfig;
+use App\Integrations\Contracts\SignInIntegration;
+use App\Integrations\IntegrationRegistry;
+use App\Integrations\SignIn\SignInAccounts;
+use App\Integrations\SignIn\SignInGate;
+use App\Models\Integration;
 use App\Models\SiteSetting;
+use App\Models\SocialiteUser;
+use App\Models\User;
 use App\Support\AdminFavicon;
 use Filament\Http\Middleware\Authenticate;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
+use DutchCodingCompany\FilamentSocialite\FilamentSocialitePlugin;
+use DutchCodingCompany\FilamentSocialite\Provider;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
@@ -21,6 +31,7 @@ use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
+use Laravel\Socialite\Contracts\User as OAuthUser;
 
 class AdminPanelProvider extends PanelProvider
 {
@@ -64,13 +75,37 @@ class AdminPanelProvider extends PanelProvider
                 SubstituteBindings::class,
                 DisableBladeIconComponents::class,
                 DispatchServingFilamentEvent::class,
+                ApplyIntegrationConfig::class,
             ])
             ->plugins([
                 FilamentShieldPlugin::make()
                   ->navigationGroup('Settings'),
+                $this->socialitePlugin(),
             ])
             ->authMiddleware([
                 Authenticate::class,
             ]);
+    }
+
+    private function socialitePlugin(): FilamentSocialitePlugin
+    {
+        $providers = array_map(
+            fn (SignInIntegration $integration) => Provider::make($integration->key())
+                ->label($integration->label())
+                ->icon($integration->icon())
+                ->scopes($integration->scopes())
+                ->visible(fn () => Integration::for($integration->key())->enabled),
+            array_values(app(IntegrationRegistry::class)->signIn()),
+        );
+
+        return FilamentSocialitePlugin::make()
+            ->providers($providers)
+            ->socialiteUserModelClass(SocialiteUser::class)
+            ->authorizeUserUsing(fn (FilamentSocialitePlugin $plugin, OAuthUser $oauthUser) => app(SignInGate::class)
+                ->check(request()->route('provider'), $oauthUser)
+                ->isAllowed())
+            ->resolveUserUsing(fn (string $provider, OAuthUser $oauthUser) => app(SignInAccounts::class)->resolve($provider, $oauthUser))
+            ->registration(fn (string $provider, OAuthUser $oauthUser, ?User $user) => app(SignInAccounts::class)->mayRegister($provider, $oauthUser, $user))
+            ->createUserUsing(fn (string $provider, OAuthUser $oauthUser) => app(SignInAccounts::class)->create($provider, $oauthUser));
     }
 }
