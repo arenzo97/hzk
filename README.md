@@ -75,8 +75,8 @@ Editors can sign in with their Microsoft 365 work account instead of a password.
 
    | Used for | Redirect URI |
    |---|---|
-   | Signing in | `https://admin.<domain>/admin/oauth/callback/microsoft` |
-   | Linking from a user's profile | `https://admin.<domain>/admin/integrations/microsoft/link/callback` |
+   | Signing in | `https://admin.<domain>/auth/oauth/callback/microsoft` |
+   | Linking from a user's profile | `https://admin.<domain>/integrations/microsoft/link/callback` |
 
 3. Under **API permissions**, add the delegated permissions `openid`, `profile`, `email` and `User.Read`.
 4. Under **Certificates & secrets**, create a client secret and note its expiry date.

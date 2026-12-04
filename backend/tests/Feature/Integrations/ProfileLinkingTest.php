@@ -51,7 +51,7 @@ class ProfileLinkingTest extends TestCase
 
     private function linkCallback(): \Illuminate\Testing\TestResponse
     {
-        return $this->get('/admin/integrations/microsoft/link/callback');
+        return $this->get('/integrations/microsoft/link/callback');
     }
 
     private function linkFor(User $user, string $oid = 'oid-123'): SocialiteUser
@@ -95,7 +95,7 @@ class ProfileLinkingTest extends TestCase
         $this->assertTrue($user->hasPassword());
         $this->assertTrue(Hash::check('a-new-Password-123', $user->password));
 
-        $this->get('/admin')->assertOk();
+        $this->get('/')->assertOk();
         $this->assertAuthenticatedAs($user);
     }
 
@@ -162,7 +162,7 @@ class ProfileLinkingTest extends TestCase
         $this->fakeMicrosoftUser();
         $this->actingAs(User::factory()->create());
 
-        $this->get('/admin/integrations/microsoft/link')->assertRedirect('https://socialite.fake/microsoft/authorize');
+        $this->get('/integrations/microsoft/link')->assertRedirect('https://socialite.fake/microsoft/authorize');
     }
 
     public function test_link_callback_without_state_returns_to_profile(): void
@@ -170,7 +170,7 @@ class ProfileLinkingTest extends TestCase
         $user = User::factory()->create();
         $this->actingAs($user);
 
-        $this->get('/admin/integrations/microsoft/link/callback?code=forged-code')
+        $this->get('/integrations/microsoft/link/callback?code=forged-code')
             ->assertRedirect(EditProfile::getUrl());
 
         $this->assertSame(0, SocialiteUser::count());
@@ -183,7 +183,7 @@ class ProfileLinkingTest extends TestCase
         $user = User::factory()->create();
         $this->actingAs($user);
 
-        $this->get('/admin/integrations/microsoft/link/callback?error=access_denied&error_description=cancelled')
+        $this->get('/integrations/microsoft/link/callback?error=access_denied&error_description=cancelled')
             ->assertRedirect(EditProfile::getUrl());
 
         $this->assertSame(0, SocialiteUser::count());
@@ -198,9 +198,9 @@ class ProfileLinkingTest extends TestCase
 
         $this->actingAs(User::factory()->create());
 
-        $this->get('/admin/integrations/microsoft/link')->assertNotFound();
+        $this->get('/integrations/microsoft/link')->assertNotFound();
         $this->linkCallback()->assertNotFound();
-        $this->get('/admin/integrations/unknown/link')->assertNotFound();
+        $this->get('/integrations/unknown/link')->assertNotFound();
         $this->assertSame(0, SocialiteUser::count());
     }
 
@@ -208,8 +208,8 @@ class ProfileLinkingTest extends TestCase
     {
         $this->fakeMicrosoftUser();
 
-        $this->get('/admin/integrations/microsoft/link')->assertRedirect('/admin/login');
-        $this->linkCallback()->assertRedirect('/admin/login');
+        $this->get('/integrations/microsoft/link')->assertRedirect('/login');
+        $this->linkCallback()->assertRedirect('/login');
         $this->assertSame(0, SocialiteUser::count());
         $this->assertGuest();
     }

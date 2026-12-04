@@ -53,7 +53,7 @@ class AdminPanelProvider extends PanelProvider
             ->favicon(fn (): ?string => AdminFavicon::url(SiteSetting::query()->oldest('id')->first()?->favicon))
             ->default()
             ->id('admin')
-            ->path('admin')
+            ->path('')
             ->login()
             ->profile(EditProfile::class, isSimple: false)
             ->colors([
@@ -115,6 +115,7 @@ class AdminPanelProvider extends PanelProvider
         );
 
         return FilamentSocialitePlugin::make()
+            ->slug('auth')
             ->providers($providers)
             ->socialiteUserModelClass(SocialiteUser::class)
             // A cancelled consent or refused token exchange returns to the login form instead of a 500.

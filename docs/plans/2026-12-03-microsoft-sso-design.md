@@ -95,7 +95,9 @@ Microsoft's `email` claim can be edited by the user and can be unverified. This 
 | Allowed email domains | tag list | Lower-cased, no `@`. **Required when auto-register is on and the default role can edit.** |
 | Create accounts on first sign-in | toggle | |
 | Default role for new users | select of existing roles except `super_admin` | Required when auto-register is on |
-| Redirect URIs | read-only, copy buttons | Sign-in: `https://admin.<domain>/admin/oauth/callback/microsoft`. Profile linking: `https://admin.<domain>/admin/integrations/microsoft/link/callback`. Register both in Entra. |
+| Redirect URIs | read-only, copy buttons | Sign-in: `https://admin.<domain>/auth/oauth/callback/microsoft`. Profile linking: `https://admin.<domain>/integrations/microsoft/link/callback`. Register both in Entra. |
+
+_Changed 2026-12-04: the panel now lives at the root of the admin domain, so these URIs no longer carry `/admin` (and sign-in moved under `/auth`); old `/admin/...` URLs redirect permanently._
 
 **"Can edit" means** (builder's call): the role holds any permission whose name starts with `Create:`, `Update:` or `Delete:`. A warning next to the role select explains why the domain list is required.
 
@@ -144,7 +146,7 @@ Every refusal shows its message on the login page and writes a log line with ten
 ### Link from profile (signed-in user)
 
 - Enable Filament's profile page (`->profile()`) and add a "Microsoft account" section.
-- **Link** runs its own OAuth round trip through `/admin/integrations/microsoft/link` and its callback. The plugin has no link mode, and its callback would log in as whoever owns the Microsoft account.
+- **Link** runs its own OAuth round trip through `/integrations/microsoft/link` and its callback. The plugin has no link mode, and its callback would log in as whoever owns the Microsoft account.
 - The default profile page saves a `name` field, which our `users` table doesn't have (it has `first_name` and `last_name`). The profile page subclass replaces it. The current-password field only shows for users who have a password, so SSO-only users can set one. Steps 1–3 apply. The `(tid, oid)` must not already belong to another user. The Microsoft email does **not** have to match the user's email, because the user is already authenticated (builder's call).
 - **Unlink** is only offered when the user has a password, so nobody can lock themselves out (builder's call).
 

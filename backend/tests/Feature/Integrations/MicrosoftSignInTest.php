@@ -78,23 +78,23 @@ class MicrosoftSignInTest extends TestCase
 
     private function signIn(): TestResponse
     {
-        return $this->get('/admin/oauth/callback/microsoft');
+        return $this->get('/auth/oauth/callback/microsoft');
     }
 
     private function assertRefused(TestResponse $response): void
     {
-        $response->assertRedirect('/admin/login');
+        $response->assertRedirect('/login');
         $response->assertSessionHas('filament-socialite-login-error');
         $this->assertGuest();
     }
 
     public function test_login_page_shows_button_only_when_enabled(): void
     {
-        $this->get('/admin/login')->assertOk()->assertSee('Microsoft');
+        $this->get('/login')->assertOk()->assertSee('Microsoft');
 
         $this->updateIntegration(['enabled' => false]);
 
-        $this->get('/admin/login')->assertOk()->assertDontSee('Microsoft');
+        $this->get('/login')->assertOk()->assertDontSee('Microsoft');
     }
 
     public function test_all_oauth_routes_404_when_disabled(): void
@@ -102,7 +102,7 @@ class MicrosoftSignInTest extends TestCase
         $this->fakeMicrosoftUser();
         $this->updateIntegration(['enabled' => false]);
 
-        $this->get('/admin/oauth/microsoft')->assertNotFound();
+        $this->get('/auth/oauth/microsoft')->assertNotFound();
         $this->signIn()->assertNotFound();
         $this->get('/oauth/callback/microsoft?state='.urlencode(PanelFromUrlQuery::encrypt('admin')))->assertNotFound();
     }
@@ -133,7 +133,7 @@ class MicrosoftSignInTest extends TestCase
     {
         $this->fakeMicrosoftUser();
 
-        $this->signIn()->assertRedirect('/admin');
+        $this->signIn()->assertRedirect('/');
 
         $this->assertAuthenticated();
         $user = User::sole();
@@ -156,7 +156,7 @@ class MicrosoftSignInTest extends TestCase
         $existing = User::factory()->create(['email' => 'jane@example.org']);
         $this->fakeMicrosoftUser(['email' => 'Jane@Example.org']);
 
-        $this->signIn()->assertRedirect('/admin');
+        $this->signIn()->assertRedirect('/');
 
         $this->assertAuthenticatedAs($existing);
         $this->assertSame(1, User::count());
@@ -172,7 +172,7 @@ class MicrosoftSignInTest extends TestCase
 
         $user->forceFill(['email' => 'renamed@example.org'])->save();
 
-        $this->signIn()->assertRedirect('/admin');
+        $this->signIn()->assertRedirect('/');
 
         $this->assertAuthenticatedAs($user);
         $this->assertSame(1, User::count());
@@ -248,7 +248,7 @@ class MicrosoftSignInTest extends TestCase
             new PsrResponse(400),
         ));
 
-        $this->assertRefused($this->get('/admin/oauth/callback/microsoft?error=access_denied'));
+        $this->assertRefused($this->get('/auth/oauth/callback/microsoft?error=access_denied'));
         $this->assertSame(0, User::count());
     }
 
@@ -277,8 +277,8 @@ class MicrosoftSignInTest extends TestCase
         DB::table('integrations')->where('key', 'microsoft')->update(['credentials' => 'not-decryptable']);
         $this->fakeMicrosoftUser();
 
-        $this->get('/admin/login')->assertOk()->assertDontSee('Microsoft');
-        $this->get('/admin/oauth/microsoft')->assertNotFound();
+        $this->get('/login')->assertOk()->assertDontSee('Microsoft');
+        $this->get('/auth/oauth/microsoft')->assertNotFound();
         $this->signIn()->assertNotFound();
         $this->assertGuest();
     }

@@ -18,7 +18,7 @@ use Filament\Schemas\Schema;
 
 /**
  * Posts inside a collection page (articles, blog posts, sermons...).
- * Nested under PageResource: /admin/pages/{page}/entries/...
+ * Nested under PageResource: /pages/{page}/entries/...
  */
 class EntryResource extends Resource
 {
