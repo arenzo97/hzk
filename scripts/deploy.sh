@@ -77,6 +77,10 @@ dc up -d --remove-orphans
 # Backend code is bind-mounted, so its container may not be recreated;
 # restart it so PHP drops any cached old code.
 dc restart backend
+# nginx renders its config from the mounted templates only when the container
+# starts, and editing a template doesn't make `up -d` recreate it, so restart it
+# to pick up template changes (e.g. new locations).
+dc restart web
 
 step "Updating backend"
 dc exec -T backend composer install --no-dev --optimize-autoloader --no-interaction
