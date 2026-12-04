@@ -9,7 +9,6 @@ use App\Integrations\Contracts\SignInIntegration;
 use App\Integrations\IntegrationRegistry;
 use App\Integrations\SignIn\SignInAccounts;
 use App\Integrations\SignIn\SignInGate;
-use App\Models\Integration;
 use App\Models\SiteSetting;
 use App\Models\SocialiteUser;
 use App\Models\User;
@@ -106,11 +105,7 @@ class AdminPanelProvider extends PanelProvider
                 ->label($integration->label())
                 ->icon($integration->icon())
                 ->scopes($integration->scopes())
-                ->visible(function () use ($integration): bool {
-                    $stored = Integration::for($integration->key());
-
-                    return $stored->enabled && $stored->safeCredentials() !== [];
-                }),
+                ->visible(fn (): bool => app(IntegrationRegistry::class)->usable($integration->key())),
             array_values(app(IntegrationRegistry::class)->signIn()),
         );
 

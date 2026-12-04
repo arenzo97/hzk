@@ -13,6 +13,14 @@ interface SignInIntegration
 
     public function icon(): ?string;
 
+    public function description(): string;
+
+    /** A public URL path to the logo, e.g. /images/integrations/microsoft.svg. */
+    public function logo(): ?string;
+
+    /** Whether the stored credentials and settings are complete enough to sign in with. */
+    public function isSetUp(Integration $integration): bool;
+
     /** @return array<int, string> */
     public function scopes(): array;
 

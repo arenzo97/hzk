@@ -28,6 +28,25 @@ class MicrosoftIntegration implements SignInIntegration
         return null;
     }
 
+    public function description(): string
+    {
+        return 'Let editors sign in with their Microsoft 365 account.';
+    }
+
+    public function logo(): ?string
+    {
+        return '/images/integrations/microsoft.svg';
+    }
+
+    public function isSetUp(Integration $integration): bool
+    {
+        $credentials = $integration->safeCredentials();
+
+        return filled($credentials['client_id'] ?? null)
+            && filled($credentials['client_secret'] ?? null)
+            && $this->tenants($integration) !== [];
+    }
+
     public function scopes(): array
     {
         return ['openid', 'profile', 'email', 'User.Read'];
@@ -78,7 +97,9 @@ class MicrosoftIntegration implements SignInIntegration
     {
         return array_values(array_filter(
             (array) ($integration->settings['tenants'] ?? []),
-            fn ($tenant) => is_string($tenant) && ! $this->isConsumerTenant($tenant),
+            fn ($tenant) => is_string($tenant)
+                && preg_match(self::GUID_PATTERN, $tenant) === 1
+                && ! $this->isConsumerTenant($tenant),
         ));
     }
 

@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use Illuminate\Contracts\Encryption\DecryptException;
+use Carbon\Carbon;
+use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Database\Eloquent\Model;
 
 class Integration extends Model
@@ -36,6 +38,21 @@ class Integration extends Model
             return (array) ($this->credentials ?? []);
         } catch (DecryptException) {
             return [];
+        }
+    }
+
+    public function secretExpiresSoon(): bool
+    {
+        $expires = $this->safeCredentials()['secret_expires_at'] ?? null;
+
+        if (! is_string($expires) || $expires === '') {
+            return false;
+        }
+
+        try {
+            return Carbon::parse($expires)->lte(now()->addDays(30)->endOfDay());
+        } catch (InvalidFormatException) {
+            return false;
         }
     }
 

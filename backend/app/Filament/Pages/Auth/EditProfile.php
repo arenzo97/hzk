@@ -4,7 +4,6 @@ namespace App\Filament\Pages\Auth;
 
 use App\Integrations\Contracts\SignInIntegration;
 use App\Integrations\IntegrationRegistry;
-use App\Models\Integration;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Auth\Pages\EditProfile as BaseEditProfile;
@@ -69,7 +68,7 @@ class EditProfile extends BaseEditProfile
         $rows = [];
 
         foreach (app(IntegrationRegistry::class)->signIn() as $key => $integration) {
-            if (Integration::for($key)->enabled) {
+            if (app(IntegrationRegistry::class)->usable($key)) {
                 $rows[] = $this->linkedAccountRow($key, $integration);
             }
         }
