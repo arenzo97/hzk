@@ -1,8 +1,10 @@
 <?php
 
+use DutchCodingCompany\FilamentSocialite\Exceptions\InvalidCallbackPayload;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -15,5 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
         //
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // An OAuth callback whose state can't be decrypted names no panel: treat it as not found.
+        $exceptions->dontReport(InvalidCallbackPayload::class);
+        $exceptions->map(InvalidCallbackPayload::class, fn (InvalidCallbackPayload $e) => new NotFoundHttpException(previous: $e));
     })->create();

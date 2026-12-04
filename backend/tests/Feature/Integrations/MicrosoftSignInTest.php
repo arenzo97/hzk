@@ -101,6 +101,19 @@ class MicrosoftSignInTest extends TestCase
         $this->get('/oauth/callback/microsoft?state='.urlencode(PanelFromUrlQuery::encrypt('admin')))->assertNotFound();
     }
 
+    public function test_global_callback_without_state_is_not_found(): void
+    {
+        $this->fakeMicrosoftUser();
+
+        $this->get('/oauth/callback/microsoft')->assertNotFound();
+        $this->get('/oauth/callback/microsoft?state=tampered')->assertNotFound();
+
+        $this->updateIntegration(['enabled' => false]);
+
+        $this->get('/oauth/callback/microsoft')->assertNotFound();
+        $this->assertGuest();
+    }
+
     public function test_wrong_tenant_cannot_sign_in_as_existing_admin(): void
     {
         User::factory()->create(['email' => 'jane@example.org']);

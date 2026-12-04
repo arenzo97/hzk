@@ -5,6 +5,7 @@ namespace App\Integrations\Microsoft;
 use App\Integrations\Contracts\SignInIntegration;
 use App\Models\Integration;
 use Filament\Forms\Components\TagsInput;
+use Filament\Schemas\Components\Utilities\Get;
 use Laravel\Socialite\Contracts\User;
 use SocialiteProviders\Microsoft\Provider;
 
@@ -62,6 +63,7 @@ class MicrosoftIntegration implements SignInIntegration
         return [
             TagsInput::make('settings.tenants')
                 ->label('Allowed tenant IDs')
+                ->required(fn (Get $get): bool => (bool) $get('enabled'))
                 ->helperText('Directory (tenant) IDs whose accounts may sign in.')
                 ->nestedRecursiveRules([
                     'regex:'.self::GUID_PATTERN,
