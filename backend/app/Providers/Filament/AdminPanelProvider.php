@@ -106,13 +106,19 @@ class AdminPanelProvider extends PanelProvider
                 ->label($integration->label())
                 ->icon($integration->icon())
                 ->scopes($integration->scopes())
-                ->visible(fn () => Integration::for($integration->key())->enabled),
+                ->visible(function () use ($integration): bool {
+                    $stored = Integration::for($integration->key());
+
+                    return $stored->enabled && $stored->safeCredentials() !== [];
+                }),
             array_values(app(IntegrationRegistry::class)->signIn()),
         );
 
         return FilamentSocialitePlugin::make()
             ->providers($providers)
             ->socialiteUserModelClass(SocialiteUser::class)
+            // A cancelled consent or refused token exchange returns to the login form instead of a 500.
+            ->handleOauthClientErrors()
             ->authorizeUserUsing(fn (FilamentSocialitePlugin $plugin, OAuthUser $oauthUser) => app(SignInGate::class)
                 ->check(request()->route('provider'), $oauthUser)
                 ->isAllowed())

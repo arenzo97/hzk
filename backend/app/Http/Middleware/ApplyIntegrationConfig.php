@@ -23,7 +23,8 @@ class ApplyIntegrationConfig
         foreach ($this->registry->signIn() as $key => $provider) {
             $integration = Integration::for($key);
 
-            if (! $integration->enabled) {
+            // Unreadable credentials (rotated APP_KEY) leave the provider off rather than breaking the panel.
+            if (! $integration->enabled || $integration->safeCredentials() === []) {
                 continue;
             }
 

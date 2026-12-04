@@ -62,13 +62,14 @@ class Integrations extends Page
 
         foreach (app(IntegrationRegistry::class)->signIn() as $key => $integration) {
             $stored = Integration::for($key);
+            $credentials = $stored->safeCredentials();
 
             $state[$key] = [
                 'enabled' => $stored->enabled,
                 'credentials' => [
-                    'client_id' => $stored->credentials['client_id'] ?? null,
+                    'client_id' => $credentials['client_id'] ?? null,
                     'client_secret' => null,
-                    'secret_expires_at' => $stored->credentials['secret_expires_at'] ?? null,
+                    'secret_expires_at' => $credentials['secret_expires_at'] ?? null,
                 ],
                 'settings' => $stored->settings ?? [],
                 'redirect_sign_in' => route('socialite.filament.admin.oauth.callback', ['provider' => $key]),
@@ -93,7 +94,7 @@ class Integrations extends Page
     private function integrationSection(string $key, SignInIntegration $integration): Section
     {
         $enabled = fn (Get $get): bool => (bool) $get('enabled');
-        $hasSecret = filled(Integration::for($key)->credentials['client_secret'] ?? null);
+        $hasSecret = filled(Integration::for($key)->safeCredentials()['client_secret'] ?? null);
 
         return Section::make($integration->label())
             ->statePath($key)
@@ -132,6 +133,7 @@ class Integrations extends Page
                 TagsInput::make('settings.domains')
                     ->label('Allowed email domains')
                     ->helperText('Only these email domains may sign in. Leave empty to allow any account from the allowed tenants.')
+                    ->nestedRecursiveRules(['regex:/^@?[a-z0-9-]+(\\.[a-z0-9-]+)+$/i'])
                     ->dehydrateStateUsing(fn (?array $state): array => collect($state)
                         ->map(fn (string $domain) => strtolower(ltrim(trim($domain), '@')))
                         ->filter()
@@ -197,7 +199,13 @@ class Integrations extends Page
         foreach (array_keys(app(IntegrationRegistry::class)->signIn()) as $key) {
             $input = $state[$key];
             $integration = Integration::for($key);
-            $stored = $integration->credentials ?? [];
+            $stored = $integration->safeCredentials();
+
+            // Unreadable stored credentials (rotated APP_KEY): forget them, or Eloquent's
+            // dirty check would try to decrypt them while saving the new ones.
+            if ($stored === [] && $integration->exists) {
+                $integration->setRawAttributes(['credentials' => null] + $integration->getAttributes(), true);
+            }
 
             $secret = $input['credentials']['client_secret'] ?? null;
 

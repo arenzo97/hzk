@@ -4,7 +4,9 @@ namespace App\Integrations\SignIn;
 
 use App\Models\Integration;
 use App\Models\User;
+use App\Support\RoleCapabilities;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Contracts\User as OAuthUser;
 
@@ -37,8 +39,28 @@ class SignInAccounts
         }
 
         $settings = $this->settings($provider);
+        $role = $settings->defaultRole();
 
-        return $settings->autoRegister && $settings->defaultRole() !== null;
+        if (! $settings->autoRegister || $role === null) {
+            return false;
+        }
+
+        // The settings page requires domains for an editing default role, but the role can gain
+        // permissions after saving: never auto-register editors without a domain filter.
+        if ($settings->domains === [] && RoleCapabilities::canEdit($role)) {
+            $tid = $oauthUser->getRaw()['tid'] ?? null;
+
+            Log::warning('sign-in refused', [
+                'provider' => $provider,
+                'tid' => is_scalar($tid) ? $tid : null,
+                'oid' => $oauthUser->getId(),
+                'reason' => 'UnsafeAutoRegister',
+            ]);
+
+            return false;
+        }
+
+        return true;
     }
 
     public function create(string $provider, OAuthUser $oauthUser): User

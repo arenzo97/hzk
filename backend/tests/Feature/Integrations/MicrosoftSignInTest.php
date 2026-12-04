@@ -7,13 +7,19 @@ use App\Models\SocialiteUser;
 use App\Models\User;
 use DutchCodingCompany\FilamentSocialite\Http\Middleware\PanelFromUrlQuery;
 use Filament\Facades\Filament;
+use GuzzleHttp\Exception\ClientException;
+use GuzzleHttp\Psr7\Request as PsrRequest;
+use GuzzleHttp\Psr7\Response as PsrResponse;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Testing\TestResponse;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as OAuthUser;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Mockery;
 use Tests\TestCase;
 
 class MicrosoftSignInTest extends TestCase
@@ -231,5 +237,49 @@ class MicrosoftSignInTest extends TestCase
         $this->updateSettings(['auto_register' => false]);
         $this->fakeMicrosoftUser();
         $this->signIn()->assertSessionHas('filament-socialite-login-error', 'Ask an administrator to create your account.');
+    }
+
+    public function test_cancelled_consent_returns_to_login_instead_of_erroring(): void
+    {
+        // Microsoft redirects back with ?error=access_denied and no code; the token exchange then fails with a 400.
+        Socialite::fake('microsoft', fn () => throw new ClientException(
+            'invalid_request',
+            new PsrRequest('POST', 'https://login.microsoftonline.com/organizations/oauth2/v2.0/token'),
+            new PsrResponse(400),
+        ));
+
+        $this->assertRefused($this->get('/admin/oauth/callback/microsoft?error=access_denied'));
+        $this->assertSame(0, User::count());
+    }
+
+    public function test_unknown_user_refused_when_default_role_gains_edit_rights_and_no_domains(): void
+    {
+        $viewer = Role::create(['name' => 'viewer', 'guard_name' => 'web']);
+        $viewer->givePermissionTo(Permission::create(['name' => 'View:Page', 'guard_name' => 'web']));
+        $this->updateSettings(['domains' => [], 'default_role_id' => $viewer->id]);
+
+        // Saved while safe; the role later gains editing rights.
+        $viewer->givePermissionTo('Update:Page');
+
+        Log::spy();
+        $this->fakeMicrosoftUser();
+
+        $this->assertRefused($this->signIn());
+        $this->assertSame(0, User::count());
+        Log::shouldHaveReceived('warning')->with('sign-in refused', Mockery::on(
+            fn (array $context) => $context['reason'] === 'UnsafeAutoRegister'
+                && ! in_array('client-secret', $context, true),
+        ));
+    }
+
+    public function test_unreadable_credentials_hide_provider_without_breaking_login(): void
+    {
+        DB::table('integrations')->where('key', 'microsoft')->update(['credentials' => 'not-decryptable']);
+        $this->fakeMicrosoftUser();
+
+        $this->get('/admin/login')->assertOk()->assertDontSee('Microsoft');
+        $this->get('/admin/oauth/microsoft')->assertNotFound();
+        $this->signIn()->assertNotFound();
+        $this->assertGuest();
     }
 }

@@ -36,10 +36,11 @@ class MicrosoftIntegration implements SignInIntegration
     public function socialiteConfig(Integration $integration, string $redirectUrl): array
     {
         $tenants = $this->tenants($integration);
+        $credentials = $integration->safeCredentials();
 
         return [
-            'client_id' => $integration->credentials['client_id'] ?? null,
-            'client_secret' => $integration->credentials['client_secret'] ?? null,
+            'client_id' => $credentials['client_id'] ?? null,
+            'client_secret' => $credentials['client_secret'] ?? null,
             'redirect' => $redirectUrl,
             'tenant' => count($tenants) === 1 ? $tenants[0] : 'organizations',
         ];

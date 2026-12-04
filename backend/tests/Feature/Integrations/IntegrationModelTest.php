@@ -81,4 +81,17 @@ class IntegrationModelTest extends TestCase
         $this->assertFalse(Auth::attempt(['email' => $user->email, 'password' => '']));
         $this->assertFalse(Auth::attempt(['email' => $user->email, 'password' => 'password']));
     }
+
+    public function test_safe_credentials_survive_an_unreadable_payload(): void
+    {
+        $integration = Integration::for('microsoft');
+        $integration->fill(['enabled' => true, 'credentials' => ['client_secret' => 's3cret']])->save();
+
+        $this->assertSame(['client_secret' => 's3cret'], Integration::for('microsoft')->safeCredentials());
+        $this->assertSame([], Integration::for('other')->safeCredentials());
+
+        DB::table('integrations')->update(['credentials' => 'not-decryptable']);
+
+        $this->assertSame([], Integration::for('microsoft')->safeCredentials());
+    }
 }

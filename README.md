@@ -86,7 +86,7 @@ Things to know:
 
 - Personal Microsoft accounts are always refused. Only the tenants you list can sign in.
 - Email domains are required when "create accounts on first sign-in" is on and the default role can edit content.
-- The client secret is stored encrypted with `APP_KEY`. If you rotate `APP_KEY`, enter the secret again.
+- The client secret is stored encrypted with `APP_KEY`. When you rotate `APP_KEY`, set `APP_PREVIOUS_KEYS` to the old key so the stored secret stays readable; otherwise Microsoft sign-in switches itself off (password login keeps working) until you enter the secret again on the Integrations page.
 - Enter the secret's expiry date on the page and renew the secret before it lapses.
 - Users can link or unlink their Microsoft account from their own profile.
 
@@ -222,5 +222,6 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 - [ ] More page types and layouts
 - [ ] Friendlier error pages (custom 404 and API-down states in Astro)
 - [ ] CI: run tests on pull requests, and build images so the server only pulls them
-- [ ] Single sign-on (Microsoft or Google) for editors
+- [x] Single sign-on for editors with Microsoft 365
+- [ ] Single sign-on with Google
 - [ ] Integrations with external tools (events, donations), so it can be an organisation's central platform

@@ -191,4 +191,42 @@ class IntegrationsPageTest extends TestCase
             ->call('save')
             ->assertHasNoFormErrors();
     }
+
+    public function test_domains_reject_entries_that_are_not_domains(): void
+    {
+        $this->actAsSuperAdmin();
+        $editor = $this->roleWith('editor', 'Update');
+
+        foreach ([['@'], ['user@example.com']] as $domains) {
+            Livewire::test(Integrations::class)
+                ->fillForm($this->payload(['settings' => [
+                    'auto_register' => true,
+                    'default_role_id' => $editor->id,
+                    'domains' => $domains,
+                ]]))
+                ->call('save')
+                ->assertHasFormErrors(['microsoft.settings.domains.0']);
+        }
+
+        $this->assertSame(0, Integration::count());
+    }
+
+    public function test_unreadable_credentials_page_loads_and_secret_can_be_reentered(): void
+    {
+        $this->actAsSuperAdmin();
+        Livewire::test(Integrations::class)->fillForm($this->payload())->call('save');
+        DB::table('integrations')->where('key', 'microsoft')->update(['credentials' => 'not-decryptable']);
+
+        $this->get(Integrations::getUrl())->assertOk()->assertSee('Not set.');
+
+        Livewire::test(Integrations::class)
+            ->assertSet('data.microsoft.credentials.client_id', null)
+            ->fillForm($this->payload(['credentials' => ['client_id' => 'client-789', 'client_secret' => 'new-secret']]))
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $credentials = Integration::for('microsoft')->credentials;
+        $this->assertSame('client-789', $credentials['client_id']);
+        $this->assertSame('new-secret', $credentials['client_secret']);
+    }
 }
