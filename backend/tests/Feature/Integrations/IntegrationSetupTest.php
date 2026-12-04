@@ -296,7 +296,7 @@ class IntegrationSetupTest extends TestCase
     public function test_rerun_prefills_without_secret_and_blank_secret_keeps_it(): void
     {
         $this->actAsSuperAdmin();
-        $this->storeSetUpMicrosoft(enabled: false);
+        $this->storeSetUpMicrosoft(enabled: true);
 
         $this->get('/integrations/microsoft/setup')
             ->assertOk()
@@ -310,6 +310,7 @@ class IntegrationSetupTest extends TestCase
                 'settings.tenants' => [self::TENANT],
                 'settings.domains' => ['example.com'],
                 'settings.auto_register' => false,
+                'turn_on' => true,
             ])
             ->assertDontSee('super-secret');
 
@@ -322,5 +323,29 @@ class IntegrationSetupTest extends TestCase
         $this->assertSame('client-456', $integration->credentials['client_id']);
         $this->assertSame('super-secret', $integration->credentials['client_secret']);
         $this->assertTrue($integration->enabled);
+    }
+
+    public function test_rerun_keeps_a_switched_off_integration_off(): void
+    {
+        $this->actAsSuperAdmin();
+        $this->storeSetUpMicrosoft(enabled: false);
+
+        $wizard = $this->wizard()->assertFormSet(['turn_on' => false]);
+
+        $this->walkToReview($wizard, credentials: ['credentials.client_secret' => null])
+            ->call('finish')
+            ->assertHasNoFormErrors()
+            ->assertRedirect(url('/integrations/microsoft'));
+
+        $integration = Integration::for('microsoft');
+        $this->assertFalse($integration->enabled);
+        $this->assertSame(IntegrationStatus::Off, IntegrationStatus::for($integration, new MicrosoftIntegration));
+    }
+
+    public function test_first_setup_defaults_turn_on_now_to_on(): void
+    {
+        $this->actAsSuperAdmin();
+
+        $this->wizard()->assertFormSet(['turn_on' => true]);
     }
 }

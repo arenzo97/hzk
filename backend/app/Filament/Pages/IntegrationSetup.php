@@ -85,7 +85,8 @@ class IntegrationSetup extends Page
                 ...$settings,
                 'auto_register' => (bool) ($settings['auto_register'] ?? false),
             ],
-            'turn_on' => true,
+            // Re-running setup keeps the current on/off state; a first setup suggests on.
+            'turn_on' => $this->definition()->isSetUp($stored) ? (bool) $stored->enabled : true,
         ]);
     }
 
@@ -203,8 +204,7 @@ class IntegrationSetup extends Page
             ->title($definition->label().' is set up')
             ->send();
 
-        // Task 5 switches this to the view page's getUrl().
-        $this->redirect(url('/integrations/'.$this->integration));
+        $this->redirect(IntegrationView::getUrl(['integration' => $this->integration]));
     }
 
     /**

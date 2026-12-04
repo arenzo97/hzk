@@ -66,8 +66,8 @@ class Integrations extends Page
                 },
                 'expiresSoon' => $integration->secretExpiresSoon(),
                 'url' => $status === IntegrationStatus::NotSetUp
-                    ? url('/integrations/'.$key.'/setup')
-                    : url('/integrations/'.$key),
+                    ? IntegrationSetup::getUrl(['integration' => $key])
+                    : IntegrationView::getUrl(['integration' => $key]),
             ];
         }
 
