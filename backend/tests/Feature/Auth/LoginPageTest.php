@@ -3,6 +3,8 @@
 namespace Tests\Feature\Auth;
 
 use App\Filament\Pages\Auth\PasswordLogin;
+use App\Integrations\IntegrationRegistry;
+use App\Integrations\Microsoft\MicrosoftIntegration;
 use App\Models\Integration;
 use App\Models\User;
 use Filament\Facades\Filament;
@@ -132,5 +134,42 @@ class LoginPageTest extends TestCase
             ->assertOk()
             ->assertSee(self::PASSWORD_INPUT, false)
             ->assertDontSee('Back to');
+    }
+
+    public function test_sso_button_shows_provider_logo(): void
+    {
+        $html = $this->get('/login')->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression(
+            '#<a[^>]*/auth/oauth/microsoft[^>]*>.*?<img[^>]*src="/images/integrations/microsoft\.svg"#s',
+            $html,
+        );
+    }
+
+    public function test_sso_button_falls_back_to_icon_without_logo(): void
+    {
+        $definition = new class extends MicrosoftIntegration
+        {
+            public function logo(): ?string
+            {
+                return null;
+            }
+        };
+
+        $this->app->instance(IntegrationRegistry::class, new class($definition) extends IntegrationRegistry
+        {
+            public function __construct(private MicrosoftIntegration $fake) {}
+
+            public function signIn(): array
+            {
+                return ['microsoft' => $this->fake];
+            }
+        });
+
+        $html = $this->get('/login')->assertOk()->getContent();
+
+        $this->assertStringContainsString(self::SSO_BUTTON, $html);
+        $this->assertStringNotContainsString('/images/integrations/microsoft.svg', $html);
+        $this->assertDoesNotMatchRegularExpression('#<a[^>]*/auth/oauth/microsoft[^>]*>.*?<img#s', $html);
     }
 }
