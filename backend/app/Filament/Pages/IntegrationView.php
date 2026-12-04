@@ -140,7 +140,7 @@ class IntegrationView extends Page
                 ->afterHeader([
                     $this->editAction(
                         'Edit connection',
-                        fn (): array => SignInForm::connection($this->stored()),
+                        fn (): array => $this->withInstructions('connection', SignInForm::connection($this->stored(), $definition)),
                         fn (Integration $stored): array => ['credentials' => [
                             'client_id' => $stored->safeCredentials()['client_id'] ?? null,
                             // Never sent back to the browser: blank keeps the stored secret.
@@ -165,7 +165,7 @@ class IntegrationView extends Page
                 ->afterHeader([
                     $this->editAction(
                         'Edit who can sign in',
-                        fn (): array => SignInForm::access($definition, $this->stored()),
+                        fn (): array => $this->withInstructions('access', SignInForm::access($definition, $this->stored())),
                         fn (Integration $stored): array => [
                             'settings' => Arr::except($stored->settings ?? [], ['auto_register', 'default_role_id']),
                         ],
@@ -173,21 +173,10 @@ class IntegrationView extends Page
                 ])
                 ->columns(2)
                 ->schema([
-                    TextEntry::make('tenants')
-                        ->label('Tenants')
-                        ->state(function (): string {
-                            $count = count((array) ($this->stored()->settings['tenants'] ?? []));
-
-                            return $count.' '.str('tenant')->plural($count);
-                        }),
-
-                    TextEntry::make('domains')
-                        ->label('Email domains')
-                        ->state(function (): string {
-                            $domains = SignInForm::normaliseDomains((array) ($this->stored()->settings['domains'] ?? []));
-
-                            return $domains === [] ? 'Any' : implode(', ', $domains);
-                        }),
+                    TextEntry::make('access_summary')
+                        ->hiddenLabel()
+                        ->columnSpanFull()
+                        ->state(fn (): string => $definition->accessSummary($this->stored())),
                 ]),
 
             Section::make('New users')
@@ -195,7 +184,7 @@ class IntegrationView extends Page
                 ->afterHeader([
                     $this->editAction(
                         'Edit new users',
-                        fn (): array => SignInForm::newUsers($this->stored()),
+                        fn (): array => $this->withInstructions('new_users', SignInForm::newUsers($this->stored())),
                         fn (Integration $stored): array => ['settings' => [
                             'auto_register' => (bool) ($stored->settings['auto_register'] ?? false),
                             'default_role_id' => $stored->settings['default_role_id'] ?? null,
@@ -275,6 +264,17 @@ class IntegrationView extends Page
                     ->title('Saved')
                     ->send();
             });
+    }
+
+    /**
+     * @param  array<int, Component>  $components
+     * @return array<int, Component>
+     */
+    private function withInstructions(string $key, array $components): array
+    {
+        $section = SignInForm::instructionsSection($this->definition(), $key, open: false);
+
+        return $section === null ? $components : [$section, ...$components];
     }
 
     private function switchTo(bool $enabled): void

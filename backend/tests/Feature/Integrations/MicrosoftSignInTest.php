@@ -17,9 +17,9 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Testing\TestResponse;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as OAuthUser;
+use Mockery;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
-use Mockery;
 use Tests\TestCase;
 
 class MicrosoftSignInTest extends TestCase

@@ -3,6 +3,8 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Pages\Auth\EditProfile;
+use App\Filament\Pages\Auth\Login;
+use App\Filament\Pages\Auth\PasswordLogin;
 use App\Http\Controllers\Integrations\LinkAccountController;
 use App\Http\Middleware\ApplyIntegrationConfig;
 use App\Integrations\Contracts\SignInIntegration;
@@ -53,7 +55,8 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('')
-            ->login()
+            // Single sign-on first; the password form moves to /login/password when SSO is usable.
+            ->login(Login::class)
             ->profile(EditProfile::class, isSimple: false)
             ->colors([
                 'primary' => Color::Amber,
@@ -85,6 +88,12 @@ class AdminPanelProvider extends PanelProvider
                   ->navigationGroup('Settings'),
                 $this->socialitePlugin(),
             ])
+            // Guest routes, inside the panel middleware like the login route.
+            ->routes(function (): void {
+                Route::get('login/password', PasswordLogin::class)
+                    ->middleware('guest')
+                    ->name(PasswordLogin::ROUTE);
+            })
             ->authMiddleware([
                 Authenticate::class,
             ])
@@ -111,6 +120,8 @@ class AdminPanelProvider extends PanelProvider
 
         return FilamentSocialitePlugin::make()
             ->slug('auth')
+            // The buttons stand alone on the SSO-first login page, with no form above them.
+            ->showDivider(false)
             ->providers($providers)
             ->socialiteUserModelClass(SocialiteUser::class)
             // A cancelled consent or refused token exchange returns to the login form instead of a 500.

@@ -11,6 +11,7 @@ use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Testing\TestResponse;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as OAuthUser;
 use Livewire\Livewire;
@@ -49,7 +50,7 @@ class ProfileLinkingTest extends TestCase
         ], $overrides)));
     }
 
-    private function linkCallback(): \Illuminate\Testing\TestResponse
+    private function linkCallback(): TestResponse
     {
         return $this->get('/integrations/microsoft/link/callback');
     }

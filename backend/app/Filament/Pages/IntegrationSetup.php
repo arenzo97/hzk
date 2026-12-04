@@ -16,8 +16,8 @@ use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Panel;
+use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\EmbeddedSchema;
-use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Wizard;
 use Filament\Schemas\Components\Wizard\Step;
@@ -108,7 +108,7 @@ class IntegrationSetup extends Page
                 Wizard::make([
                     Step::make('Register the app')
                         ->schema([
-                            Text::make('Register an app for '.$definition->label().' (in Microsoft Entra: App registrations → New registration), then add both redirect URIs below as Web redirect URIs. Create a client secret under Certificates & secrets; you enter it in the next step.'),
+                            SignInForm::markdown($definition->instructions()['register'] ?? 'Register an app for '.$definition->label().', then add both redirect URIs below as Web redirect URIs.'),
 
                             TextInput::make('redirect_sign_in')
                                 ->label('Sign-in redirect URI')
@@ -124,13 +124,13 @@ class IntegrationSetup extends Page
                         ]),
 
                     Step::make('Credentials')
-                        ->schema(SignInForm::connection($stored)),
+                        ->schema($this->withInstructions('connection', SignInForm::connection($stored, $definition))),
 
                     Step::make('Who can sign in')
-                        ->schema(SignInForm::access($definition, $stored)),
+                        ->schema($this->withInstructions('access', SignInForm::access($definition, $stored))),
 
                     Step::make('New users')
-                        ->schema(SignInForm::newUsers($stored)),
+                        ->schema($this->withInstructions('new_users', SignInForm::newUsers($stored))),
 
                     Step::make('Review')
                         ->schema([
@@ -243,6 +243,17 @@ class IntegrationSetup extends Page
         $values = array_filter((array) $values, fn ($value) => is_string($value) && $value !== '');
 
         return $values === [] ? $empty : implode(', ', $values);
+    }
+
+    /**
+     * @param  array<int, Component>  $components
+     * @return array<int, Component>
+     */
+    private function withInstructions(string $key, array $components): array
+    {
+        $section = SignInForm::instructionsSection($this->definition(), $key, open: true);
+
+        return $section === null ? $components : [$section, ...$components];
     }
 
     private function definition(): SignInIntegration

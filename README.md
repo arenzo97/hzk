@@ -68,7 +68,7 @@ One nginx routes by hostname: the public domain goes to Astro, `admin.` goes to 
 
 ## Sign in with Microsoft 365
 
-Editors can sign in with their Microsoft 365 work account instead of a password. Password login keeps working. Only super admins can configure it.
+Editors can sign in with their Microsoft 365 work account instead of a password. Only super admins can configure it. While it is on, the login page shows just the Microsoft 365 button; **Try another way** (`/login/password`) opens the password form, which keeps working for everyone.
 
 1. In Microsoft Entra, register an app. Single-tenant is recommended.
 2. Under **Authentication**, add a **Web** platform with both redirect URIs:
@@ -147,6 +147,23 @@ docker compose exec backend php artisan make:filament-user
 | http://hzk.test/documents/ | Uploaded files (documents, images, audio, video), served by nginx from `backend/storage/app/public/assets/` |
 
 Want a different local name? Put `APP_DOMAIN=myapp.test` in the root `.env` and run `scripts/setup-local-dns.sh myapp.test`.
+
+### Local HTTPS (for testing Microsoft sign-in)
+
+Microsoft Entra only accepts `https://` redirect URIs (apart from `http://localhost`), so testing Microsoft sign-in locally needs HTTPS. It is off by default.
+
+1. Install [mkcert](https://github.com/FiloSottile/mkcert), then run `scripts/setup-local-https.sh` (or `scripts/setup-local-https.sh myapp.test`). It trusts mkcert's local certificate authority and writes a certificate to `backend/docker/nginx/certs/` (git-ignored).
+2. Add to the root `.env`:
+
+   ```
+   LOCAL_SCHEME=https
+   LOCAL_NGINX_TEMPLATES=templates-https
+   ```
+
+3. `docker compose up -d --force-recreate web backend`. The admin panel is now at https://admin.hzk.test and the site at https://hzk.test; plain `http://` redirects there.
+4. In Entra, use a **separate dev app registration** (not the production one) with the redirect URIs `https://admin.hzk.test/auth/oauth/callback/microsoft` and `https://admin.hzk.test/integrations/microsoft/link/callback`.
+
+To go back to HTTP, remove the two lines from `.env` and run step 3 again.
 
 ---
 

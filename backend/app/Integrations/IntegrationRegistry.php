@@ -16,6 +16,16 @@ class IntegrationRegistry
         return [$microsoft->key() => $microsoft];
     }
 
+    /**
+     * The sign-in integrations that are enabled and set up, i.e. shown on the login page.
+     *
+     * @return array<string, SignInIntegration>
+     */
+    public function usableSignIn(): array
+    {
+        return array_filter($this->signIn(), fn (SignInIntegration $integration): bool => $this->usable($integration->key()));
+    }
+
     public function usable(string $key): bool
     {
         $definition = $this->signInFor($key);

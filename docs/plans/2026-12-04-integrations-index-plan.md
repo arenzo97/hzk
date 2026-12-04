@@ -8,7 +8,7 @@
 
 **Tech Stack:** Laravel 12, Filament 4 (Pages, Schemas `Wizard`, `Section`, Actions with modal schemas), PHPUnit feature tests on in-memory SQLite.
 
-**Spec:** `docs/plans/2026-12-04-integrations-index-design.md` (read §3 and §5–§9). Background: `docs/plans/2026-12-03-microsoft-sso-design.md` §6 and §11.
+**Spec:** `docs/plans/2026-12-04-integrations-index-design.md` (read §3 and §5–§11). Background: `docs/plans/2026-12-03-microsoft-sso-design.md` §6 and §11.
 
 ## Global Constraints
 
@@ -286,3 +286,58 @@
 - [ ] **Step 2:** Run them. Expect FAIL.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** Run the task tests plus the full suite. Expect PASS.
+
+---
+
+### Task 6 (part 2): SSO-first login page with "Try another way"
+
+_Folded into Task 6 at the user's request (one commit)._
+
+**Files:**
+- Create: `app/Filament/Pages/Auth/Login.php` (extends `Filament\Auth\Pages\Login`): SSO-only content when `IntegrationRegistry` has any usable sign-in integration; otherwise the parent's password form unchanged
+- Create: `app/Filament/Pages/Auth/PasswordLogin.php` (extends `Filament\Auth\Pages\Login`): the parent's password form, route `/login/password`, guest-only, with a link back to `/login`
+- Modify: `app/Providers/Filament/AdminPanelProvider.php`: `->login(Login::class)`, and register `PasswordLogin`'s route (guest middleware, same panel middleware). Make sure the plugin's buttons don't render on the password page, and do render on the SSO page.
+- Test: `tests/Feature/Auth/LoginPageTest.php`
+
+**Interfaces:**
+- Produces: route names `filament.admin.auth.login` (unchanged) and a named route for the password page (report the exact name). Copy (exact): link `Try another way`; back link `Back to Microsoft sign-in` when exactly one usable provider (use its `label()`: `Back to <label> sign-in`), else `Back to single sign-on`.
+
+- [ ] **Step 1: Write failing tests**
+  - `test_login_shows_only_sso_when_usable`: sees `Microsoft`, `Try another way`; doesn't see the password input
+  - `test_login_shows_password_form_when_no_sso_usable`: password input present, no `Try another way`
+  - `test_password_page_shows_form_and_back_link`: `/login/password` has the email + password fields and `Back to Microsoft 365 sign-in`; no SSO button
+  - `test_password_login_works_from_password_page`: Livewire authenticate with valid credentials → redirected to the dashboard and authenticated; invalid → error
+  - `test_password_page_redirects_authenticated_users`
+  - `test_sso_refusal_message_shows_on_login`: with the flash `filament-socialite-login-error` set, `/login` shows the message
+  - `test_password_page_reachable_when_sso_usable` (break-glass)
+- [ ] **Step 2:** Run them. Expect FAIL.
+- [ ] **Step 3:** Implement.
+- [ ] **Step 4:** Run the task tests plus the full suite. Expect PASS.
+
+---
+
+### Task 6 (part 3): Optional local HTTPS for testing Microsoft sign-in
+
+_Folded into Task 6 at the user's request. Reason: Entra rejects non-https redirect URIs (AADSTS500117) except `http://localhost`, and local dev runs on `http://admin.hzk.test`._
+
+**Files:**
+- Create: `scripts/setup-local-https.sh`: checks for `mkcert`, runs `mkcert -install` (it says so first), then generates `backend/docker/nginx/certs/local.pem` + `local-key.pem` for `hzk.test`, `*.hzk.test` and `admin.hzk.test` (domain from `APP_DOMAIN`, default `hzk.test`). Prints the `.env` lines to add. Idempotent. Bare commands, no fancy shell.
+- Create: `backend/docker/nginx/templates-https/default.conf.template`: the local template plus 443 `ssl` server blocks for `admin.${APP_DOMAIN} web` and `${APP_DOMAIN} *.${APP_DOMAIN}`, using `/etc/nginx/certs/local.pem` and `local-key.pem`, with `fastcgi_params` (so `HTTPS=on` reaches Laravel) and `X-Forwarded-Proto https` to Astro. Port 80 for the public and admin hosts redirects to https, **except** the internal `web` host, which the frontend uses for server-side API calls (`http://web/api`) and must keep working over plain http. Keep the `/documents/` and `/storage/` locations identical in hardening.
+- Create: `backend/docker/nginx/certs/.gitignore` (ignore `*` except itself).
+- Modify: `docker-compose.yml` web service:
+  - ports `"80:80"` and `"443:443"`;
+  - templates volume `./backend/docker/nginx/${LOCAL_NGINX_TEMPLATES:-templates}:/etc/nginx/templates:ro`;
+  - certs volume `./backend/docker/nginx/certs:/etc/nginx/certs:ro`;
+  - backend `APP_URL: ${LOCAL_SCHEME:-http}://admin.${APP_DOMAIN:-hzk.test}` and `ASSETS_PUBLIC_URL: ${LOCAL_SCHEME:-http}://${APP_DOMAIN:-hzk.test}/documents`.
+  - `docker-compose.prod.yml` must be unaffected: check its `!override`/`!reset` still wins.
+- Modify: `README.md`: a short "Local HTTPS (for testing Microsoft sign-in)" section. Run `scripts/setup-local-https.sh`, set `LOCAL_SCHEME=https` and `LOCAL_NGINX_TEMPLATES=templates-https` in `.env`, `docker compose up -d --force-recreate web backend`, and register `https://admin.hzk.test/auth/oauth/callback/microsoft` and `https://admin.hzk.test/integrations/microsoft/link/callback` in a **separate dev app registration** in Entra. Generic: no organisation names.
+
+- [ ] **Step 1:** Implement the files.
+- [ ] **Step 2: Verify without certs** (default): `docker compose up -d --force-recreate web backend` → `curl -sI -H 'Host: admin.hzk.test' http://localhost/login` gives 200, and the full test suite is green.
+- [ ] **Step 3: Verify with certs.** If `mkcert` isn't installed, generate a throwaway self-signed cert with `openssl` into the certs folder purely for this check, then delete it. Set the two env vars inline: `LOCAL_SCHEME=https LOCAL_NGINX_TEMPLATES=templates-https docker compose up -d --force-recreate web backend`. Then:
+  - `curl -skI -H 'Host: admin.hzk.test' https://localhost/login` → 200
+  - `curl -sI -H 'Host: admin.hzk.test' http://localhost/login` → 301 to https
+  - `curl -sI -H 'Host: web' http://localhost/api/settings` → 200 (internal API still on http)
+  - the callback URL built by the app is https: `docker compose exec -T backend php artisan tinker --execute="echo route('socialite.filament.admin.oauth.callback', ['provider' => 'microsoft']);"`
+  - `curl -skI -H 'Host: hzk.test' https://localhost/` → 200 from Astro.
+  - **Then restore the default** (`docker compose up -d --force-recreate web backend` without the vars) and remove any throwaway cert. Record all outputs.

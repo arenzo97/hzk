@@ -3,6 +3,7 @@
 namespace App\Integrations\Microsoft;
 
 use App\Integrations\Contracts\SignInIntegration;
+use App\Integrations\SignIn\SignInForm;
 use App\Models\Integration;
 use Filament\Forms\Components\TagsInput;
 use Laravel\Socialite\Contracts\User;
@@ -77,13 +78,41 @@ class MicrosoftIntegration implements SignInIntegration
             && in_array(strtolower($tid), array_map('strtolower', $this->tenants($integration)), true);
     }
 
+    public function instructions(): array
+    {
+        return [
+            'register' => 'In the Microsoft Entra admin center (entra.microsoft.com), go to **App registrations → New registration**. Give it a name, choose **Accounts in this organizational directory only**, and register. Then open **Authentication → Add a platform → Web** and add both redirect URIs shown below. Under **API permissions**, Microsoft Graph **User.Read** is added by default; add **openid**, **profile** and **email** (delegated). If your organisation blocks user consent, select **Grant admin consent**.',
+            'connection' => 'Open your app registration in the Microsoft Entra admin center. The **Application (client) ID** is on the **Overview** page. For the secret, go to **Certificates & secrets → New client secret** and copy the **Value** (not the Secret ID). It is shown only once. Secrets last at most 24 months; the **Expires** column shows the date.',
+            'access' => 'The **Directory (tenant) ID** is on your app registration\'s **Overview** page. Email domains are your organisation\'s verified domains, listed under **Domain names** in the Microsoft Entra admin center.',
+        ];
+    }
+
+    public function fieldHints(): array
+    {
+        return [
+            'credentials.client_id' => 'Overview → Application (client) ID',
+            'credentials.client_secret' => 'Certificates & secrets → the secret\'s Value (shown once)',
+            'credentials.secret_expires_at' => 'Certificates & secrets → Expires',
+            'settings.tenants' => 'Overview → Directory (tenant) ID',
+            'settings.domains' => 'Verified domains, e.g. example.org',
+        ];
+    }
+
+    public function accessSummary(Integration $integration): string
+    {
+        $count = count($this->tenants($integration));
+        $domains = SignInForm::normaliseDomains((array) ($integration->settings['domains'] ?? []));
+
+        return $count.' '.str('tenant')->plural($count).' · domains: '.($domains === [] ? 'any' : implode(', ', $domains));
+    }
+
     public function identityFormComponents(): array
     {
         return [
             TagsInput::make('settings.tenants')
                 ->label('Allowed tenant IDs')
                 ->required()
-                ->helperText('Directory (tenant) IDs whose accounts may sign in.')
+                ->helperText(trim('Directory (tenant) IDs whose accounts may sign in. '.($this->fieldHints()['settings.tenants'] ?? '')))
                 ->nestedRecursiveRules([
                     'regex:'.self::GUID_PATTERN,
                     'not_in:'.Provider::MS_ENTRA_CONSUMER_TENANT_ID,

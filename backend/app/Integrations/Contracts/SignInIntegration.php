@@ -41,4 +41,22 @@ interface SignInIntegration
      * @return array<string, string>
      */
     public function identitySettingsErrors(array $settings): array;
+
+    /**
+     * Where-to-find-this help as Markdown, keyed by wizard step: register, connection, access,
+     * new_users. A key may be omitted. Rendered with HTML escaped.
+     *
+     * @return array<string, string>
+     */
+    public function instructions(): array;
+
+    /**
+     * Short hints appended to field helper text, keyed by state path, e.g. credentials.client_id.
+     *
+     * @return array<string, string>
+     */
+    public function fieldHints(): array;
+
+    /** One line summarising who may sign in, shown on the view page. */
+    public function accessSummary(Integration $integration): string;
 }

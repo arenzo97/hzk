@@ -127,7 +127,18 @@ You asked for instructions on where to find each value (for example the credenti
   - [Add a redirect URI (Microsoft Learn)](https://learn.microsoft.com/entra/identity-platform/how-to-add-redirect-uri)
   - Domain-names location and admin-consent wording to be confirmed against the live portal.
 
-## 9. Builder's calls (from the builder check)
+## 9. SSO-first login page (added 2026-12-04)
+
+- **`/login` when any sign-in integration is usable** (on and set up): only the "Sign in with …" button(s) and a **Try another way** link. Sign-in refusal messages (the plugin's `filament-socialite-login-error` flash) show here.
+- **`/login/password`:** the standard Filament email + password form (remember me, rate limiting unchanged), plus a **Back to Microsoft sign-in** link (or "Back to single sign-on" when several providers are usable). No SSO buttons here.
+- **`/login` when nothing is usable:** the password form as today, with no "Try another way" link.
+- `/login/password` is always reachable directly (break-glass for super admins), and is guest-only like `/login`.
+
+## 10. Local HTTPS for testing Microsoft sign-in (added 2026-12-04)
+
+Entra only accepts `https://` redirect URIs, except `http://localhost`, so local `http://admin.hzk.test` fails with AADSTS500117. Local HTTPS is optional and off by default: a mkcert certificate, an nginx `templates-https` variant, and two `.env` switches. A separate dev app registration in Entra uses the `https://admin.hzk.test/...` redirect URIs. Production is unchanged.
+
+## 11. Builder's calls (from the builder check)
 
 - **Shared sign-in form pieces:** `App\Integrations\SignIn\SignInForm` returns the three field groups. **Connection** (client ID, secret, expiry) and **New users** (auto-register, default role) are shared by every sign-in integration. **Who can sign in** is the integration's `identityFormComponents()` plus email domains. The wizard steps and the edit modals both use these, so they can't drift apart.
 - **Saving lives in one place:** `IntegrationSettingsWriter::save(string $key, array $sectionData)`. It merges into stored values, keeps a blank secret, discards an unreadable stored payload, and validates the domains rule against the merged result. Both the wizard and the modals call it.

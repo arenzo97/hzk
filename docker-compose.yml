@@ -9,8 +9,9 @@ services:
       - ./backend:/var/www/html
     user: "${LOCAL_UID}:${LOCAL_GID}"
     environment:
-      APP_URL: http://admin.${APP_DOMAIN:-hzk.test}
-      ASSETS_PUBLIC_URL: http://${APP_DOMAIN:-hzk.test}/documents
+      # LOCAL_SCHEME=https with the templates-https nginx variant, see README "Local HTTPS".
+      APP_URL: ${LOCAL_SCHEME:-http}://admin.${APP_DOMAIN:-hzk.test}
+      ASSETS_PUBLIC_URL: ${LOCAL_SCHEME:-http}://${APP_DOMAIN:-hzk.test}/documents
       DB_HOST: db
       DB_PORT: 5432
       DB_DATABASE: church
@@ -58,12 +59,15 @@ services:
     # admin.hzk.test -> Laravel. Needs *.hzk.test -> 127.0.0.1, see scripts/setup-local-dns.sh.
     ports:
       - "80:80"
+      - "443:443"
     environment:
       APP_DOMAIN: ${APP_DOMAIN:-hzk.test}
       NGINX_ENVSUBST_FILTER: ^APP_DOMAIN$$
     volumes:
       - ./backend:/var/www/html
-      - ./backend/docker/nginx/templates:/etc/nginx/templates:ro
+      # templates (http, default) or templates-https (needs scripts/setup-local-https.sh).
+      - ./backend/docker/nginx/${LOCAL_NGINX_TEMPLATES:-templates}:/etc/nginx/templates:ro
+      - ./backend/docker/nginx/certs:/etc/nginx/certs:ro
     depends_on:
       - backend
       - frontend
