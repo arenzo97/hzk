@@ -39,8 +39,8 @@ Every hostname the old site answers on (each needs a decision):
 
 | Hostname | Keep on new site? | Notes |
 |---|---|---|
-| `<domain>` | `[x]` redirects frontend / www.domain | |
-| `www.<domain>` | `[x]` | new site: 301 to apex |
+| `<domain>` | `[x]` | new site: 301 to `www.` |
+| `www.<domain>` | `[x]` | new site: canonical host (apex 301s here) |
 | `admin.<domain>` | new | Filament admin |
 | | `[ ]` | |
 
