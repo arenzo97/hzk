@@ -101,7 +101,7 @@ sleep 3
 dc ps
 FAILED=false
 for url in "https://$APP_DOMAIN/" "https://www.$APP_DOMAIN/" "https://admin.$APP_DOMAIN/up"; do
-  # -L: www redirects to the bare domain.
+  # -L: the bare domain redirects to www.
   code="$(curl -sL -o /dev/null -w '%{http_code}' --max-time 15 "$url" || true)"
   printf '%s %s\n' "$code" "$url"
   [ "$code" = "200" ] || FAILED=true

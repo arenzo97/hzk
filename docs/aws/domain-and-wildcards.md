@@ -1,6 +1,6 @@
 # Domain, DNS and TLS (Microsoft 365 DNS)
 
-Goal: `jlwc.org.uk` serves the Astro site, `www.jlwc.org.uk` redirects to it, and
+Goal: `www.jlwc.org.uk` serves the Astro site, `jlwc.org.uk` redirects to it, and
 `admin.jlwc.org.uk` serves Filament.
 
 DNS for `jlwc.org.uk` is hosted by **Microsoft 365** (nameservers `ns1–4.bdm.microsoftonline.com`)
@@ -87,7 +87,7 @@ The TLS config is `backend/docker/nginx/templates-prod/default.conf.template`, m
   `web` host (the frontend's server-side API calls stay plain HTTP inside Docker);
 * serves `admin.jlwc.org.uk` from Laravel (`fastcgi_params` passes `HTTPS=on`, so Laravel builds
   `https://` URLs);
-* redirects `www.` to the apex and proxies the apex to the Astro frontend;
+* redirects the apex to `www.` and proxies `www.` to the Astro frontend;
 * sends HSTS without `includeSubDomains` (the old site sent none, so nothing to match).
 
 Until the certificate exists, start with `NGINX_TEMPLATES=templates` (HTTP only); see
@@ -121,5 +121,5 @@ curl -sI http://jlwc.org.uk/ | grep -i location
 echo | openssl s_client -connect jlwc.org.uk:443 -servername jlwc.org.uk 2>/dev/null | openssl x509 -noout -enddate -ext subjectAltName
 ```
 
-Expect `200` (or `301` for `www.`), `200` for `/up`, a `location: https://` redirect, and a
+Expect `200` (or `301` for the apex), `200` for `/up`, a `location: https://` redirect, and a
 certificate listing all three names.

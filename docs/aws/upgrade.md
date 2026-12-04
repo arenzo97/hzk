@@ -249,5 +249,5 @@ pinned `php:8.4.x-fpm` tag in `backend/Dockerfile` when PHP announces security r
 * `docker-compose.prod.yml`: production override (env, restart policies, no DB/frontend ports,
   built frontend image, 80/443, low-memory tuning for t2.micro, `NGINX_TEMPLATES` switch).
 * `frontend/Dockerfile`: `dev` target for local compose, `prod` target runs `node dist/server/entry.mjs` as `node`.
-* `backend/docker/nginx/templates-prod/default.conf.template`: TLS, www -> apex, ACME webroot on :80.
+* `backend/docker/nginx/templates-prod/default.conf.template`: TLS, apex -> www, ACME webroot on :80.
 * `backend/docker/php-fpm/zz-tuning.conf`: php-fpm `ondemand`, 4 workers.
