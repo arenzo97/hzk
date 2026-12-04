@@ -2,6 +2,8 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Pages\Auth\EditProfile;
+use App\Http\Controllers\Integrations\LinkAccountController;
 use App\Http\Middleware\ApplyIntegrationConfig;
 use App\Integrations\Contracts\SignInIntegration;
 use App\Integrations\IntegrationRegistry;
@@ -30,6 +32,7 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Laravel\Socialite\Contracts\User as OAuthUser;
 
@@ -52,6 +55,7 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
+            ->profile(EditProfile::class, isSimple: false)
             ->colors([
                 'primary' => Color::Amber,
             ])
@@ -84,7 +88,15 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->authMiddleware([
                 Authenticate::class,
-            ]);
+            ])
+            // Linking a sign-in account from the profile page. The {provider} parameter
+            // lets ApplyIntegrationConfig 404 these routes when the integration is off.
+            ->authenticatedRoutes(function (): void {
+                Route::get('integrations/{provider}/link', [LinkAccountController::class, 'redirect'])
+                    ->name('integrations.link');
+                Route::get('integrations/{provider}/link/callback', [LinkAccountController::class, 'callback'])
+                    ->name('integrations.link.callback');
+            });
     }
 
     private function socialitePlugin(): FilamentSocialitePlugin

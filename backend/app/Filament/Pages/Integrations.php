@@ -72,7 +72,7 @@ class Integrations extends Page
                 ],
                 'settings' => $stored->settings ?? [],
                 'redirect_sign_in' => route('socialite.filament.admin.oauth.callback', ['provider' => $key]),
-                'redirect_link' => url('/admin/integrations/'.$key.'/link/callback'),
+                'redirect_link' => route('filament.admin.integrations.link.callback', ['provider' => $key]),
             ];
         }
 
