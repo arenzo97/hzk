@@ -12,6 +12,7 @@ services:
       APP_ENV: production
       APP_DEBUG: "false"
       APP_URL: https://admin.${APP_DOMAIN:?set APP_DOMAIN}
+      ASSETS_PUBLIC_URL: https://${APP_DOMAIN:?set APP_DOMAIN}/documents
       DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
     volumes:
       - ./backend/docker/php-fpm/zz-tuning.conf:/usr/local/etc/php-fpm.d/zz-tuning.conf:ro

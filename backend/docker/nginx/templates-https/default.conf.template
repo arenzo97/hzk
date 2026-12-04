@@ -1,0 +1,124 @@
+# Local edge router with HTTPS, for testing sign-in providers that refuse http:// redirect URIs.
+# Opt-in: LOCAL_NGINX_TEMPLATES=templates-https and LOCAL_SCHEME=https in .env, with a
+# certificate from scripts/setup-local-https.sh in ../certs. Otherwise ../templates is used.
+#
+#   web (internal, :80)                 -> Laravel (the frontend's server-side API calls)
+#   admin.${APP_DOMAIN} (:443)          -> Laravel (Filament admin + /api)
+#   ${APP_DOMAIN}, *.${APP_DOMAIN} (:443) -> Astro frontend
+#   admin., apex and subdomains on :80  -> 301 to https
+#
+# nginx matches exact server names before wildcards, so admin.${APP_DOMAIN} always
+# reaches Laravel even though *.${APP_DOMAIN} also matches it.
+
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+# Internal API calls from the frontend container: plain HTTP, as in the default template.
+# default_server so requests without a known host still land on Laravel.
+server {
+    listen 80 default_server;
+    server_name web;
+
+    root /var/www/html/public;
+    index index.php;
+    client_max_body_size 64m;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ^~ /storage/ {
+        add_header X-Content-Type-Options nosniff always;
+        try_files $uri =404;
+    }
+
+    location ~ \.php$ {
+        include fastcgi_params;
+        fastcgi_pass backend:9000;
+        fastcgi_index index.php;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+    }
+
+    location ~ /\.(?!well-known) {
+        deny all;
+    }
+}
+
+# Browser hosts on :80: redirect to https.
+server {
+    listen 80;
+    server_name admin.${APP_DOMAIN} ${APP_DOMAIN} *.${APP_DOMAIN};
+
+    return 301 https://$host$request_uri;
+}
+
+ssl_certificate     /etc/nginx/certs/local.pem;
+ssl_certificate_key /etc/nginx/certs/local-key.pem;
+ssl_protocols       TLSv1.2 TLSv1.3;
+
+# Backend: Laravel via php-fpm.
+server {
+    listen 443 ssl default_server;
+    server_name admin.${APP_DOMAIN} web;
+
+    root /var/www/html/public;
+    index index.php;
+    client_max_body_size 64m;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    # Uploaded files: serve as static only. ^~ stops the .php block below from ever
+    # executing anything under /storage. nosniff stops browsers guessing content types.
+    location ^~ /storage/ {
+        add_header X-Content-Type-Options nosniff always;
+        try_files $uri =404;
+    }
+
+    location ~ \.php$ {
+        include fastcgi_params;            # passes HTTPS=on, so Laravel builds https:// URLs
+        fastcgi_pass backend:9000;
+        fastcgi_index index.php;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+    }
+
+    location ~ /\.(?!well-known) {
+        deny all;
+    }
+}
+
+# Frontend: proxy to the Astro server (incl. Vite HMR websockets in dev).
+server {
+    listen 443 ssl;
+    server_name ${APP_DOMAIN} *.${APP_DOMAIN};
+
+    # Resolve the frontend container lazily so nginx still starts if it's down.
+    resolver 127.0.0.11 valid=10s;
+    set $frontend http://frontend:4321;
+
+    # Uploaded files, static only (alias + ^~ means nothing here can reach PHP).
+    location ^~ /documents/ {
+        alias /var/www/html/storage/app/public/assets/;
+        add_header X-Content-Type-Options nosniff always;
+        try_files $uri =404;
+
+        location ~ /\. {
+            deny all;
+        }
+    }
+
+    location / {
+        proxy_pass $frontend;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+    }
+}

@@ -148,4 +148,90 @@ class UserManagementTest extends TestCase
         $this->assertModelExists($boss);
         $this->assertModelMissing($ordinary);
     }
+
+    protected function linkMicrosoft(User $user): void
+    {
+        $user->socialiteUsers()->create([
+            'provider' => 'microsoft',
+            'provider_id' => 'ms-'.$user->id,
+            'tenant_id' => 'tenant-1',
+        ]);
+    }
+
+    public function test_edit_user_with_blank_password_keeps_password(): void
+    {
+        $someone = User::factory()->create(['password' => 'original-pass']);
+        $hash = $someone->fresh()->password;
+        $this->actingAs($this->userManager());
+
+        Livewire::test(EditUser::class, ['record' => $someone->getRouteKey()])
+            ->fillForm(['first_name' => 'Renamed', 'password' => ''])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $someone->refresh();
+        $this->assertSame('Renamed', $someone->first_name);
+        $this->assertSame($hash, $someone->password);
+    }
+
+    public function test_edit_sso_only_user_without_password_succeeds(): void
+    {
+        $someone = User::factory()->create(['password' => null]);
+        $this->actingAs($this->userManager());
+
+        Livewire::test(EditUser::class, ['record' => $someone->getRouteKey()])
+            ->fillForm(['first_name' => 'Renamed'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $someone->refresh();
+        $this->assertSame('Renamed', $someone->first_name);
+        $this->assertFalse($someone->hasPassword());
+    }
+
+    public function test_create_user_still_requires_password(): void
+    {
+        $this->actingAs($this->userManager());
+
+        Livewire::test(CreateUser::class)
+            ->fillForm([
+                'first_name' => 'No',
+                'last_name' => 'Password',
+                'email' => 'nopass@example.com',
+                'password' => '',
+            ])
+            ->call('create')
+            ->assertHasFormErrors(['password' => 'required']);
+    }
+
+    public function test_super_admin_can_unlink_user_with_password(): void
+    {
+        $someone = User::factory()->create();
+        $this->linkMicrosoft($someone);
+        $this->actingAs($this->superAdmin());
+
+        Livewire::test(EditUser::class, ['record' => $someone->getRouteKey()])
+            ->assertActionVisible('unlinkMicrosoft')
+            ->callAction('unlinkMicrosoft');
+
+        $this->assertSame(0, $someone->socialiteUsers()->count());
+    }
+
+    public function test_unlink_action_hidden_for_passwordless_user_and_for_non_super_admin(): void
+    {
+        $passwordless = User::factory()->create(['password' => null]);
+        $this->linkMicrosoft($passwordless);
+        $withPassword = User::factory()->create();
+        $this->linkMicrosoft($withPassword);
+
+        $this->actingAs($this->superAdmin());
+        Livewire::test(EditUser::class, ['record' => $passwordless->getRouteKey()])
+            ->assertActionHidden('unlinkMicrosoft');
+        $this->assertSame(1, $passwordless->socialiteUsers()->count());
+
+        $this->actingAs($this->userManager());
+        Livewire::test(EditUser::class, ['record' => $withPassword->getRouteKey()])
+            ->assertActionHidden('unlinkMicrosoft');
+        $this->assertSame(1, $withPassword->socialiteUsers()->count());
+    }
 }

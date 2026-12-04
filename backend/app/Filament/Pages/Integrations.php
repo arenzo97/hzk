@@ -1,0 +1,76 @@
+<?php
+
+namespace App\Filament\Pages;
+
+use App\Integrations\IntegrationRegistry;
+use App\Integrations\IntegrationStatus;
+use App\Models\Integration;
+use App\Models\User;
+use App\Policies\UserPolicy;
+use BackedEnum;
+use Filament\Pages\Page;
+use UnitEnum;
+
+/**
+ * Super admin only: a grid of the external services that can be connected (today Microsoft 365 sign-in).
+ */
+class Integrations extends Page
+{
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-puzzle-piece';
+
+    protected static string|UnitEnum|null $navigationGroup = 'Settings';
+
+    protected static ?string $navigationLabel = 'Integrations';
+
+    protected static ?string $title = 'Integrations';
+
+    protected static ?string $slug = 'integrations';
+
+    protected static ?int $navigationSort = 2;
+
+    protected string $view = 'filament.pages.integrations';
+
+    public static function canAccess(): bool
+    {
+        $user = auth()->user();
+
+        return $user instanceof User && UserPolicy::isSuperAdmin($user);
+    }
+
+    public function mount(): void
+    {
+        abort_unless(static::canAccess(), 403);
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    public function getCards(): array
+    {
+        $cards = [];
+
+        foreach (app(IntegrationRegistry::class)->signIn() as $key => $definition) {
+            $integration = Integration::for($key);
+            $status = IntegrationStatus::for($integration, $definition);
+
+            $cards[] = [
+                'key' => $key,
+                'label' => $definition->label(),
+                'description' => $definition->description(),
+                'logo' => $definition->logo(),
+                'icon' => $definition->icon() ?? 'heroicon-o-puzzle-piece',
+                'capabilities' => ['Sign-in'],
+                'status' => $status,
+                'statusColor' => match ($status) {
+                    IntegrationStatus::On => 'success',
+                    IntegrationStatus::Off => 'gray',
+                    IntegrationStatus::NotSetUp => 'warning',
+                },
+                'expiresSoon' => $integration->secretExpiresSoon(),
+                'url' => $status === IntegrationStatus::NotSetUp
+                    ? IntegrationSetup::getUrl(['integration' => $key])
+                    : IntegrationView::getUrl(['integration' => $key]),
+            ];
+        }
+
+        return $cards;
+    }
+}

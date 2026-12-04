@@ -18,6 +18,7 @@ Editors manage everything in a **Filament** admin panel; visitors get a fast **A
 
 - [What it does](#what-it-does)
 - [How it fits together](#how-it-fits-together)
+- [Sign in with Microsoft 365](#sign-in-with-microsoft-365)
 - [Quick start (local)](#quick-start-local)
 - [Everyday commands](#everyday-commands)
 - [Project layout](#project-layout)
@@ -40,6 +41,7 @@ Editors manage everything in a **Filament** admin panel; visitors get a fast **A
 | **Redirects** | Short links such as `/join` that point anywhere, with hit counts |
 | **Site settings** | Site name, logo, favicon, accent colours (light and dark), homepage subtitle, banner, highlight cards and footer text |
 | **Users & roles** | Add editors and control what each role can do (Filament Shield) |
+| **Integrations** | Super admins connect external services; today that is Sign in with Microsoft 365 ([setup](#sign-in-with-microsoft-365)) |
 
 **For visitors (the public site at `<domain>`)**
 
@@ -61,6 +63,34 @@ Editors manage everything in a **Filament** admin panel; visitors get a fast **A
 ```
 
 One nginx routes by hostname: the public domain goes to Astro, `admin.` goes to Laravel. Locally the domain is `hzk.test`; in production it's your own domain. The only difference between the two is `APP_DOMAIN` and TLS.
+
+---
+
+## Sign in with Microsoft 365
+
+Editors can sign in with their Microsoft 365 work account instead of a password. Only super admins can configure it. While it is on, the login page shows just the Microsoft 365 button; **Try another way** (`/login/password`) opens the password form, which keeps working for everyone.
+
+1. In Microsoft Entra, register an app. Single-tenant is recommended.
+2. Under **Authentication**, add a **Web** platform with both redirect URIs:
+
+   | Used for | Redirect URI |
+   |---|---|
+   | Signing in | `https://admin.<domain>/auth/oauth/callback/microsoft` |
+   | Linking from a user's profile | `https://admin.<domain>/integrations/microsoft/link/callback` |
+
+3. Under **API permissions**, add the delegated permissions `openid`, `profile`, `email` and `User.Read`.
+4. Under **Certificates & secrets**, create a client secret and note its expiry date.
+5. In the admin panel, go to **Settings → Integrations → Microsoft 365 → Set up**. The setup wizard shows both redirect URIs to copy, then asks for the client ID, client secret, secret expiry date, tenant ID(s), email domains and the default role for new users. Leave **Turn on now** on to let people sign in straight away.
+
+Once it is set up, the Microsoft 365 card opens its page. Each section (connection, who can sign in, new users) has an **Edit** button for changing just that part; a blank secret keeps the stored one. The page also has **Turn on** / **Turn off**, **Run setup again**, the redirect URIs and the number of linked users.
+
+Things to know:
+
+- Personal Microsoft accounts are always refused. Only the tenants you list can sign in.
+- Email domains are required when "create accounts on first sign-in" is on and the default role can edit content.
+- The client secret is stored encrypted with `APP_KEY`. When you rotate `APP_KEY`, set `APP_PREVIOUS_KEYS` to the old key so the stored secret stays readable; otherwise Microsoft sign-in switches itself off (password login keeps working) until you enter the secret again (Edit on the Connection section of its integration page).
+- Enter the secret's expiry date and renew the secret before it lapses. A **Secret expires soon** badge shows within 30 days.
+- Users can link or unlink their Microsoft account from their own profile.
 
 ---
 
@@ -114,8 +144,26 @@ docker compose exec backend php artisan make:filament-user
 |---|---|
 | http://hzk.test | Public site (any `*.hzk.test` works too) |
 | http://admin.hzk.test | Admin panel (log in with the user from step 4) |
+| http://hzk.test/documents/ | Uploaded files (documents, images, audio, video), served by nginx from `backend/storage/app/public/assets/` |
 
 Want a different local name? Put `APP_DOMAIN=myapp.test` in the root `.env` and run `scripts/setup-local-dns.sh myapp.test`.
+
+### Local HTTPS (for testing Microsoft sign-in)
+
+Microsoft Entra only accepts `https://` redirect URIs (apart from `http://localhost`), so testing Microsoft sign-in locally needs HTTPS. It is off by default.
+
+1. Install [mkcert](https://github.com/FiloSottile/mkcert), then run `scripts/setup-local-https.sh` (or `scripts/setup-local-https.sh myapp.test`). It trusts mkcert's local certificate authority and writes a certificate to `backend/docker/nginx/certs/` (git-ignored).
+2. Add to the root `.env`:
+
+   ```
+   LOCAL_SCHEME=https
+   LOCAL_NGINX_TEMPLATES=templates-https
+   ```
+
+3. `docker compose up -d --force-recreate web backend`. The admin panel is now at https://admin.hzk.test and the site at https://hzk.test; plain `http://` redirects there.
+4. In Entra, use a **separate dev app registration** (not the production one) with the redirect URIs `https://admin.hzk.test/auth/oauth/callback/microsoft` and `https://admin.hzk.test/integrations/microsoft/link/callback`.
+
+To go back to HTTP, remove the two lines from `.env` and run step 3 again.
 
 ---
 
@@ -194,5 +242,6 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 - [ ] More page types and layouts
 - [ ] Friendlier error pages (custom 404 and API-down states in Astro)
 - [ ] CI: run tests on pull requests, and build images so the server only pulls them
-- [ ] Single sign-on (Microsoft or Google) for editors
+- [x] Single sign-on for editors with Microsoft 365
+- [ ] Single sign-on with Google
 - [ ] Integrations with external tools (events, donations), so it can be an organisation's central platform

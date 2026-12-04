@@ -105,6 +105,7 @@ class RedirectTest extends TestCase
             'homepage' => ['/'],
             'reserved admin' => ['/admin/users'],
             'reserved api' => ['/api'],
+            'reserved documents' => ['/documents/x'],
             'duplicate' => ['/Taken/'],
             'clashes with page' => ['/about'],
             'bad characters' => ['/hello world'],

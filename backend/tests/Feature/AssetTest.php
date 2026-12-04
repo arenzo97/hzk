@@ -125,7 +125,7 @@ class AssetTest extends TestCase
             ->assertJsonPath('assets.0.title', 'Poster')
             ->assertJsonPath('assets.0.kind', 'image')
             ->assertJsonPath('assets.0.mime_type', 'image/jpeg')
-            ->assertJsonPath('assets.0.url', Storage::disk('public')->url($asset->file_path))
+            ->assertJsonPath('assets.0.url', 'http://localhost/documents/'.basename($asset->file_path))
             ->json('assets.0');
 
         $this->assertArrayNotHasKey('file_path', $json);
@@ -204,5 +204,30 @@ class AssetTest extends TestCase
         $this->assertSame('video', Asset::kindFor('video/mp4'));
         $this->assertSame('document', Asset::kindFor('application/pdf'));
         $this->assertSame('file', Asset::kindFor(null));
+    }
+
+    public function test_asset_url_uses_public_documents_url(): void
+    {
+        config(['assets.public_url' => 'https://example.test/documents']);
+
+        $asset = Asset::create(['title' => 'Doc', 'file_path' => UploadedFile::fake()->create('abc.pdf', 5, 'application/pdf')->storeAs('assets', 'abc.pdf', 'public')]);
+
+        $this->assertSame('https://example.test/documents/abc.pdf', $asset->url);
+    }
+
+    public function test_asset_url_keeps_disk_url_for_other_disks(): void
+    {
+        Storage::fake('other');
+        config(['assets.public_url' => 'https://example.test/documents']);
+
+        $path = UploadedFile::fake()->image('p.png', 5, 5)->storeAs('assets', 'p.png', 'other');
+        $asset = Asset::create(['title' => 'Other', 'disk' => 'other', 'file_path' => $path]);
+
+        $this->assertSame(Storage::disk('other')->url($path), $asset->url);
+    }
+
+    public function test_pinned_test_env_uses_documents_url(): void
+    {
+        $this->assertSame('http://localhost/documents', config('assets.public_url'));
     }
 }

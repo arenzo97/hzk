@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\Users\Schemas;
 
+use App\Models\User;
+use Filament\Infolists\Components\IconEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Schema;
 
@@ -17,6 +19,10 @@ class UserInfolist
                 TextEntry::make('email_verified_at')
                     ->dateTime()
                     ->placeholder('-'),
+                IconEntry::make('linked_to_microsoft')
+                    ->label('Linked to Microsoft')
+                    ->boolean()
+                    ->state(fn (User $record): bool => $record->socialiteUsers()->where('provider', 'microsoft')->exists()),
                 TextEntry::make('created_at')
                     ->dateTime()
                     ->placeholder('-'),
