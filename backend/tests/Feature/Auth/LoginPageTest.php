@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\Auth\PasswordLogin;
 use App\Integrations\IntegrationRegistry;
 use App\Integrations\Microsoft\MicrosoftIntegration;
@@ -171,5 +172,37 @@ class LoginPageTest extends TestCase
         $this->assertStringContainsString(self::SSO_BUTTON, $html);
         $this->assertStringNotContainsString('/images/integrations/microsoft.svg', $html);
         $this->assertDoesNotMatchRegularExpression('#<a[^>]*/auth/oauth/microsoft[^>]*>.*?<img#s', $html);
+    }
+
+    public function test_password_and_sso_login_pages_share_one_throttle_bucket(): void
+    {
+        $user = User::factory()->create(['password' => Hash::make('right-password')]);
+        $this->disableSso();
+
+        for ($i = 0; $i < 5; $i++) {
+            Livewire::test(PasswordLogin::class)
+                ->fillForm(['email' => $user->email, 'password' => 'wrong'])
+                ->call('authenticate');
+        }
+
+        Livewire::test(Login::class)
+            ->fillForm(['email' => $user->email, 'password' => 'right-password'])
+            ->call('authenticate')
+            ->assertNotified();
+
+        $this->assertGuest();
+    }
+
+    public function test_login_authenticate_is_refused_while_sso_is_usable(): void
+    {
+        $user = User::factory()->create(['password' => Hash::make('right-password')]);
+
+        Livewire::test(Login::class)
+            ->set('data.email', $user->email)
+            ->set('data.password', 'right-password')
+            ->call('authenticate')
+            ->assertNotFound();
+
+        $this->assertGuest();
     }
 }

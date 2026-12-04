@@ -59,6 +59,10 @@ server {
         alias /var/www/html/storage/app/public/assets/;
         add_header X-Content-Type-Options nosniff always;
         try_files $uri =404;
+
+        location ~ /\. {
+            deny all;
+        }
     }
 
     location / {

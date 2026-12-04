@@ -1,3 +1,4 @@
+{{-- Copy of vendor/dutchcodingcompany/filament-socialite/resources/views/components/buttons.blade.php, changed only to show integration logos. Re-check after package upgrades. --}}
 <div
     x-data="{}"
     x-load-css="[@js(\Filament\Support\Facades\FilamentAsset::getStyleHref('filament-socialite-styles', package: 'filament-socialite'))]"

@@ -25,6 +25,14 @@ class PasswordLogin extends BaseLogin
         return Filament::getCurrentOrDefaultPanel()->route(self::ROUTE);
     }
 
+    /**
+     * Shares Login's bucket so the two forms together allow one set of attempts, not two.
+     */
+    protected function getRateLimitKey($method, $component = null)
+    {
+        return parent::getRateLimitKey($method, Login::class);
+    }
+
     public function content(Schema $schema): Schema
     {
         // Leaves out PanelsRenderHook::AUTH_LOGIN_FORM_AFTER: the sign-in plugin renders its

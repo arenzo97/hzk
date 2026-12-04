@@ -4,6 +4,7 @@ namespace App\Filament\Pages\Auth;
 
 use App\Integrations\IntegrationRegistry;
 use Filament\Actions\Action;
+use Filament\Auth\Http\Responses\Contracts\LoginResponse;
 use Filament\Auth\Pages\Login as BaseLogin;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\RenderHook;
@@ -17,6 +18,17 @@ use Filament\View\PanelsRenderHook;
  */
 class Login extends BaseLogin
 {
+    /**
+     * The form is hidden, not disabled, while single sign-on is usable: refuse the Livewire call
+     * too. Password sign-in then goes through PasswordLogin.
+     */
+    public function authenticate(): ?LoginResponse
+    {
+        abort_if(app(IntegrationRegistry::class)->usableSignIn() !== [], 404);
+
+        return parent::authenticate();
+    }
+
     public function content(Schema $schema): Schema
     {
         if (app(IntegrationRegistry::class)->usableSignIn() === []) {

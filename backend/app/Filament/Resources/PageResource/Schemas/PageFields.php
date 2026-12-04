@@ -48,6 +48,15 @@ class PageFields
             ->rules([
                 fn ($livewire): Closure => function (string $attribute, $value, Closure $fail) use ($parent, $livewire) {
                     $parentPage = $parent($livewire);
+
+                    if (! $parentPage && Redirect::isReservedPath('/'.$value)) {
+                        $fail(strtolower((string) $value) === 'documents'
+                            ? 'This address is reserved for files.'
+                            : 'This address is reserved.');
+
+                        return;
+                    }
+
                     $path = ($parentPage ? '/'.$parentPage->slug : '').'/'.ltrim((string) $value, '/');
 
                     if (Redirect::where('source_path', Redirect::normalisePath($path))->exists()) {
