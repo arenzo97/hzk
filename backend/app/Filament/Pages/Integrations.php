@@ -12,7 +12,7 @@ use Filament\Pages\Page;
 use UnitEnum;
 
 /**
- * Super admin only: a grid of the external services that can be connected (today Microsoft 365 sign-in).
+ * Super admin only: a grid of the external services that can be connected (today Microsoft 365 sign-in and email).
  */
 class Integrations extends Page
 {
@@ -57,7 +57,7 @@ class Integrations extends Page
                 'description' => $definition->description(),
                 'logo' => $definition->logo(),
                 'icon' => $definition->icon() ?? 'heroicon-o-puzzle-piece',
-                'capabilities' => ['Sign-in'],
+                'capabilities' => $this->capabilities($key, $integration, $status),
                 'status' => $status,
                 'statusColor' => match ($status) {
                     IntegrationStatus::On => 'success',
@@ -72,5 +72,23 @@ class Integrations extends Page
         }
 
         return $cards;
+    }
+
+    /**
+     * What the integration can do, each marked on or off.
+     *
+     * @return array<int, array{label: string, on: bool}>
+     */
+    private function capabilities(string $key, Integration $integration, IntegrationStatus $status): array
+    {
+        $capabilities = [['label' => 'Sign-in', 'on' => $status === IntegrationStatus::On]];
+
+        $mail = app(IntegrationRegistry::class)->mailFor($key);
+
+        if ($mail !== null) {
+            $capabilities[] = ['label' => 'Email', 'on' => $mail->mailIsUsable($integration)];
+        }
+
+        return $capabilities;
     }
 }

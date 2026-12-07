@@ -2,10 +2,12 @@
 
 namespace Tests\Feature\Integrations;
 
+use App\Filament\Pages\Integrations;
 use App\Models\Integration;
 use App\Models\User;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -31,14 +33,49 @@ class IntegrationsPageTest extends TestCase
         $this->actingAs($user);
     }
 
-    /** @param array<string, mixed> $credentials */
-    private function setUpMicrosoft(bool $enabled = true, array $credentials = []): void
+    /**
+     * @param  array<string, mixed>  $credentials
+     * @param  array<string, mixed>  $settings
+     */
+    private function setUpMicrosoft(bool $enabled = true, array $credentials = [], array $settings = []): void
     {
         Integration::for('microsoft')->fill([
             'enabled' => $enabled,
             'credentials' => $credentials + ['client_id' => 'client-123', 'client_secret' => 'super-secret'],
-            'settings' => ['tenants' => [self::TENANT]],
+            'settings' => $settings + ['tenants' => [self::TENANT]],
         ])->save();
+    }
+
+    /** @return array<int, array{label: string, on: bool}> */
+    private function capabilities(): array
+    {
+        return Livewire::test(Integrations::class)->instance()->getCards()[0]['capabilities'];
+    }
+
+    public function test_card_lists_sign_in_and_email_capabilities_with_state(): void
+    {
+        $this->actAsSuperAdmin();
+
+        $this->assertSame([['label' => 'Sign-in', 'on' => false], ['label' => 'Email', 'on' => false]], $this->capabilities());
+
+        $this->setUpMicrosoft(enabled: false, settings: ['mail_from_address' => 'noreply@example.com', 'mail_enabled' => true]);
+
+        $this->assertSame([['label' => 'Sign-in', 'on' => false], ['label' => 'Email', 'on' => true]], $this->capabilities());
+
+        $this->setUpMicrosoft(settings: ['mail_from_address' => 'noreply@example.com', 'mail_enabled' => false]);
+
+        $this->assertSame([['label' => 'Sign-in', 'on' => true], ['label' => 'Email', 'on' => false]], $this->capabilities());
+
+        $this->get('/integrations')
+            ->assertSeeText('Sign-in: on')
+            ->assertSeeText('Email: off');
+    }
+
+    public function test_card_description_mentions_email(): void
+    {
+        $this->actAsSuperAdmin();
+
+        $this->get('/integrations')->assertSee('Let editors sign in, and send admin email, with Microsoft 365.');
     }
 
     public function test_non_super_admin_gets_403(): void

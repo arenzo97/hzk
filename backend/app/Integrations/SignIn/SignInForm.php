@@ -128,12 +128,19 @@ class SignInForm
     }
 
     /** Markdown with HTML escaped and unsafe links dropped. */
+    /**
+     * Help text as HTML. Long values (commands, IDs, addresses) wrap instead of overflowing
+     * narrow screens: code blocks keep their line breaks but wrap within them.
+     */
     public static function markdown(string $text): Text
     {
-        return Text::make(new HtmlString(Str::markdown($text, [
+        $html = Str::markdown($text, [
             'html_input' => 'escape',
             'allow_unsafe_links' => false,
-        ])));
+        ]);
+
+        return Text::make(new HtmlString(str_replace('<pre>', '<pre style="white-space: pre-wrap; overflow-wrap: anywhere;">', $html)))
+            ->extraAttributes(['style' => 'overflow-wrap: anywhere;']);
     }
 
     /** Joins a field's existing helper text with its optional hint. */

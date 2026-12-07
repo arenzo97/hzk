@@ -14,7 +14,20 @@ return [
     |
     */
 
-    'default' => env('MAIL_MAILER', 'log'),
+    'default' => env('MAIL_MAILER', 'integrations'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Fallback Mailer
+    |--------------------------------------------------------------------------
+    |
+    | The "integrations" mailer sends through a connected mail integration
+    | (Settings → Integrations) when one is set up and switched on, and
+    | through this mailer otherwise.
+    |
+    */
+
+    'fallback_mailer' => env('MAIL_FALLBACK_MAILER', 'log'),
 
     /*
     |--------------------------------------------------------------------------
@@ -36,6 +49,10 @@ return [
     */
 
     'mailers' => [
+
+        'integrations' => [
+            'transport' => 'integrations',
+        ],
 
         'smtp' => [
             'transport' => 'smtp',

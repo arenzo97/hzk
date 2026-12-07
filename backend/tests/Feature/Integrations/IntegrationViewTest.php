@@ -154,8 +154,8 @@ class IntegrationViewTest extends TestCase
             ->assertSee('viewer')
             ->assertSee(route('socialite.filament.admin.oauth.callback', ['provider' => 'microsoft']))
             ->assertSee(route('filament.admin.integrations.link.callback', ['provider' => 'microsoft']))
-            ->assertSee('Turn off')
-            ->assertDontSee('Turn on')
+            ->assertSee('Turn off sign-in')
+            ->assertDontSee('Turn on sign-in')
             ->assertSee('Run setup again')
             ->assertDontSee('super-secret');
 

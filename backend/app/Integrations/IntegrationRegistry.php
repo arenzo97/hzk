@@ -2,7 +2,9 @@
 
 namespace App\Integrations;
 
+use App\Integrations\Contracts\MailIntegration;
 use App\Integrations\Contracts\SignInIntegration;
+use App\Integrations\Mail\MailConfig;
 use App\Integrations\Microsoft\MicrosoftIntegration;
 use App\Models\Integration;
 
@@ -11,9 +13,13 @@ class IntegrationRegistry
     /** @return array<string, SignInIntegration> */
     public function signIn(): array
     {
-        $microsoft = new MicrosoftIntegration;
+        return array_filter($this->all(), fn (object $integration): bool => $integration instanceof SignInIntegration);
+    }
 
-        return [$microsoft->key() => $microsoft];
+    /** @return array<string, MailIntegration> */
+    public function mail(): array
+    {
+        return array_filter($this->all(), fn (object $integration): bool => $integration instanceof MailIntegration);
     }
 
     /**
@@ -42,5 +48,32 @@ class IntegrationRegistry
     public function signInFor(string $key): ?SignInIntegration
     {
         return $this->signIn()[$key] ?? null;
+    }
+
+    public function mailFor(string $key): ?MailIntegration
+    {
+        return $this->mail()[$key] ?? null;
+    }
+
+    /** The first mail integration, in registry order, that is set up and switched on. */
+    public function usableMailConfig(): ?MailConfig
+    {
+        foreach ($this->mail() as $key => $definition) {
+            $config = $definition->mailConfig(Integration::for($key));
+
+            if ($config !== null) {
+                return $config;
+            }
+        }
+
+        return null;
+    }
+
+    /** @return array<string, SignInIntegration|MailIntegration> */
+    private function all(): array
+    {
+        $microsoft = new MicrosoftIntegration;
+
+        return [$microsoft->key() => $microsoft];
     }
 }

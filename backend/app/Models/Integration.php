@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
-use Illuminate\Contracts\Encryption\DecryptException;
 use Carbon\Carbon;
 use Carbon\Exceptions\InvalidFormatException;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Model;
 
 class Integration extends Model
@@ -22,6 +22,8 @@ class Integration extends Model
             'enabled' => 'boolean',
             'credentials' => 'encrypted:array',
             'settings' => 'array',
+            'mail_last_success_at' => 'datetime',
+            'mail_last_failure_at' => 'datetime',
         ];
     }
 

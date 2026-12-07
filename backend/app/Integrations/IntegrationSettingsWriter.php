@@ -46,6 +46,19 @@ class IntegrationSettingsWriter
 
             return $integration;
         }
+
+        // Email's kill switch, for the same reason: only `settings.mail_enabled` is written.
+        if ($this->isMailSwitchOff($data)) {
+            $settings = array_replace($integration->settings ?? [], ['mail_enabled' => false]);
+
+            if ($integration->exists) {
+                $integration->newQuery()->whereKey($integration->getKey())->update(['settings' => json_encode($settings)]);
+                $integration->setRawAttributes(['settings' => json_encode($settings)] + $integration->getAttributes(), true);
+            }
+
+            return $integration;
+        }
+
         $storedCredentials = $integration->safeCredentials();
 
         // Unreadable stored credentials (rotated APP_KEY): forget them, or Eloquent's dirty
@@ -59,13 +72,15 @@ class IntegrationSettingsWriter
         $secret = $credentialsInput['client_secret'] ?? null;
         $credentials['client_secret'] = filled($secret) ? $secret : ($storedCredentials['client_secret'] ?? null);
 
-        $settingsInput = (array) ($data['settings'] ?? []);
+        $settingsInput = $this->trimMailSettings((array) ($data['settings'] ?? []));
         $settings = array_replace($integration->settings ?? [], $settingsInput);
+        $mail = $this->registry->mailFor($key);
 
         $errors = [
             ...$definition->identitySettingsErrors($settings),
             ...$this->domainFormatErrors($settingsInput),
             ...$this->defaultRoleErrors($settings),
+            ...($mail?->mailSettingsErrors($settingsInput) ?? []),
         ];
 
         if (array_key_exists('domains', $settings)) {
@@ -84,6 +99,10 @@ class IntegrationSettingsWriter
 
         if ($integration->enabled && ! $definition->isSetUp($integration)) {
             $errors['enabled'] = 'Finish setting up '.$definition->label().' before turning it on.';
+        }
+
+        if ($mail !== null && ($settings['mail_enabled'] ?? false) && ! $mail->mailIsSetUp($integration)) {
+            $errors['settings.mail_enabled'] = 'Finish setting up email before turning it on.';
         }
 
         if ($errors !== []) {
@@ -139,6 +158,36 @@ class IntegrationSettingsWriter
         return $role === null || $role->name === config('filament-shield.super_admin.name')
             ? ['settings.default_role_id' => 'Choose an existing role other than super admin.']
             : [];
+    }
+
+    /** @param array<string, mixed> $data */
+    private function isMailSwitchOff(array $data): bool
+    {
+        return array_keys($data) === ['settings']
+            && is_array($data['settings'])
+            && array_keys($data['settings']) === ['mail_enabled']
+            && ! $data['settings']['mail_enabled'];
+    }
+
+    /**
+     * Trims the sender fields; a blank value is stored as null.
+     *
+     * @param  array<string, mixed>  $settingsInput
+     * @return array<string, mixed>
+     */
+    private function trimMailSettings(array $settingsInput): array
+    {
+        foreach (['mail_from_address', 'mail_from_name', 'mail_tenant'] as $field) {
+            if (is_string($settingsInput[$field] ?? null)) {
+                $settingsInput[$field] = trim($settingsInput[$field]) === '' ? null : trim($settingsInput[$field]);
+            }
+        }
+
+        if (array_key_exists('mail_enabled', $settingsInput)) {
+            $settingsInput['mail_enabled'] = (bool) $settingsInput['mail_enabled'];
+        }
+
+        return $settingsInput;
     }
 
     /** @param array<string, mixed> $settings */
