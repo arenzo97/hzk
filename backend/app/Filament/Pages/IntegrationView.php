@@ -7,6 +7,7 @@ use App\Integrations\Contracts\SignInIntegration;
 use App\Integrations\IntegrationRegistry;
 use App\Integrations\IntegrationSettingsWriter;
 use App\Integrations\IntegrationStatus;
+use App\Integrations\Mail\GraphErrorMessage;
 use App\Integrations\Mail\IntegrationMailTransport;
 use App\Integrations\Mail\TestEmail;
 use App\Integrations\SignIn\SignInForm;
@@ -23,6 +24,7 @@ use Filament\Panel;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\TextSize;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Arr;
@@ -387,6 +389,20 @@ class IntegrationView extends Page
                     ->color(fn (): ?string => $this->lastSendSummary()['color'])
                     ->icon(fn (): ?Heroicon => $this->lastSendSummary()['icon']),
 
+                Section::make('Error details')
+                    ->key('mailLastError')
+                    ->compact()
+                    ->columnSpanFull()
+                    ->visible(fn (): bool => $this->lastSendFailed())
+                    ->schema([
+                        TextEntry::make('mail_last_error')
+                            ->hiddenLabel()
+                            ->size(TextSize::Small)
+                            ->color('danger')
+                            ->extraAttributes(['style' => 'overflow-wrap: anywhere;'])
+                            ->state(fn (): string => GraphErrorMessage::readable($this->stored()->mail_last_error ?? 'Unknown error')),
+                    ]),
+
                 Section::make('How to set up email')
                     ->key('mailInstructions')
                     ->collapsible()
@@ -420,7 +436,7 @@ class IntegrationView extends Page
             Notification::make()
                 ->danger()
                 ->title('Test email failed')
-                ->body($exception->getMessage())
+                ->body(GraphErrorMessage::readable($exception->getMessage()))
                 ->persistent()
                 ->send();
 
@@ -457,9 +473,9 @@ class IntegrationView extends Page
         $success = $stored->mail_last_success_at;
         $failure = $stored->mail_last_failure_at;
 
-        if ($failure !== null && ($success === null || $failure->gt($success))) {
+        if ($this->lastSendFailed()) {
             return [
-                'text' => 'Last failure: '.$this->formatTime($failure).' · '.($stored->mail_last_error ?? 'Unknown error'),
+                'text' => 'Last failure: '.$this->formatTime($failure),
                 'color' => 'danger',
                 'icon' => Heroicon::OutlinedXCircle,
             ];
@@ -474,6 +490,15 @@ class IntegrationView extends Page
         }
 
         return ['text' => 'No emails sent yet', 'color' => null, 'icon' => null];
+    }
+
+    /** Whether the most recent send failed, i.e. the last failure is newer than the last success. */
+    private function lastSendFailed(): bool
+    {
+        $success = $this->stored()->mail_last_success_at;
+        $failure = $this->stored()->mail_last_failure_at;
+
+        return $failure !== null && ($success === null || $failure->gt($success));
     }
 
     private function formatTime(Carbon $time): string

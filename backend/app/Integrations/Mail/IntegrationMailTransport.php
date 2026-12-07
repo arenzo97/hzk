@@ -83,7 +83,7 @@ class IntegrationMailTransport extends AbstractTransport
         } catch (Throwable $exception) {
             $this->record($config, [
                 'mail_last_failure_at' => now(),
-                'mail_last_error' => Str::limit($exception->getMessage(), self::MAX_ERROR_LENGTH, ''),
+                'mail_last_error' => Str::limit(GraphErrorMessage::readable($exception->getMessage()), self::MAX_ERROR_LENGTH, ''),
             ]);
 
             throw $exception;

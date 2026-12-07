@@ -8,6 +8,7 @@ use App\Models\Integration;
 use App\Models\User;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
+use Filament\Notifications\Notification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
@@ -142,8 +143,23 @@ class IntegrationViewMailTest extends TestCase
 
         $this->page()
             ->assertSee('Last failure: 5 Dec 2026, 14:02')
-            ->assertSee('ErrorAccessDenied: not allowed')
+            ->assertDontSee('14:02 ·')
+            ->assertSeeInOrder(['Last failure: 5 Dec 2026, 14:02', 'Error details', 'ErrorAccessDenied: not allowed'])
             ->assertDontSee('Last successful');
+    }
+
+    public function test_stored_raw_errors_are_shown_readably(): void
+    {
+        $this->actAsSuperAdmin();
+        $this->storeWithMail();
+        DB::table('integrations')->where('key', 'microsoft')->update([
+            'mail_last_failure_at' => '2026-12-05 14:02:00',
+            'mail_last_error' => 'Unable to send an email: {"error":{"code":"ErrorAccessDenied","message":"Access is denied.","innererror":{"internalexception":{"message":"No Mail.Send permission.","type":"Micro',
+        ]);
+
+        $this->page()
+            ->assertSee('ErrorAccessDenied: No Mail.Send permission.')
+            ->assertDontSee('innererror');
     }
 
     public function test_last_send_shows_success_when_newer_than_failure(): void
@@ -159,6 +175,7 @@ class IntegrationViewMailTest extends TestCase
         $this->page()
             ->assertSee('Last successful: 5 Dec 2026, 14:10')
             ->assertDontSee('Last failure')
+            ->assertDontSee('Error details')
             ->assertDontSee('ErrorAccessDenied');
     }
 
@@ -187,7 +204,13 @@ class IntegrationViewMailTest extends TestCase
 
         $this->page()
             ->callAction($this->action('sendTestEmail'))
-            ->assertNotified('Test email failed');
+            ->assertNotified(
+                Notification::make()
+                    ->danger()
+                    ->title('Test email failed')
+                    ->body('ErrorAccessDenied')
+                    ->persistent(),
+            );
 
         $this->assertStringContainsString('ErrorAccessDenied', Integration::for('microsoft')->mail_last_error);
     }

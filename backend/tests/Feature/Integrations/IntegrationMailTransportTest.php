@@ -195,6 +195,23 @@ class IntegrationMailTransportTest extends TestCase
         $this->assertNull($integration->mail_last_success_at);
     }
 
+    public function test_failure_is_stored_as_a_readable_message(): void
+    {
+        $this->setUpMail();
+        $this->responses = [$this->token(), $this->respond(403, json_encode(['error' => [
+            'code' => 'ErrorAccessDenied',
+            'message' => 'Access is denied.',
+            'innererror' => ['internalexception' => ['message' => 'The application has no Mail.Send permission.']],
+        ]]))];
+
+        try {
+            $this->send();
+        } catch (TransportExceptionInterface) {
+        }
+
+        $this->assertSame('ErrorAccessDenied: The application has no Mail.Send permission.', Integration::for('microsoft')->mail_last_error);
+    }
+
     public function test_success_after_failure_keeps_failure_history(): void
     {
         $this->setUpMail();

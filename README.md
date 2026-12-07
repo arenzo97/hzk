@@ -112,7 +112,7 @@ How it behaves:
 - Network errors, timeouts, rate limiting and Microsoft server errors are retried up to 3 times (after 0.5s, 1s and 2s). Permission and secret errors fail straight away. Emails are sent while the page waits, so no queue worker is needed.
 - The **Email** section shows the last successful send, or the last failure with Microsoft's error while it is the most recent outcome.
 - An expired client secret stops sign-in and email together.
-- **Upgrading an existing install:** run `php artisan migrate`, and change `MAIL_MAILER=log` (the old `.env.example` value) to `MAIL_MAILER=integrations` in your `.env`. Until you do, the Email section shows a warning and app emails keep going to the log.
+- **Upgrading an existing install:** run `php artisan migrate`, and change `MAIL_MAILER=log` (the old `.env.example` value) to `MAIL_MAILER=integrations` in `backend/.env`. Mail settings belong there, not in the repo-root `.env`, which only Docker Compose reads and does not pass to Laravel. Until you do, the Email section shows a warning and app emails keep going to the log.
 
 ---
 
