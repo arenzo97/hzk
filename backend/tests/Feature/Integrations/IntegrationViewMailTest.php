@@ -109,6 +109,16 @@ class IntegrationViewMailTest extends TestCase
             ->assertSee('Turn on email');
     }
 
+    public function test_setup_instructions_wrap_long_lines(): void
+    {
+        $this->actAsSuperAdmin();
+        $this->storeWithMail();
+
+        $this->get('/integrations/microsoft')
+            ->assertSee('<pre style="white-space: pre-wrap; overflow-wrap: anywhere;"><code>Connect-ExchangeOnline', false)
+            ->assertSee('style="overflow-wrap: anywhere;"', false);
+    }
+
     public function test_email_section_shows_not_set_up_without_a_sender(): void
     {
         $this->actAsSuperAdmin();
