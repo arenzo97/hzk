@@ -351,6 +351,14 @@ class IntegrationView extends Page
             ])
             ->columns(2)
             ->schema([
+                TextEntry::make('mail_mailer_warning')
+                    ->hiddenLabel()
+                    ->columnSpanFull()
+                    ->color('danger')
+                    ->icon(Heroicon::OutlinedExclamationTriangle)
+                    ->visible(fn (): bool => $this->mailIsOn() && config('mail.default') !== IntegrationMailTransport::NAME)
+                    ->state(fn (): string => 'MAIL_MAILER is set to “'.config('mail.default').'”, so the app’s emails don’t go through this integration. Set MAIL_MAILER='.IntegrationMailTransport::NAME.'.'),
+
                 TextEntry::make('mail_status')
                     ->label('Status')
                     ->badge()

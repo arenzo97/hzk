@@ -19,6 +19,7 @@ Editors manage everything in a **Filament** admin panel; visitors get a fast **A
 - [What it does](#what-it-does)
 - [How it fits together](#how-it-fits-together)
 - [Sign in with Microsoft 365](#sign-in-with-microsoft-365)
+- [Sending email with Microsoft 365](#sending-email-with-microsoft-365)
 - [Quick start (local)](#quick-start-local)
 - [Everyday commands](#everyday-commands)
 - [Project layout](#project-layout)
@@ -41,7 +42,7 @@ Editors manage everything in a **Filament** admin panel; visitors get a fast **A
 | **Redirects** | Short links such as `/join` that point anywhere, with hit counts |
 | **Site settings** | Site name, logo, favicon, accent colours (light and dark), homepage subtitle, banner, highlight cards and footer text |
 | **Users & roles** | Add editors and control what each role can do (Filament Shield) |
-| **Integrations** | Super admins connect external services; today that is Sign in with Microsoft 365 ([setup](#sign-in-with-microsoft-365)) |
+| **Integrations** | Super admins connect external services; today that is Microsoft 365 for sign-in ([setup](#sign-in-with-microsoft-365)) and admin email ([setup](#sending-email-with-microsoft-365)) |
 
 **For visitors (the public site at `<domain>`)**
 
@@ -82,7 +83,7 @@ Editors can sign in with their Microsoft 365 work account instead of a password.
 4. Under **Certificates & secrets**, create a client secret and note its expiry date.
 5. In the admin panel, go to **Settings → Integrations → Microsoft 365 → Set up**. The setup wizard shows both redirect URIs to copy, then asks for the client ID, client secret, secret expiry date, tenant ID(s), email domains and the default role for new users. Leave **Turn on now** on to let people sign in straight away.
 
-Once it is set up, the Microsoft 365 card opens its page. Each section (connection, who can sign in, new users) has an **Edit** button for changing just that part; a blank secret keeps the stored one. The page also has **Turn on** / **Turn off**, **Run setup again**, the redirect URIs and the number of linked users.
+Once it is set up, the Microsoft 365 card opens its page. Each section (connection, who can sign in, new users) has an **Edit** button for changing just that part; a blank secret keeps the stored one. The page also has **Turn on sign-in** / **Turn off sign-in**, **Run setup again**, the redirect URIs and the number of linked users.
 
 Things to know:
 
@@ -91,6 +92,27 @@ Things to know:
 - The client secret is stored encrypted with `APP_KEY`. When you rotate `APP_KEY`, set `APP_PREVIOUS_KEYS` to the old key so the stored secret stays readable; otherwise Microsoft sign-in switches itself off (password login keeps working) until you enter the secret again (Edit on the Connection section of its integration page).
 - Enter the secret's expiry date and renew the secret before it lapses. A **Secret expires soon** badge shows within 30 days.
 - Users can link or unlink their Microsoft account from their own profile.
+
+---
+
+## Sending email with Microsoft 365
+
+The app's emails (password resets, account notices) can go out through Microsoft Graph from a mailbox in your Microsoft 365 organisation. It uses the same app registration as sign-in, has its own on/off switch, and is meant for a handful of admin emails, not bulk mail.
+
+1. Set up [Sign in with Microsoft 365](#sign-in-with-microsoft-365) first (the connection is shared). Sign-in itself can stay off.
+2. On the app registration, add the **application** permission Microsoft Graph **Mail.Send** and grant admin consent.
+3. Create the sender, ideally a shared mailbox such as `noreply@<domain>` (no licence needed).
+4. **Restrict the app to that mailbox.** Without this, the app can send as anyone in your organisation. The **How to set up email** panel on the integration page has the Exchange Online PowerShell commands.
+5. On **Settings → Integrations → Microsoft 365**, edit the **Email** section (sender address, optional sender name, tenant ID), then **Send test email** and **Turn on email**. Turning it on sends a test email first and only switches on if it arrives.
+
+How it behaves:
+
+- `MAIL_MAILER=integrations` (the default) routes each email through Microsoft 365 while email is on, and through `MAIL_FALLBACK_MAILER` (default `log`) otherwise. Set `MAIL_MAILER` to another mailer, such as `smtp`, to bypass the integration.
+- Emails are always sent as the configured sender; `MAIL_FROM_ADDRESS` only applies to the fallback.
+- Network errors, timeouts, rate limiting and Microsoft server errors are retried up to 3 times (after 0.5s, 1s and 2s). Permission and secret errors fail straight away. Emails are sent while the page waits, so no queue worker is needed.
+- The **Email** section shows the last successful send, or the last failure with Microsoft's error while it is the most recent outcome.
+- An expired client secret stops sign-in and email together.
+- **Upgrading an existing install:** run `php artisan migrate`, and change `MAIL_MAILER=log` (the old `.env.example` value) to `MAIL_MAILER=integrations` in your `.env`. Until you do, the Email section shows a warning and app emails keep going to the log.
 
 ---
 
@@ -243,5 +265,6 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 - [ ] Friendlier error pages (custom 404 and API-down states in Astro)
 - [ ] CI: run tests on pull requests, and build images so the server only pulls them
 - [x] Single sign-on for editors with Microsoft 365
+- [x] Admin email through Microsoft 365
 - [ ] Single sign-on with Google
 - [ ] Integrations with external tools (events, donations), so it can be an organisation's central platform

@@ -68,14 +68,18 @@ class IntegrationMailTransport extends AbstractTransport
     {
         $sender = new Address($config->fromAddress, $config->fromName ?? '');
 
+        // An Email is sent without an explicit envelope: Symfony then derives the sender from the
+        // forced From and keeps the header's own recipient objects, which the Graph bridge needs
+        // to tell To apart from Cc/Bcc (a rebuilt envelope copied Bcc addresses into To).
         if ($message instanceof Email) {
             $message = (clone $message)->from($sender);
+            $envelope = null;
+        } elseif ($envelope !== null) {
+            $envelope = new Envelope($sender, $envelope->getRecipients());
         }
 
-        $recipients = $envelope?->getRecipients() ?? ($message instanceof Email ? [...$message->getTo(), ...$message->getCc(), ...$message->getBcc()] : []);
-
         try {
-            $sent = $this->graphTransport($config)->send($message, new Envelope($sender, $recipients));
+            $sent = $this->graphTransport($config)->send($message, $envelope);
         } catch (Throwable $exception) {
             $this->record($config, [
                 'mail_last_failure_at' => now(),
@@ -103,7 +107,8 @@ class IntegrationMailTransport extends AbstractTransport
 
     private function fallback(): TransportInterface
     {
-        $name = config('mail.fallback_mailer', 'log');
+        // Blank would resolve to the default mailer (this one) and recurse, as would this mailer's own name.
+        $name = config('mail.fallback_mailer') ?: 'log';
 
         return $this->mailManager->mailer($name === self::NAME ? 'log' : $name)->getSymfonyTransport();
     }

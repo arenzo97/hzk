@@ -259,6 +259,18 @@ class IntegrationViewMailTest extends TestCase
         $this->assertArrayNotHasKey('mail_from_address', Integration::for('microsoft')->settings);
     }
 
+    public function test_warns_when_the_default_mailer_bypasses_the_integration(): void
+    {
+        $this->actAsSuperAdmin();
+        $this->storeWithMail(['mail_enabled' => true]);
+
+        config(['mail.default' => 'log']);
+        $this->page()->assertSee('MAIL_MAILER is set to “log”, so the app’s emails don’t go through this integration. Set MAIL_MAILER=integrations.');
+
+        config(['mail.default' => 'integrations']);
+        $this->page()->assertDontSee('MAIL_MAILER is set to');
+    }
+
     public function test_header_actions_are_labelled_for_sign_in(): void
     {
         $this->actAsSuperAdmin();

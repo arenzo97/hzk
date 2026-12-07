@@ -27,7 +27,12 @@
 
                     <div class="hzk-integration-badges">
                         @foreach ($card['capabilities'] as $capability)
-                            <x-filament::badge color="info">{{ $capability }}</x-filament::badge>
+                            <x-filament::badge
+                                :color="$capability['on'] ? 'success' : 'gray'"
+                                :icon="$capability['on'] ? 'heroicon-m-check' : 'heroicon-m-minus'"
+                            >
+                                {{ $capability['label'] }}<span class="sr-only">: {{ $capability['on'] ? 'on' : 'off' }}</span>
+                            </x-filament::badge>
                         @endforeach
                         <x-filament::badge :color="$card['statusColor']">{{ $card['status']->value }}</x-filament::badge>
                         @if ($card['expiresSoon'])

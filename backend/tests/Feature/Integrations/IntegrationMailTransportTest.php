@@ -140,6 +140,32 @@ class IntegrationMailTransportTest extends TestCase
         $this->assertSame([], $this->requests);
     }
 
+    public function test_cc_and_bcc_are_not_copied_into_to(): void
+    {
+        $this->setUpMail();
+        $this->responses = [$this->token(), $this->respond(202)];
+
+        Mail::raw('hi', fn ($message) => $message->to('a@example.com')->cc('c@example.com')->bcc('secret@example.com')->subject('Hello'));
+
+        $message = $this->sentPayload()['message'];
+        $addresses = fn (string $key): array => array_map(fn (array $recipient): string => $recipient['emailAddress']['address'], $message[$key] ?? []);
+        $this->assertSame(['a@example.com'], $addresses('toRecipients'));
+        $this->assertSame(['c@example.com'], $addresses('ccRecipients'));
+        $this->assertSame(['secret@example.com'], $addresses('bccRecipients'));
+        $this->assertStringEndsWith('/users/noreply@example.com/sendMail', $this->requests[1]['url']);
+    }
+
+    public function test_blank_or_null_fallback_uses_log(): void
+    {
+        foreach ([null, ''] as $fallback) {
+            config(['mail.fallback_mailer' => $fallback]);
+
+            $this->send();
+        }
+
+        $this->assertSame([], $this->requests);
+    }
+
     public function test_sign_in_off_does_not_stop_mail(): void
     {
         $this->setUpMail(enabled: false);
