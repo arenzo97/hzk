@@ -13,7 +13,8 @@
         "laravel/framework": "^12.0",
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^2.10",
-        "socialiteproviders/microsoft": "^4"
+        "socialiteproviders/microsoft": "^4",
+        "symfony/microsoft-graph-mailer": "^7.4"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",
