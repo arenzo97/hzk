@@ -16,7 +16,10 @@ class UserInfolist
                 TextEntry::make('name'),
                 TextEntry::make('email')
                     ->label('Email address'),
-                TextEntry::make('email_verified_at')
+                // Earliest SSO link, so it covers every sign-in provider. Blank for password-only users.
+                TextEntry::make('account_linked_at')
+                    ->label('Account linked')
+                    ->state(fn (User $record) => $record->socialiteUsers()->min('created_at'))
                     ->dateTime()
                     ->placeholder('-'),
                 IconEntry::make('linked_to_microsoft')
