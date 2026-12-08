@@ -10,6 +10,11 @@ class ListUsers extends ListRecords
 {
     protected static string $resource = UserResource::class;
 
+    public function getSubNavigation(): array
+    {
+        return UserResource::tabs();
+    }
+
     protected function getHeaderActions(): array
     {
         return [
