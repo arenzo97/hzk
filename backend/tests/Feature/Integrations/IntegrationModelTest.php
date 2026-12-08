@@ -1,97 +1,75 @@
 <?php
 
-namespace Tests\Feature\Integrations;
+namespace Tests\Feature\Integrations\IntegrationModelTest;
 
 use App\Models\Integration;
 use App\Models\SocialiteUser;
 use App\Models\User;
 use Illuminate\Database\QueryException;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Laravel\Socialite\Two\User as OAuthUser;
-use Tests\TestCase;
 
-class IntegrationModelTest extends TestCase
-{
-    use RefreshDatabase;
+it('returns an unsaved, disabled integration when one is missing', function () {
+    $integration = Integration::for('microsoft');
 
-    public function test_for_returns_unsaved_disabled_integration_when_missing(): void
-    {
-        $integration = Integration::for('microsoft');
+    expect($integration->exists)->toBeFalse()
+        ->and($integration->enabled)->toBeFalse()
+        ->and($integration->settings)->toBe([])
+        ->and($integration->credentials)->toBe([])
+        ->and(Integration::count())->toBe(0);
+});
 
-        $this->assertFalse($integration->exists);
-        $this->assertFalse($integration->enabled);
-        $this->assertSame([], $integration->settings);
-        $this->assertSame([], $integration->credentials);
-        $this->assertSame(0, Integration::count());
-    }
+it('encrypts credentials at rest', function () {
+    $integration = Integration::for('microsoft');
+    $integration->credentials = ['client_secret' => 's3cret'];
+    $integration->save();
 
-    public function test_credentials_are_encrypted_at_rest(): void
-    {
-        $integration = Integration::for('microsoft');
-        $integration->credentials = ['client_secret' => 's3cret'];
-        $integration->save();
+    $raw = DB::table('integrations')->value('credentials');
 
-        $raw = DB::table('integrations')->value('credentials');
+    expect($raw)->not->toContain('s3cret')
+        ->and(Integration::for('microsoft')->credentials)->toBe(['client_secret' => 's3cret']);
+});
 
-        $this->assertStringNotContainsString('s3cret', $raw);
-        $this->assertSame(
-            ['client_secret' => 's3cret'],
-            Integration::for('microsoft')->credentials,
-        );
-    }
+it('keys a socialite user by tenant and object id', function () {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
 
-    public function test_socialite_user_is_keyed_by_tenant_and_object_id(): void
-    {
-        $user = User::factory()->create();
-        $other = User::factory()->create();
+    $link = SocialiteUser::createForProvider(
+        'microsoft',
+        OAuthUser::fake(['id' => 'oid-1', 'tid' => 'tenant-a']),
+        $user,
+    );
 
-        $link = SocialiteUser::createForProvider(
-            'microsoft',
-            OAuthUser::fake(['id' => 'oid-1', 'tid' => 'tenant-a']),
-            $user,
-        );
+    expect(SocialiteUser::findForProvider('microsoft', OAuthUser::fake(['id' => 'oid-1', 'tid' => 'tenant-b'])))->toBeNull();
 
-        $this->assertNull(SocialiteUser::findForProvider(
-            'microsoft',
-            OAuthUser::fake(['id' => 'oid-1', 'tid' => 'tenant-b']),
-        ));
+    $found = SocialiteUser::findForProvider('microsoft', OAuthUser::fake(['id' => 'oid-1', 'tid' => 'tenant-a']));
+    expect($found->is($link))->toBeTrue()
+        ->and($found->getUser()->is($user))->toBeTrue();
 
-        $found = SocialiteUser::findForProvider(
-            'microsoft',
-            OAuthUser::fake(['id' => 'oid-1', 'tid' => 'tenant-a']),
-        );
-        $this->assertTrue($found->is($link));
-        $this->assertTrue($found->getUser()->is($user));
+    expect(fn () => SocialiteUser::createForProvider(
+        'microsoft',
+        OAuthUser::fake(['id' => 'oid-1', 'tid' => 'tenant-a']),
+        $other,
+    ))->toThrow(QueryException::class);
+});
 
-        $this->expectException(QueryException::class);
-        SocialiteUser::createForProvider(
-            'microsoft',
-            OAuthUser::fake(['id' => 'oid-1', 'tid' => 'tenant-a']),
-            $other,
-        );
-    }
+it('stops a user without a password from logging in with one', function () {
+    $user = User::factory()->create(['password' => null]);
 
-    public function test_user_without_password_cannot_log_in_with_a_password(): void
-    {
-        $user = User::factory()->create(['password' => null]);
+    expect($user->hasPassword())->toBeFalse()
+        ->and(Auth::attempt(['email' => $user->email, 'password' => '']))->toBeFalse()
+        ->and(Auth::attempt(['email' => $user->email, 'password' => 'password']))->toBeFalse();
+});
 
-        $this->assertFalse($user->hasPassword());
-        $this->assertFalse(Auth::attempt(['email' => $user->email, 'password' => '']));
-        $this->assertFalse(Auth::attempt(['email' => $user->email, 'password' => 'password']));
-    }
+it('returns safe credentials even when the payload is unreadable', function () {
+    $integration = Integration::for('microsoft');
+    $integration->fill(['enabled' => true, 'credentials' => ['client_secret' => 's3cret']])->save();
 
-    public function test_safe_credentials_survive_an_unreadable_payload(): void
-    {
-        $integration = Integration::for('microsoft');
-        $integration->fill(['enabled' => true, 'credentials' => ['client_secret' => 's3cret']])->save();
+    expect(Integration::for('microsoft')->safeCredentials())->toBe(['client_secret' => 's3cret'])
+        ->and(Integration::for('other')->safeCredentials())->toBe([]);
 
-        $this->assertSame(['client_secret' => 's3cret'], Integration::for('microsoft')->safeCredentials());
-        $this->assertSame([], Integration::for('other')->safeCredentials());
+    DB::table('integrations')->update(['credentials' => 'not-decryptable']);
 
-        DB::table('integrations')->update(['credentials' => 'not-decryptable']);
-
-        $this->assertSame([], Integration::for('microsoft')->safeCredentials());
-    }
-}
+    expect(Integration::for('microsoft')->safeCredentials())->toBe([]);
+});

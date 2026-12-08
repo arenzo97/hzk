@@ -18,6 +18,8 @@
         </include>
     </source>
     <php>
+        <!-- The full suite runs in one process and peaks around 125MB, just over PHP's 128M default. -->
+        <ini name="memory_limit" value="512M"/>
         <env name="APP_ENV" value="testing"/>
         <env name="ASSETS_PUBLIC_URL" value="http://localhost/documents" force="true"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>

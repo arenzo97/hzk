@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature;
+namespace Tests\Feature\CollectionEntryTest;
 
 use App\Filament\Resources\Entries\EntryResource;
 use App\Filament\Resources\Entries\Pages\CreateEntry;
@@ -13,102 +13,82 @@ use App\Models\Redirect;
 use App\Models\User;
 use Filament\Facades\Filament;
 use Illuminate\Database\QueryException;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use LogicException;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
-use Tests\TestCase;
 
-class CollectionEntryTest extends TestCase
-{
-    use RefreshDatabase;
-
-    protected User $admin;
-
-    protected Page $articles;
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        $this->admin = User::factory()->create();
-        $role = Role::create(['name' => 'editor']);
-        foreach (['Page', 'Redirect'] as $subject) {
-            foreach (['ViewAny', 'View', 'Create', 'Update', 'Delete'] as $action) {
-                $role->givePermissionTo(Permission::create(['name' => "{$action}:{$subject}"]));
-            }
+beforeEach(function () {
+    $this->admin = User::factory()->create();
+    $role = Role::create(['name' => 'editor']);
+    foreach (['Page', 'Redirect'] as $subject) {
+        foreach (['ViewAny', 'View', 'Create', 'Update', 'Delete'] as $action) {
+            $role->givePermissionTo(Permission::create(['name' => "{$action}:{$subject}"]));
         }
-        $this->admin->assignRole($role);
-        $this->actingAs($this->admin);
-
-        Filament::setCurrentPanel('admin');
-
-        $this->articles = Page::factory()->collection()->create(['title' => 'Articles', 'slug' => 'articles']);
     }
+    $this->admin->assignRole($role);
+    $this->actingAs($this->admin);
 
-    // --- Model rules ---------------------------------------------------------
+    Filament::setCurrentPanel('admin');
 
-    public function test_entry_parent_must_be_a_top_level_collection(): void
-    {
+    $this->articles = Page::factory()->collection()->create(['title' => 'Articles', 'slug' => 'articles']);
+});
+
+/**
+ * Filament resolves nested URL parameters from a request-scoped "originalRequest";
+ * php-fpm starts fresh per request, but a test's app instance survives between calls.
+ */
+function freshRequest(): void
+{
+    app()->forgetScopedInstances();
+}
+
+describe('model rules', function () {
+    it('only accepts a top-level collection as an entry parent', function () {
         $basic = Page::factory()->create();
         $entry = Page::factory()->entryOf($this->articles)->create();
 
         foreach ([$basic, $entry] as $invalidParent) {
-            try {
-                Page::factory()->entryOf($invalidParent)->create();
-                $this->fail('Expected the hierarchy guard to reject this parent.');
-            } catch (LogicException) {
-                $this->assertTrue(true);
-            }
+            expect(fn () => Page::factory()->entryOf($invalidParent)->create())->toThrow(LogicException::class);
         }
-    }
+    });
 
-    public function test_collection_with_entries_cannot_be_deleted_or_change_type(): void
-    {
+    it('stops a collection with entries from being deleted or changing type', function () {
         Page::factory()->entryOf($this->articles)->create();
 
-        try {
-            $this->articles->delete();
-            $this->fail('Expected delete to be blocked.');
-        } catch (LogicException) {
-            $this->assertNotSoftDeleted($this->articles);
-        }
+        expect(fn () => $this->articles->delete())->toThrow(LogicException::class);
+        $this->assertNotSoftDeleted($this->articles);
 
-        $this->expectException(LogicException::class);
-        $this->articles->update(['type' => 'basic']);
-    }
+        expect(fn () => $this->articles->update(['type' => 'basic']))->toThrow(LogicException::class);
+    });
 
-    public function test_publishing_stamps_published_at_once(): void
-    {
+    it('stamps published_at only the first time an entry is published', function () {
         $entry = Page::factory()->entryOf($this->articles)->draft()->create();
-        $this->assertNull($entry->published_at);
+        expect($entry->published_at)->toBeNull();
 
         $entry->update(['published' => true]);
         $stamped = $entry->fresh()->published_at;
-        $this->assertNotNull($stamped);
+        expect($stamped)->not->toBeNull();
 
         $this->travel(1)->day();
         $entry->update(['title' => 'Edited']);
-        $this->assertTrue($stamped->equalTo($entry->fresh()->published_at));
-    }
+        expect($stamped->equalTo($entry->fresh()->published_at))->toBeTrue();
+    });
 
-    public function test_slugs_are_unique_among_siblings_only(): void
-    {
+    it('keeps slugs unique among siblings only', function () {
         $sermons = Page::factory()->collection()->create(['slug' => 'sermons']);
 
         Page::factory()->entryOf($this->articles)->create(['slug' => 'news']);
         Page::factory()->entryOf($sermons)->create(['slug' => 'news']);
         Page::factory()->create(['slug' => 'news']);
 
-        $this->expectException(QueryException::class);
-        Page::factory()->entryOf($this->articles)->create(['slug' => 'news']);
-    }
+        expect(fn () => Page::factory()->entryOf($this->articles)->create(['slug' => 'news']))
+            ->toThrow(QueryException::class);
+    });
+});
 
-    // --- API -----------------------------------------------------------------
-
-    public function test_pages_api_only_returns_top_level_pages(): void
-    {
+describe('api', function () {
+    it('only returns top-level pages from the pages api', function () {
         Page::factory()->entryOf($this->articles)->create(['slug' => 'first-post']);
 
         $this->getJson('/api/pages')
@@ -117,10 +97,9 @@ class CollectionEntryTest extends TestCase
             ->assertJsonPath('0.slug', 'articles');
 
         $this->getJson('/api/pages/first-post')->assertNotFound();
-    }
+    });
 
-    public function test_entries_api_lists_live_entries_newest_first(): void
-    {
+    it('lists live entries newest first', function () {
         Page::factory()->entryOf($this->articles)->create(['slug' => 'older', 'published_at' => now()->subDays(2)]);
         Page::factory()->entryOf($this->articles)->create(['slug' => 'newer', 'published_at' => now()->subDay()]);
         Page::factory()->entryOf($this->articles)->draft()->create(['slug' => 'draft']);
@@ -134,10 +113,9 @@ class CollectionEntryTest extends TestCase
             ->assertJsonPath('data.1.slug', 'older')
             ->assertJsonMissingPath('data.0.content')
             ->assertJsonPath('meta.total', 2);
-    }
+    });
 
-    public function test_entries_api_falls_back_to_content_for_missing_summary(): void
-    {
+    it('falls back to the content when an entry has no summary', function () {
         Page::factory()->entryOf($this->articles)->create([
             'excerpt' => null,
             'content' => '<h2>Heading</h2><p>First paragraph.</p>',
@@ -146,10 +124,9 @@ class CollectionEntryTest extends TestCase
         $this->getJson('/api/pages/articles/entries')
             ->assertOk()
             ->assertJsonPath('data.0.excerpt', 'Heading First paragraph.');
-    }
+    });
 
-    public function test_entry_api_returns_content_and_hides_drafts(): void
-    {
+    it('returns entry content and hides drafts', function () {
         Page::factory()->entryOf($this->articles)->create(['slug' => 'hello', 'content' => '<p>Hi</p>']);
         Page::factory()->entryOf($this->articles)->draft()->create(['slug' => 'secret']);
 
@@ -160,21 +137,19 @@ class CollectionEntryTest extends TestCase
 
         $this->getJson('/api/pages/articles/entries/secret')->assertNotFound();
         $this->getJson('/api/pages/articles/entries/missing')->assertNotFound();
-    }
+    });
 
-    public function test_entries_api_404s_for_unpublished_or_non_collection_pages(): void
-    {
+    it('404s entries for unpublished or non-collection pages', function () {
         Page::factory()->collection()->draft()->create(['slug' => 'hidden']);
         Page::factory()->create(['slug' => 'about']);
 
         $this->getJson('/api/pages/hidden/entries')->assertNotFound();
         $this->getJson('/api/pages/about/entries')->assertNotFound();
-    }
+    });
+});
 
-    // --- Admin ---------------------------------------------------------------
-
-    public function test_admin_can_create_an_entry_under_a_collection(): void
-    {
+describe('admin', function () {
+    it('lets an admin create an entry under a collection', function () {
         Livewire::test(CreateEntry::class, ['parentRecord' => $this->articles])
             ->fillForm([
                 'title' => 'First post',
@@ -187,14 +162,13 @@ class CollectionEntryTest extends TestCase
             ->assertHasNoFormErrors();
 
         $entry = Page::firstWhere('slug', 'first-post');
-        $this->assertTrue($entry->parent->is($this->articles));
-        $this->assertSame($this->admin->id, $entry->user_id);
-        $this->assertSame('/articles/first-post', $entry->path());
-        $this->assertStringContainsString('The body of the post', $entry->content);
-    }
+        expect($entry->parent->is($this->articles))->toBeTrue()
+            ->and($entry->user_id)->toBe($this->admin->id)
+            ->and($entry->path())->toBe('/articles/first-post')
+            ->and($entry->content)->toContain('The body of the post');
+    });
 
-    public function test_entry_form_rejects_sibling_slug_and_redirect_clash(): void
-    {
+    it('rejects an entry slug that clashes with a sibling or a redirect', function () {
         Page::factory()->entryOf($this->articles)->create(['slug' => 'taken']);
         Redirect::create(['source_path' => '/articles/redirected', 'destination_url' => 'https://example.com']);
 
@@ -207,11 +181,10 @@ class CollectionEntryTest extends TestCase
 
         // A top-level page may reuse an entry's slug.
         Page::factory()->create(['slug' => 'taken']);
-        $this->assertSame(2, Page::where('slug', 'taken')->count());
-    }
+        expect(Page::where('slug', 'taken')->count())->toBe(2);
+    });
 
-    public function test_admin_screens_render_and_page_list_hides_entries(): void
-    {
+    it('renders the admin screens and hides entries from the page list', function () {
         $entry = Page::factory()->entryOf($this->articles)->create(['title' => 'Nested post title']);
 
         $this->get(PageResource::getUrl('index'))
@@ -219,30 +192,28 @@ class CollectionEntryTest extends TestCase
             ->assertSee('Articles')
             ->assertDontSee('Nested post title');
 
-        $this->assertTrue(EntriesRelationManager::canViewForRecord($this->articles, EditPage::class));
-        $this->assertFalse(EntriesRelationManager::canViewForRecord(Page::factory()->create(), EditPage::class));
+        expect(EntriesRelationManager::canViewForRecord($this->articles, EditPage::class))->toBeTrue()
+            ->and(EntriesRelationManager::canViewForRecord(Page::factory()->create(), EditPage::class))->toBeFalse();
 
-        $this->freshRequest();
+        freshRequest();
         $this->get(EntryResource::getUrl('edit', ['parent' => $this->articles, 'record' => $entry]))
             ->assertOk()
             ->assertSee('Nested post title');
 
-        $this->freshRequest();
+        freshRequest();
         $this->get(EntryResource::getUrl('create', ['parent' => $this->articles]))->assertOk();
-    }
+    });
 
-    public function test_collection_edit_page_lists_its_posts(): void
-    {
+    it('lists a collection\'s posts on its edit page', function () {
         Page::factory()->entryOf($this->articles)->create(['title' => 'Nested post title']);
 
         $this->get(PageResource::getUrl('edit', ['record' => $this->articles]))
             ->assertOk()
             ->assertSee('Nested post title')
             ->assertSee(EntryResource::getUrl('create', ['parent' => $this->articles]), escape: false);
-    }
+    });
 
-    public function test_redirect_form_rejects_entry_paths(): void
-    {
+    it('rejects entry paths in the redirect form', function () {
         Page::factory()->entryOf($this->articles)->create(['slug' => 'hello']);
 
         Livewire::test(CreateRedirect::class)
@@ -253,14 +224,5 @@ class CollectionEntryTest extends TestCase
             ])
             ->call('create')
             ->assertHasFormErrors(['source_path']);
-    }
-
-    /**
-     * Filament resolves nested URL parameters from a request-scoped "originalRequest";
-     * php-fpm starts fresh per request, but a test's app instance survives between calls.
-     */
-    protected function freshRequest(): void
-    {
-        $this->app->forgetScopedInstances();
-    }
-}
+    });
+});

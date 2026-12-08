@@ -1,273 +1,245 @@
 <?php
 
-namespace Tests\Feature\Integrations;
+namespace Tests\Feature\Integrations\IntegrationSettingsWriterTest;
 
 use App\Integrations\IntegrationSettingsWriter;
 use App\Integrations\Microsoft\MicrosoftIntegration;
 use App\Integrations\SignIn\SignInForm;
 use App\Models\Integration;
 use Filament\Schemas\Components\Component;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
-use Tests\TestCase;
 
-class IntegrationSettingsWriterTest extends TestCase
+const TENANT = '11111111-2222-3333-4444-555555555555';
+
+const CONSUMER_TENANT = '9188040d-6c67-4c5b-b112-36a304b66dad';
+
+function writer(): IntegrationSettingsWriter
 {
-    use RefreshDatabase;
+    return app(IntegrationSettingsWriter::class);
+}
 
-    private const TENANT = '11111111-2222-3333-4444-555555555555';
+function roleWith(string $name, string $action): Role
+{
+    $role = Role::create(['name' => $name]);
+    $role->givePermissionTo(Permission::create(['name' => "{$action}:Page"]));
 
-    private const CONSUMER_TENANT = '9188040d-6c67-4c5b-b112-36a304b66dad';
+    return $role;
+}
 
-    private function writer(): IntegrationSettingsWriter
-    {
-        return app(IntegrationSettingsWriter::class);
-    }
+/** @return array<string, mixed> */
+function fullSetup(array $settings = []): array
+{
+    return [
+        'enabled' => true,
+        'credentials' => ['client_id' => 'client-123', 'client_secret' => 'super-secret', 'secret_expires_at' => '2027-06-01'],
+        'settings' => array_replace(['tenants' => [TENANT], 'domains' => ['example.com'], 'auto_register' => false], $settings),
+    ];
+}
 
-    private function roleWith(string $name, string $action): Role
-    {
-        $role = Role::create(['name' => $name]);
-        $role->givePermissionTo(Permission::create(['name' => "{$action}:Page"]));
+/** @return array<string, mixed>|null */
+function rawRow(): ?array
+{
+    $row = DB::table('integrations')->where('key', 'microsoft')->first();
 
-        return $role;
-    }
+    return $row ? (array) $row : null;
+}
 
-    /** @return array<string, mixed> */
-    private function fullSetup(array $settings = []): array
-    {
-        return [
-            'enabled' => true,
-            'credentials' => ['client_id' => 'client-123', 'client_secret' => 'super-secret', 'secret_expires_at' => '2027-06-01'],
-            'settings' => array_replace(['tenants' => [self::TENANT], 'domains' => ['example.com'], 'auto_register' => false], $settings),
-        ];
-    }
+/**
+ * Saving $data must fail validation on $key, and nothing may be written.
+ *
+ * @param  array<string, mixed>  $data
+ */
+function expectRejected(array $data, string $key): void
+{
+    $before = rawRow();
 
-    /** @return array<string, mixed>|null */
-    private function rawRow(): ?array
-    {
-        $row = DB::table('integrations')->where('key', 'microsoft')->first();
+    expect(fn () => writer()->save('microsoft', $data))
+        ->toThrow(fn (ValidationException $e) => expect($e->errors())->toHaveKey($key));
 
-        return $row ? (array) $row : null;
-    }
+    expect(rawRow())->toEqual($before);
+}
 
-    /** @param array<string, mixed> $data */
-    private function assertRejected(array $data, string $key): void
-    {
-        $before = $this->rawRow();
+it('merges a partial section without touching the others', function () {
+    writer()->save('microsoft', fullSetup());
 
-        try {
-            $this->writer()->save('microsoft', $data);
-            $this->fail("Expected a ValidationException on {$key}.");
-        } catch (ValidationException $e) {
-            $this->assertArrayHasKey($key, $e->errors());
-        }
+    writer()->save('microsoft', ['settings' => ['domains' => ['other.org']]]);
 
-        $this->assertEquals($before, $this->rawRow(), 'Nothing may be written when validation fails.');
-    }
+    $integration = Integration::for('microsoft');
+    expect($integration->enabled)->toBeTrue()
+        ->and($integration->credentials)->toMatchArray([
+            'client_id' => 'client-123',
+            'client_secret' => 'super-secret',
+            'secret_expires_at' => '2027-06-01',
+        ])
+        ->and($integration->settings['tenants'])->toBe([TENANT])
+        ->and($integration->settings['domains'])->toBe(['other.org'])
+        ->and($integration->settings['auto_register'])->toBeFalse();
+});
 
-    public function test_merges_partial_section_without_touching_others(): void
-    {
-        $this->writer()->save('microsoft', $this->fullSetup());
+it('keeps the existing secret when saved blank', function () {
+    writer()->save('microsoft', fullSetup());
 
-        $this->writer()->save('microsoft', ['settings' => ['domains' => ['other.org']]]);
+    writer()->save('microsoft', ['credentials' => ['client_id' => 'client-456', 'client_secret' => '']]);
+    writer()->save('microsoft', ['credentials' => ['client_secret' => null]]);
 
-        $integration = Integration::for('microsoft');
-        $this->assertTrue($integration->enabled);
-        $this->assertSame('client-123', $integration->credentials['client_id']);
-        $this->assertSame('super-secret', $integration->credentials['client_secret']);
-        $this->assertSame('2027-06-01', $integration->credentials['secret_expires_at']);
-        $this->assertSame([self::TENANT], $integration->settings['tenants']);
-        $this->assertSame(['other.org'], $integration->settings['domains']);
-        $this->assertFalse($integration->settings['auto_register']);
-    }
+    expect(Integration::for('microsoft')->credentials)
+        ->client_id->toBe('client-456')
+        ->client_secret->toBe('super-secret');
+});
 
-    public function test_blank_secret_keeps_existing_secret(): void
-    {
-        $this->writer()->save('microsoft', $this->fullSetup());
+it('encrypts the secret at rest', function () {
+    writer()->save('microsoft', fullSetup());
 
-        $this->writer()->save('microsoft', ['credentials' => ['client_id' => 'client-456', 'client_secret' => '']]);
-        $this->writer()->save('microsoft', ['credentials' => ['client_secret' => null]]);
+    expect(DB::table('integrations')->value('credentials'))->not->toContain('super-secret')
+        ->and(Integration::for('microsoft')->credentials['client_secret'])->toBe('super-secret');
+});
 
-        $credentials = Integration::for('microsoft')->credentials;
-        $this->assertSame('client-456', $credentials['client_id']);
-        $this->assertSame('super-secret', $credentials['client_secret']);
-    }
+it('replaces unreadable stored credentials', function () {
+    writer()->save('microsoft', fullSetup());
+    DB::table('integrations')->where('key', 'microsoft')->update(['credentials' => 'not-decryptable']);
 
-    public function test_secret_encrypted_at_rest(): void
-    {
-        $this->writer()->save('microsoft', $this->fullSetup());
+    writer()->save('microsoft', ['credentials' => ['client_id' => 'client-789', 'client_secret' => 'new-secret']]);
 
-        $this->assertStringNotContainsString('super-secret', DB::table('integrations')->value('credentials'));
-        $this->assertSame('super-secret', Integration::for('microsoft')->credentials['client_secret']);
-    }
+    $credentials = Integration::for('microsoft')->credentials;
+    expect($credentials)
+        ->client_id->toBe('client-789')
+        ->client_secret->toBe('new-secret')
+        ->and(array_filter($credentials))->not->toHaveKey('secret_expires_at');
+});
 
-    public function test_unreadable_stored_credentials_are_replaced(): void
-    {
-        $this->writer()->save('microsoft', $this->fullSetup());
-        DB::table('integrations')->where('key', 'microsoft')->update(['credentials' => 'not-decryptable']);
+it('checks the domains rule against the merged settings', function () {
+    $editor = roleWith('editor', 'Update');
+    writer()->save('microsoft', fullSetup(['auto_register' => true, 'default_role_id' => $editor->id]));
 
-        $this->writer()->save('microsoft', ['credentials' => ['client_id' => 'client-789', 'client_secret' => 'new-secret']]);
+    expectRejected(['settings' => ['domains' => []]], 'settings.domains');
+    expect(Integration::for('microsoft')->settings['domains'])->toBe(['example.com']);
+});
 
-        $credentials = Integration::for('microsoft')->credentials;
-        $this->assertSame('client-789', $credentials['client_id']);
-        $this->assertSame('new-secret', $credentials['client_secret']);
-        $this->assertArrayNotHasKey('secret_expires_at', array_filter($credentials));
-    }
+it('checks the domains rule for a new role against the stored domains', function () {
+    $editor = roleWith('editor', 'Update');
+    $viewer = roleWith('viewer', 'View');
+    writer()->save('microsoft', fullSetup(['domains' => [], 'auto_register' => true, 'default_role_id' => $viewer->id]));
 
-    public function test_domains_rule_checked_against_merged_settings(): void
-    {
-        $editor = $this->roleWith('editor', 'Update');
-        $this->writer()->save('microsoft', $this->fullSetup(['auto_register' => true, 'default_role_id' => $editor->id]));
+    expectRejected(['settings' => ['default_role_id' => $editor->id]], 'settings.domains');
+});
 
-        $this->assertRejected(['settings' => ['domains' => []]], 'settings.domains');
-        $this->assertSame(['example.com'], Integration::for('microsoft')->settings['domains']);
-    }
+it('cannot be enabled when not set up', function () {
+    writer()->save('microsoft', ['credentials' => ['client_id' => 'client-123']]);
 
-    public function test_domains_rule_uses_new_role_against_stored_domains(): void
-    {
-        $editor = $this->roleWith('editor', 'Update');
-        $viewer = $this->roleWith('viewer', 'View');
-        $this->writer()->save('microsoft', $this->fullSetup(['domains' => [], 'auto_register' => true, 'default_role_id' => $viewer->id]));
+    expectRejected(['enabled' => true], 'enabled');
+    expect(Integration::for('microsoft')->enabled)->toBeFalse();
+});
 
-        $this->assertRejected(['settings' => ['default_role_id' => $editor->id]], 'settings.domains');
-    }
+it('can be saved disabled without being set up', function () {
+    $integration = writer()->save('microsoft', ['enabled' => false, 'credentials' => ['client_id' => 'client-123']]);
 
-    public function test_cannot_enable_when_not_set_up(): void
-    {
-        $this->writer()->save('microsoft', ['credentials' => ['client_id' => 'client-123']]);
+    expect($integration->exists)->toBeTrue()
+        ->and(Integration::for('microsoft')->enabled)->toBeFalse();
+});
 
-        $this->assertRejected(['enabled' => true], 'enabled');
-        $this->assertFalse(Integration::for('microsoft')->enabled);
-    }
-
-    public function test_can_save_disabled_without_being_set_up(): void
-    {
-        $integration = $this->writer()->save('microsoft', ['enabled' => false, 'credentials' => ['client_id' => 'client-123']]);
-
-        $this->assertTrue($integration->exists);
-        $this->assertFalse(Integration::for('microsoft')->enabled);
-    }
-
-    public function test_switching_off_succeeds_when_stored_default_role_is_missing(): void
-    {
-        $viewer = $this->roleWith('viewer', 'View');
-        $this->writer()->save('microsoft', $this->fullSetup(['auto_register' => true, 'default_role_id' => $viewer->id]));
+describe('switching off', function () {
+    it('succeeds when the stored default role is missing', function () {
+        $viewer = roleWith('viewer', 'View');
+        writer()->save('microsoft', fullSetup(['auto_register' => true, 'default_role_id' => $viewer->id]));
         $viewer->delete();
 
-        $this->writer()->save('microsoft', ['enabled' => false]);
+        writer()->save('microsoft', ['enabled' => false]);
 
         $integration = Integration::for('microsoft');
-        $this->assertFalse($integration->enabled);
-        $this->assertSame($viewer->id, $integration->settings['default_role_id']);
-        $this->assertSame('super-secret', $integration->credentials['client_secret']);
-    }
+        expect($integration->enabled)->toBeFalse()
+            ->and($integration->settings['default_role_id'])->toBe($viewer->id)
+            ->and($integration->credentials['client_secret'])->toBe('super-secret');
+    });
 
-    public function test_switching_off_succeeds_when_stored_settings_are_otherwise_invalid(): void
-    {
-        $editor = $this->roleWith('editor', 'Update');
-        $this->writer()->save('microsoft', $this->fullSetup());
+    it('succeeds when the stored settings are otherwise invalid', function () {
+        $editor = roleWith('editor', 'Update');
+        writer()->save('microsoft', fullSetup());
         $settings = ['tenants' => ['not-a-guid'], 'domains' => [], 'auto_register' => true, 'default_role_id' => $editor->id];
         DB::table('integrations')->where('key', 'microsoft')->update(['settings' => json_encode($settings)]);
 
-        $this->writer()->save('microsoft', ['enabled' => false]);
+        writer()->save('microsoft', ['enabled' => false]);
 
         $integration = Integration::for('microsoft');
-        $this->assertFalse($integration->enabled);
-        $this->assertSame($settings, $integration->settings);
-    }
+        expect($integration->enabled)->toBeFalse()
+            ->and($integration->settings)->toBe($settings);
+    });
 
-    public function test_switching_off_succeeds_with_unreadable_stored_credentials(): void
-    {
-        $this->writer()->save('microsoft', $this->fullSetup());
+    it('succeeds with unreadable stored credentials', function () {
+        writer()->save('microsoft', fullSetup());
         DB::table('integrations')->where('key', 'microsoft')->update(['credentials' => 'not-decryptable']);
 
-        $this->writer()->save('microsoft', ['enabled' => false]);
+        writer()->save('microsoft', ['enabled' => false]);
 
-        $this->assertFalse(Integration::for('microsoft')->enabled);
-    }
+        expect(Integration::for('microsoft')->enabled)->toBeFalse();
+    });
 
-    public function test_switching_on_still_validates_stored_settings(): void
-    {
-        $viewer = $this->roleWith('viewer', 'View');
-        $this->writer()->save('microsoft', $this->fullSetup(['auto_register' => true, 'default_role_id' => $viewer->id]));
-        $this->writer()->save('microsoft', ['enabled' => false]);
-        $viewer->delete();
+    it('is still validated when other changes come with it', function () {
+        writer()->save('microsoft', fullSetup());
 
-        $this->assertRejected(['enabled' => true], 'settings.default_role_id');
-        $this->assertFalse(Integration::for('microsoft')->enabled);
-    }
+        expectRejected(['enabled' => false, 'settings' => ['tenants' => ['not-a-guid']]], 'settings.tenants');
+        expect(Integration::for('microsoft')->enabled)->toBeTrue();
+    });
+});
 
-    public function test_switching_off_with_other_changes_is_still_validated(): void
-    {
-        $this->writer()->save('microsoft', $this->fullSetup());
+it('still validates the stored settings when switching on', function () {
+    $viewer = roleWith('viewer', 'View');
+    writer()->save('microsoft', fullSetup(['auto_register' => true, 'default_role_id' => $viewer->id]));
+    writer()->save('microsoft', ['enabled' => false]);
+    $viewer->delete();
 
-        $this->assertRejected(['enabled' => false, 'settings' => ['tenants' => ['not-a-guid']]], 'settings.tenants');
-        $this->assertTrue(Integration::for('microsoft')->enabled);
-    }
+    expectRejected(['enabled' => true], 'settings.default_role_id');
+    expect(Integration::for('microsoft')->enabled)->toBeFalse();
+});
 
-    public function test_rejects_non_guid_tenant(): void
-    {
-        $this->assertRejected($this->fullSetup(['tenants' => ['not-a-guid']]), 'settings.tenants');
-        $this->assertSame(0, Integration::count());
-    }
+it('rejects a tenant that is not a guid', function () {
+    expectRejected(fullSetup(['tenants' => ['not-a-guid']]), 'settings.tenants');
+    expect(Integration::count())->toBe(0);
+});
 
-    public function test_rejects_consumer_tenant(): void
-    {
-        $this->writer()->save('microsoft', $this->fullSetup());
+it('rejects the consumer tenant', function () {
+    writer()->save('microsoft', fullSetup());
 
-        $this->assertRejected(['settings' => ['tenants' => [self::TENANT, self::CONSUMER_TENANT]]], 'settings.tenants');
-    }
+    expectRejected(['settings' => ['tenants' => [TENANT, CONSUMER_TENANT]]], 'settings.tenants');
+});
 
-    public function test_rejects_bad_domain(): void
-    {
-        foreach ([['@'], ['user@example.com'], ['not a domain']] as $domains) {
-            $this->assertRejected($this->fullSetup(['domains' => $domains]), 'settings.domains');
-        }
+it('rejects a bad domain', function (array $domains) {
+    expectRejected(fullSetup(['domains' => $domains]), 'settings.domains');
+    expect(Integration::count())->toBe(0);
+})->with([
+    'bare @' => [['@']],
+    'email address' => [['user@example.com']],
+    'spaces' => [['not a domain']],
+]);
 
-        $this->assertSame(0, Integration::count());
-    }
+it('rejects the super admin or an unknown role as the default role', function () {
+    $super = Role::create(['name' => config('filament-shield.super_admin.name')]);
+    writer()->save('microsoft', fullSetup());
 
-    public function test_rejects_super_admin_and_unknown_default_role(): void
-    {
-        $super = Role::create(['name' => config('filament-shield.super_admin.name')]);
-        $this->writer()->save('microsoft', $this->fullSetup());
+    expectRejected(['settings' => ['default_role_id' => $super->id]], 'settings.default_role_id');
+    expectRejected(['settings' => ['default_role_id' => 999999]], 'settings.default_role_id');
+});
 
-        $this->assertRejected(['settings' => ['default_role_id' => $super->id]], 'settings.default_role_id');
-        $this->assertRejected(['settings' => ['default_role_id' => 999999]], 'settings.default_role_id');
-    }
+it('normalises domains', function () {
+    writer()->save('microsoft', fullSetup(['domains' => ['@Example.COM', ' Other.org ', 'example.com']]));
 
-    public function test_normalises_domains(): void
-    {
-        $this->writer()->save('microsoft', $this->fullSetup(['domains' => ['@Example.COM', ' Other.org ', 'example.com']]));
+    expect(Integration::for('microsoft')->settings['domains'])->toBe(['example.com', 'other.org']);
+});
 
-        $this->assertSame(['example.com', 'other.org'], Integration::for('microsoft')->settings['domains']);
-    }
+it('rejects an unknown integration key', function () {
+    expect(fn () => writer()->save('nope', ['enabled' => false]))->toThrow(InvalidArgumentException::class);
+});
 
-    public function test_unknown_key_is_rejected(): void
-    {
-        $this->expectException(\InvalidArgumentException::class);
+it('exposes the expected state paths in the sign-in form groups', function () {
+    $names = fn (array $components): array => array_map(fn (Component $c) => $c->getName(), $components);
 
-        $this->writer()->save('nope', ['enabled' => false]);
-    }
-
-    public function test_sign_in_form_groups_expose_expected_state_paths(): void
-    {
-        $names = fn (array $components): array => array_map(fn (Component $c) => $c->getName(), $components);
-
-        $this->assertSame(
-            ['credentials.client_id', 'credentials.client_secret', 'credentials.secret_expires_at'],
-            $names(SignInForm::connection()),
-        );
-        $this->assertSame(
-            ['settings.tenants', 'settings.domains'],
-            $names(SignInForm::access(new MicrosoftIntegration, Integration::for('microsoft'))),
-        );
-        $this->assertSame(
-            ['settings.auto_register', 'settings.default_role_id'],
-            $names(SignInForm::newUsers()),
-        );
-    }
-}
+    expect($names(SignInForm::connection()))
+        ->toBe(['credentials.client_id', 'credentials.client_secret', 'credentials.secret_expires_at'])
+        ->and($names(SignInForm::access(new MicrosoftIntegration, Integration::for('microsoft'))))
+        ->toBe(['settings.tenants', 'settings.domains'])
+        ->and($names(SignInForm::newUsers()))
+        ->toBe(['settings.auto_register', 'settings.default_role_id']);
+});
