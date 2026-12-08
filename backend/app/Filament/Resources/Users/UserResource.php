@@ -32,7 +32,14 @@ class UserResource extends Resource
     /** Users | User settings as horizontal tabs above the page. */
     protected static ?SubNavigationPosition $subNavigationPosition = SubNavigationPosition::Top;
 
-    protected static ?string $recordTitleAttribute = 'User';
+    // The accessor joining first and last name; used in breadcrumbs, page titles and search.
+    protected static ?string $recordTitleAttribute = 'name';
+
+    /** `name` is an accessor, not a column, so search the real columns. */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['first_name', 'last_name', 'email'];
+    }
 
     public static function form(Schema $schema): Schema
     {

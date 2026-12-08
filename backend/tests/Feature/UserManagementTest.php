@@ -120,6 +120,29 @@ class UserManagementTest extends TestCase
         $this->assertTrue(User::where('email', 'new@example.com')->first()->hasRole($this->editorRole));
     }
 
+    public function test_breadcrumbs_and_titles_show_the_users_name(): void
+    {
+        $this->actingAs($this->superAdmin());
+        $sam = User::factory()->create(['first_name' => 'Sam', 'last_name' => 'Smith']);
+
+        $this->get(UserResource::getUrl('view', ['record' => $sam]))
+            ->assertOk()
+            ->assertSeeInOrder(['Users', 'Sam Smith', 'View']);
+
+        $this->get(UserResource::getUrl('edit', ['record' => $sam]))
+            ->assertOk()
+            ->assertSeeInOrder(['Users', 'Sam Smith', 'Edit']);
+    }
+
+    public function test_global_search_finds_users_by_name_and_email(): void
+    {
+        $this->actingAs($this->superAdmin());
+        User::factory()->create(['first_name' => 'Sam', 'last_name' => 'Smith', 'email' => 'sam@example.com']);
+
+        $this->assertSame(['Sam Smith'], UserResource::getGlobalSearchResults('Smith')->pluck('title')->all());
+        $this->assertSame(['Sam Smith'], UserResource::getGlobalSearchResults('sam@example')->pluck('title')->all());
+    }
+
     public function test_creating_a_user_queues_the_welcome_with_the_typed_password(): void
     {
         Notification::fake();
