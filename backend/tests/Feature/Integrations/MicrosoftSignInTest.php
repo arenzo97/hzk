@@ -5,6 +5,7 @@ namespace Tests\Feature\Integrations;
 use App\Models\Integration;
 use App\Models\SocialiteUser;
 use App\Models\User;
+use App\Notifications\NewUserNotification;
 use DutchCodingCompany\FilamentSocialite\Http\Middleware\PanelFromUrlQuery;
 use Filament\Facades\Filament;
 use GuzzleHttp\Exception\ClientException;
@@ -14,6 +15,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as OAuthUser;
@@ -149,6 +151,27 @@ class MicrosoftSignInTest extends TestCase
         $this->assertSame(self::TENANT, $link->tenant_id);
         $this->assertSame('oid-123', $link->provider_id);
         $this->assertSame($user->id, $link->user_id);
+    }
+
+    public function test_auto_registered_user_gets_the_welcome_without_a_password(): void
+    {
+        Notification::fake();
+        $this->fakeMicrosoftUser();
+
+        $this->signIn()->assertRedirect('/');
+
+        Notification::assertSentTo(User::sole(), NewUserNotification::class, fn (NewUserNotification $notification): bool => $notification->password === null);
+    }
+
+    public function test_signing_in_an_existing_user_sends_no_welcome(): void
+    {
+        Notification::fake();
+        User::factory()->create(['email' => 'jane@example.org']);
+        $this->fakeMicrosoftUser();
+
+        $this->signIn();
+
+        Notification::assertNothingSent();
     }
 
     public function test_existing_user_is_linked_by_email_case_insensitively(): void
