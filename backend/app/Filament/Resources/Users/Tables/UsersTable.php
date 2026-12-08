@@ -20,8 +20,12 @@ class UsersTable
                 TextColumn::make('email')
                     ->label('Email address')
                     ->searchable(),
-                TextColumn::make('email_verified_at')
+                // Earliest SSO link, so it covers every sign-in provider. Blank for password-only users.
+                TextColumn::make('socialite_users_min_created_at')
+                    ->label('Account linked')
+                    ->min('socialiteUsers', 'created_at')
                     ->dateTime()
+                    ->placeholder('-')
                     ->sortable(),
                 TextColumn::make('created_at')
                     ->dateTime()

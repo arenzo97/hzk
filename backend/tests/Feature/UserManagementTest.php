@@ -5,6 +5,7 @@ namespace Tests\Feature\UserManagementTest;
 use App\Filament\Resources\Users\Pages\CreateUser;
 use App\Filament\Resources\Users\Pages\EditUser;
 use App\Filament\Resources\Users\Pages\ListUsers;
+use App\Filament\Resources\Users\Pages\ViewUser;
 use App\Filament\Resources\Users\UserResource;
 use App\Models\User;
 use App\Notifications\NewUserNotification;
@@ -283,4 +284,41 @@ it('hides unlink for a passwordless user and for non super admins', function () 
     Livewire::test(EditUser::class, ['record' => $withPassword->getRouteKey()])
         ->assertActionHidden('unlinkMicrosoft');
     expect($withPassword->socialiteUsers()->count())->toBe(1);
+});
+
+it('does not offer email verified at on the edit form', function () {
+    $someone = User::factory()->create();
+    $this->actingAs(userManager());
+
+    Livewire::test(EditUser::class, ['record' => $someone->getRouteKey()])
+        ->assertFormFieldDoesNotExist('email_verified_at');
+});
+
+it('shows when an account was linked instead of email verified at on the user list', function () {
+    $linked = User::factory()->create();
+    linkMicrosoft($linked);
+    $passwordOnly = User::factory()->create();
+    $this->actingAs(userManager());
+
+    Livewire::test(ListUsers::class)
+        ->assertTableColumnDoesNotExist('email_verified_at')
+        ->assertTableColumnExists('socialite_users_min_created_at')
+        ->assertTableColumnStateSet('socialite_users_min_created_at', $linked->socialiteUsers()->first()->created_at, $linked)
+        ->assertTableColumnStateNotSet('socialite_users_min_created_at', $linked->socialiteUsers()->first()->created_at, $passwordOnly);
+});
+
+it('shows when an account was linked instead of email verified at on the view page', function () {
+    $linked = User::factory()->create();
+    linkMicrosoft($linked);
+    $passwordOnly = User::factory()->create();
+    $this->actingAs(userManager());
+
+    Livewire::test(ViewUser::class, ['record' => $linked->getRouteKey()])
+        ->assertSee('Account linked')
+        ->assertDontSee('Email verified at')
+        ->assertSee($linked->socialiteUsers()->first()->created_at->format('M j, Y'));
+
+    Livewire::test(ViewUser::class, ['record' => $passwordOnly->getRouteKey()])
+        ->assertSee('Account linked')
+        ->assertDontSee('Email verified at');
 });
