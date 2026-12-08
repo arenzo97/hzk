@@ -53,8 +53,8 @@ class UserSettingsTest extends TestCase
     {
         $this->actAsSettingsManager();
 
-        $this->get('/users')->assertOk()->assertSeeInOrder(['Users', 'User settings']);
-        $this->get('/users/settings')->assertOk()->assertSeeInOrder(['Users', 'User settings', 'New user added']);
+        $this->get('/users')->assertOk()->assertSee('fi-page-sub-navigation-tabs', false)->assertSeeInOrder(['Users', 'User settings']);
+        $this->get('/users/settings')->assertOk()->assertSee('fi-page-sub-navigation-tabs', false)->assertSeeInOrder(['Users', 'User settings', 'New user added']);
     }
 
     public function test_settings_tab_hidden_without_the_permission(): void
