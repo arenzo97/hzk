@@ -198,7 +198,8 @@ To go back to HTTP, remove the two lines from `.env` and run step 3 again.
 
 | Task | Command |
 |---|---|
-| Run the backend tests | `docker compose exec backend php artisan test` |
+| Run the backend tests ([Pest](https://pestphp.com)) | `docker compose exec backend php artisan test` |
+| Run the backend tests in parallel | `docker compose exec backend vendor/bin/pest --parallel` |
 | Check PHP dependencies for advisories | `docker compose exec backend composer audit` |
 | Production build of the frontend | `docker compose exec frontend npm run build` |
 | Tail logs | `docker compose logs -f backend frontend web` |

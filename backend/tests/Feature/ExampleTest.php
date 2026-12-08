@@ -1,17 +1,7 @@
 <?php
 
-namespace Tests\Feature;
+namespace Tests\Feature\ExampleTest;
 
-// use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\TestCase;
-
-class ExampleTest extends TestCase
-{
-    /**
-     * A basic test example.
-     */
-    public function test_the_root_sends_guests_to_the_login(): void
-    {
-        $this->get('/')->assertRedirect('/login');
-    }
-}
+it('sends guests at the root to the login', function () {
+    $this->get('/')->assertRedirect('/login');
+});

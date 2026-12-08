@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature\Integrations;
+namespace Tests\Feature\Integrations\IntegrationViewMailTest;
 
 use App\Filament\Pages\IntegrationView;
 use App\Integrations\Mail\GraphTransportFactory;
@@ -9,327 +9,310 @@ use App\Models\User;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use LogicException;
 use Spatie\Permission\Models\Role;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
-use Tests\TestCase;
 
-class IntegrationViewMailTest extends TestCase
-{
-    use RefreshDatabase;
+const TENANT = '11111111-2222-3333-4444-555555555555';
 
-    private const TENANT = '11111111-2222-3333-4444-555555555555';
+const OTHER_TENANT = '66666666-7777-8888-9999-000000000000';
 
-    private const OTHER_TENANT = '66666666-7777-8888-9999-000000000000';
+beforeEach(function () {
+    Filament::setCurrentPanel('admin');
+    config(['app.timezone' => 'UTC']);
 
     /** @var array<int, array{method: string, url: string, options: array<string, mixed>}> */
-    private array $requests = [];
+    $this->requests = [];
 
     /** @var array<int, MockResponse> */
-    private array $responses = [];
+    $this->responses = [];
 
-    protected function setUp(): void
-    {
-        parent::setUp();
+    $client = new MockHttpClient(function (string $method, string $url, array $options): MockResponse {
+        $this->requests[] = ['method' => $method, 'url' => $url, 'options' => $options];
 
-        Filament::setCurrentPanel('admin');
-        config(['app.timezone' => 'UTC']);
+        return array_shift($this->responses) ?? throw new LogicException("Unexpected request to {$url}");
+    });
 
-        $client = new MockHttpClient(function (string $method, string $url, array $options): MockResponse {
-            $this->requests[] = ['method' => $method, 'url' => $url, 'options' => $options];
+    $this->app->instance(GraphTransportFactory::class, new GraphTransportFactory($client, delayMs: 0));
+});
 
-            return array_shift($this->responses) ?? throw new \LogicException("Unexpected request to {$url}");
-        });
+function actAsSuperAdmin(): User
+{
+    $role = Role::create(['name' => config('filament-shield.super_admin.name')]);
+    $user = User::factory()->create(['email' => 'admin@example.com']);
+    $user->assignRole($role);
+    test()->actingAs($user);
 
-        $this->app->instance(GraphTransportFactory::class, new GraphTransportFactory($client, delayMs: 0));
-    }
+    return $user;
+}
 
-    private function actAsSuperAdmin(): User
-    {
-        $role = Role::create(['name' => config('filament-shield.super_admin.name')]);
-        $user = User::factory()->create(['email' => 'admin@example.com']);
-        $user->assignRole($role);
-        $this->actingAs($user);
+/** @param array<string, mixed> $settings */
+function store(array $settings = [], bool $enabled = true): void
+{
+    Integration::for('microsoft')->fill([
+        'enabled' => $enabled,
+        'credentials' => ['client_id' => 'client-123', 'client_secret' => 'super-secret', 'secret_expires_at' => '2027-06-01'],
+        'settings' => $settings + ['tenants' => [TENANT], 'domains' => ['example.com'], 'auto_register' => false],
+    ])->save();
+}
 
-        return $user;
-    }
+/** @param array<string, mixed> $settings */
+function storeWithMail(array $settings = []): void
+{
+    store($settings + ['mail_from_address' => 'noreply@example.com', 'mail_from_name' => 'Website', 'mail_enabled' => false]);
+}
 
-    /** @param array<string, mixed> $settings */
-    private function store(array $settings = [], bool $enabled = true): void
-    {
-        Integration::for('microsoft')->fill([
-            'enabled' => $enabled,
-            'credentials' => ['client_id' => 'client-123', 'client_secret' => 'super-secret', 'secret_expires_at' => '2027-06-01'],
-            'settings' => $settings + ['tenants' => [self::TENANT], 'domains' => ['example.com'], 'auto_register' => false],
-        ])->save();
-    }
+function page(): Testable
+{
+    return Livewire::test(IntegrationView::class, ['integration' => 'microsoft']);
+}
 
-    /** @param array<string, mixed> $settings */
-    private function storeWithMail(array $settings = []): void
-    {
-        $this->store($settings + ['mail_from_address' => 'noreply@example.com', 'mail_from_name' => 'Website', 'mail_enabled' => false]);
-    }
+function emailAction(string $name): TestAction
+{
+    return TestAction::make($name)->schemaComponent('email', 'content');
+}
 
-    private function page(): Testable
-    {
-        return Livewire::test(IntegrationView::class, ['integration' => 'microsoft']);
-    }
+function token(): MockResponse
+{
+    return new MockResponse(json_encode(['access_token' => 't', 'expires_in' => 3600]), ['http_code' => 200]);
+}
 
-    private function action(string $name): TestAction
-    {
-        return TestAction::make($name)->schemaComponent('email', 'content');
-    }
+function respond(int $code, string $body = ''): MockResponse
+{
+    return new MockResponse($body, ['http_code' => $code]);
+}
 
-    private function token(): MockResponse
-    {
-        return new MockResponse(json_encode(['access_token' => 't', 'expires_in' => 3600]), ['http_code' => 200]);
-    }
+function setLastSend(array $columns): void
+{
+    DB::table('integrations')->where('key', 'microsoft')->update($columns);
+}
 
-    private function respond(int $code, string $body = ''): MockResponse
-    {
-        return new MockResponse($body, ['http_code' => $code]);
-    }
+it('shows the email settings and that no emails have been sent yet', function () {
+    actAsSuperAdmin();
+    storeWithMail();
 
-    public function test_email_section_shows_settings_and_no_emails_yet(): void
-    {
-        $this->actAsSuperAdmin();
-        $this->storeWithMail();
+    $this->get('/integrations/microsoft')
+        ->assertOk()
+        ->assertSeeInOrder(['New users', 'Email', 'Redirect URIs'])
+        ->assertSee('Website &lt;noreply@example.com&gt;', false)
+        ->assertSee(TENANT)
+        ->assertSee('No emails sent yet')
+        ->assertSee('Mail.Send')
+        ->assertSee('Send test email')
+        ->assertSee('Turn on email');
+});
 
-        $this->get('/integrations/microsoft')
-            ->assertOk()
-            ->assertSeeInOrder(['New users', 'Email', 'Redirect URIs'])
-            ->assertSee('Website &lt;noreply@example.com&gt;', false)
-            ->assertSee(self::TENANT)
-            ->assertSee('No emails sent yet')
-            ->assertSee('Mail.Send')
-            ->assertSee('Send test email')
-            ->assertSee('Turn on email');
-    }
+it('wraps long lines in the setup instructions', function () {
+    actAsSuperAdmin();
+    storeWithMail();
 
-    public function test_setup_instructions_wrap_long_lines(): void
-    {
-        $this->actAsSuperAdmin();
-        $this->storeWithMail();
+    $this->get('/integrations/microsoft')
+        ->assertSee('<pre style="white-space: pre-wrap; overflow-wrap: anywhere;"><code>Connect-ExchangeOnline', false)
+        ->assertSee('style="overflow-wrap: anywhere;"', false);
+});
 
-        $this->get('/integrations/microsoft')
-            ->assertSee('<pre style="white-space: pre-wrap; overflow-wrap: anywhere;"><code>Connect-ExchangeOnline', false)
-            ->assertSee('style="overflow-wrap: anywhere;"', false);
-    }
+it('shows email as not set up without a sender', function () {
+    actAsSuperAdmin();
+    store();
 
-    public function test_email_section_shows_not_set_up_without_a_sender(): void
-    {
-        $this->actAsSuperAdmin();
-        $this->store();
+    page()
+        ->assertSee('Not set up')
+        ->assertActionDisabled(emailAction('turnOnMail'))
+        ->assertActionDisabled(emailAction('sendTestEmail'));
+});
 
-        $this->page()
-            ->assertSee('Not set up')
-            ->assertActionDisabled($this->action('turnOnMail'))
-            ->assertActionDisabled($this->action('sendTestEmail'));
-    }
-
-    public function test_last_send_shows_failure_when_newer_than_success(): void
-    {
-        $this->actAsSuperAdmin();
-        $this->storeWithMail();
-        DB::table('integrations')->where('key', 'microsoft')->update([
+describe('last send', function () {
+    it('shows the failure when it is newer than the success', function () {
+        actAsSuperAdmin();
+        storeWithMail();
+        setLastSend([
             'mail_last_success_at' => '2026-12-05 13:00:00',
             'mail_last_failure_at' => '2026-12-05 14:02:00',
             'mail_last_error' => 'ErrorAccessDenied: not allowed',
         ]);
 
-        $this->page()
+        page()
             ->assertSee('Last failure: 5 Dec 2026, 14:02')
             ->assertDontSee('14:02 ·')
             ->assertSeeInOrder(['Last failure: 5 Dec 2026, 14:02', 'Error details', 'ErrorAccessDenied: not allowed'])
             ->assertDontSee('Last successful');
-    }
+    });
 
-    public function test_stored_raw_errors_are_shown_readably(): void
-    {
-        $this->actAsSuperAdmin();
-        $this->storeWithMail();
-        DB::table('integrations')->where('key', 'microsoft')->update([
+    it('shows stored raw errors readably', function () {
+        actAsSuperAdmin();
+        storeWithMail();
+        setLastSend([
             'mail_last_failure_at' => '2026-12-05 14:02:00',
             'mail_last_error' => 'Unable to send an email: {"error":{"code":"ErrorAccessDenied","message":"Access is denied.","innererror":{"internalexception":{"message":"No Mail.Send permission.","type":"Micro',
         ]);
 
-        $this->page()
+        page()
             ->assertSee('ErrorAccessDenied: No Mail.Send permission.')
             ->assertDontSee('innererror');
-    }
+    });
 
-    public function test_last_send_shows_success_when_newer_than_failure(): void
-    {
-        $this->actAsSuperAdmin();
-        $this->storeWithMail();
-        DB::table('integrations')->where('key', 'microsoft')->update([
+    it('shows the success when it is newer than the failure', function () {
+        actAsSuperAdmin();
+        storeWithMail();
+        setLastSend([
             'mail_last_success_at' => '2026-12-05 14:10:00',
             'mail_last_failure_at' => '2026-12-05 14:02:00',
             'mail_last_error' => 'ErrorAccessDenied: not allowed',
         ]);
 
-        $this->page()
+        page()
             ->assertSee('Last successful: 5 Dec 2026, 14:10')
             ->assertDontSee('Last failure')
             ->assertDontSee('Error details')
             ->assertDontSee('ErrorAccessDenied');
-    }
+    });
+});
 
-    public function test_send_test_email_goes_through_graph_even_when_mail_is_off(): void
-    {
-        $this->actAsSuperAdmin();
-        $this->storeWithMail();
-        $this->responses = [$this->token(), $this->respond(202)];
+it('sends the test email through graph even when mail is off', function () {
+    actAsSuperAdmin();
+    storeWithMail();
+    $this->responses = [token(), respond(202)];
 
-        $this->page()
-            ->callAction($this->action('sendTestEmail'))
-            ->assertNotified('Test email sent to admin@example.com');
+    page()
+        ->callAction(emailAction('sendTestEmail'))
+        ->assertNotified('Test email sent to admin@example.com');
 
-        $body = json_decode($this->requests[1]['options']['body'], true);
-        $this->assertSame('admin@example.com', $body['message']['toRecipients'][0]['emailAddress']['address']);
-        $this->assertSame('noreply@example.com', $body['message']['from']['emailAddress']['address']);
-        $this->assertFalse(Integration::for('microsoft')->settings['mail_enabled']);
-        $this->assertNotNull(Integration::for('microsoft')->mail_last_success_at);
-    }
+    $body = json_decode($this->requests[1]['options']['body'], true);
+    expect($body['message']['toRecipients'][0]['emailAddress']['address'])->toBe('admin@example.com')
+        ->and($body['message']['from']['emailAddress']['address'])->toBe('noreply@example.com')
+        ->and(Integration::for('microsoft')->settings['mail_enabled'])->toBeFalse()
+        ->and(Integration::for('microsoft')->mail_last_success_at)->not->toBeNull();
+});
 
-    public function test_send_test_email_failure_shows_the_graph_error(): void
-    {
-        $this->actAsSuperAdmin();
-        $this->storeWithMail();
-        $this->responses = [$this->token(), $this->respond(403, '{"error":{"code":"ErrorAccessDenied"}}')];
+it('shows the graph error when the test email fails', function () {
+    actAsSuperAdmin();
+    storeWithMail();
+    $this->responses = [token(), respond(403, '{"error":{"code":"ErrorAccessDenied"}}')];
 
-        $this->page()
-            ->callAction($this->action('sendTestEmail'))
-            ->assertNotified(
-                Notification::make()
-                    ->danger()
-                    ->title('Test email failed')
-                    ->body('ErrorAccessDenied')
-                    ->persistent(),
-            );
+    page()
+        ->callAction(emailAction('sendTestEmail'))
+        ->assertNotified(
+            Notification::make()
+                ->danger()
+                ->title('Test email failed')
+                ->body('ErrorAccessDenied')
+                ->persistent(),
+        );
 
-        $this->assertStringContainsString('ErrorAccessDenied', Integration::for('microsoft')->mail_last_error);
-    }
+    expect(Integration::for('microsoft')->mail_last_error)->toContain('ErrorAccessDenied');
+});
 
-    public function test_turn_on_mail_requires_a_successful_test(): void
-    {
-        $this->actAsSuperAdmin();
-        $this->storeWithMail();
-        $this->responses = [$this->token(), $this->respond(403, '{"error":{"code":"ErrorAccessDenied"}}')];
+it('only turns mail on after a successful test', function () {
+    actAsSuperAdmin();
+    storeWithMail();
+    $this->responses = [token(), respond(403, '{"error":{"code":"ErrorAccessDenied"}}')];
 
-        $this->page()
-            ->callAction($this->action('turnOnMail'))
-            ->assertNotified('Test email failed');
+    page()
+        ->callAction(emailAction('turnOnMail'))
+        ->assertNotified('Test email failed');
 
-        $this->assertFalse(Integration::for('microsoft')->settings['mail_enabled']);
+    expect(Integration::for('microsoft')->settings['mail_enabled'])->toBeFalse();
 
-        $this->responses = [$this->respond(202)];
+    $this->responses = [respond(202)];
 
-        $this->page()
-            ->callAction($this->action('turnOnMail'))
-            ->assertNotified('Email is on');
+    page()
+        ->callAction(emailAction('turnOnMail'))
+        ->assertNotified('Email is on');
 
-        $this->assertTrue(Integration::for('microsoft')->settings['mail_enabled']);
-    }
+    expect(Integration::for('microsoft')->settings['mail_enabled'])->toBeTrue();
+});
 
-    public function test_turn_off_mail_only_changes_mail_enabled(): void
-    {
-        $this->actAsSuperAdmin();
-        $this->storeWithMail(['mail_enabled' => true]);
-        $before = Integration::for('microsoft');
+it('only changes mail_enabled when mail is turned off', function () {
+    actAsSuperAdmin();
+    storeWithMail(['mail_enabled' => true]);
+    $before = Integration::for('microsoft');
 
-        $this->page()
-            ->assertDontSee('Turn on email')
-            ->callAction($this->action('turnOffMail'))
-            ->assertNotified('Email is off');
+    page()
+        ->assertDontSee('Turn on email')
+        ->callAction(emailAction('turnOffMail'))
+        ->assertNotified('Email is off');
 
-        $after = Integration::for('microsoft');
-        $this->assertFalse($after->settings['mail_enabled']);
-        $this->assertEquals(array_replace($before->settings, ['mail_enabled' => false]), $after->settings);
-        $this->assertTrue($after->enabled);
-    }
+    $after = Integration::for('microsoft');
+    expect($after->settings['mail_enabled'])->toBeFalse()
+        ->and($after->settings)->toEqual(array_replace($before->settings, ['mail_enabled' => false]))
+        ->and($after->enabled)->toBeTrue();
+});
 
-    public function test_edit_mail_prefills_the_single_tenant_and_saves_through_the_writer(): void
-    {
-        $this->actAsSuperAdmin();
-        $this->store();
+it('prefills the single tenant when editing mail and saves through the writer', function () {
+    actAsSuperAdmin();
+    store();
 
-        $this->page()
-            ->mountAction($this->action('edit'))
-            ->assertSchemaStateSet([
-                'settings.mail_from_address' => null,
-                'settings.mail_tenant' => self::TENANT,
-            ])
-            ->fillForm([
-                'settings.mail_from_address' => ' noreply@example.com ',
-                'settings.mail_from_name' => 'Website',
-            ])
-            ->callMountedAction()
-            ->assertHasNoActionErrors();
+    page()
+        ->mountAction(emailAction('edit'))
+        ->assertSchemaStateSet([
+            'settings.mail_from_address' => null,
+            'settings.mail_tenant' => TENANT,
+        ])
+        ->fillForm([
+            'settings.mail_from_address' => ' noreply@example.com ',
+            'settings.mail_from_name' => 'Website',
+        ])
+        ->callMountedAction()
+        ->assertHasNoActionErrors();
 
-        $settings = Integration::for('microsoft')->settings;
-        $this->assertSame('noreply@example.com', $settings['mail_from_address']);
-        $this->assertSame('Website', $settings['mail_from_name']);
-        $this->assertSame(self::TENANT, $settings['mail_tenant']);
-    }
+    expect(Integration::for('microsoft')->settings)
+        ->mail_from_address->toBe('noreply@example.com')
+        ->mail_from_name->toBe('Website')
+        ->mail_tenant->toBe(TENANT);
+});
 
-    public function test_edit_mail_rejects_an_invalid_sender(): void
-    {
-        $this->actAsSuperAdmin();
-        $this->store(['tenants' => [self::TENANT, self::OTHER_TENANT]]);
+it('rejects an invalid sender when editing mail', function () {
+    actAsSuperAdmin();
+    store(['tenants' => [TENANT, OTHER_TENANT]]);
 
-        $this->page()
-            ->mountAction($this->action('edit'))
-            ->assertSchemaStateSet(['settings.mail_tenant' => null])
-            ->fillForm(['settings.mail_from_address' => 'not-an-email'])
-            ->callMountedAction()
-            ->assertHasActionErrors();
+    page()
+        ->mountAction(emailAction('edit'))
+        ->assertSchemaStateSet(['settings.mail_tenant' => null])
+        ->fillForm(['settings.mail_from_address' => 'not-an-email'])
+        ->callMountedAction()
+        ->assertHasActionErrors();
 
-        $this->assertArrayNotHasKey('mail_from_address', Integration::for('microsoft')->settings);
-    }
+    expect(Integration::for('microsoft')->settings)->not->toHaveKey('mail_from_address');
+});
 
-    public function test_warns_when_the_default_mailer_bypasses_the_integration(): void
-    {
-        $this->actAsSuperAdmin();
-        $this->storeWithMail(['mail_enabled' => true]);
+it('warns when the default mailer bypasses the integration', function () {
+    actAsSuperAdmin();
+    storeWithMail(['mail_enabled' => true]);
 
-        config(['mail.default' => 'log']);
-        $this->page()->assertSee('MAIL_MAILER is set to “log”, so the app’s emails don’t go through this integration. Set MAIL_MAILER=integrations.');
+    config(['mail.default' => 'log']);
+    page()->assertSee('MAIL_MAILER is set to “log”, so the app’s emails don’t go through this integration. Set MAIL_MAILER=integrations.');
 
-        config(['mail.default' => 'integrations']);
-        $this->page()->assertDontSee('MAIL_MAILER is set to');
-    }
+    config(['mail.default' => 'integrations']);
+    page()->assertDontSee('MAIL_MAILER is set to');
+});
 
-    public function test_header_actions_are_labelled_for_sign_in(): void
-    {
-        $this->actAsSuperAdmin();
-        $this->storeWithMail();
-        $integration = Integration::for('microsoft');
-        $integration->credentials = ['secret_expires_at' => now()->addDays(5)->toDateString()] + $integration->credentials;
-        $integration->save();
+it('labels the header actions for sign-in', function () {
+    actAsSuperAdmin();
+    storeWithMail();
+    $integration = Integration::for('microsoft');
+    $integration->credentials = ['secret_expires_at' => now()->addDays(5)->toDateString()] + $integration->credentials;
+    $integration->save();
 
-        $this->get('/integrations/microsoft')
-            ->assertSee('Turn off sign-in')
-            ->assertDontSee('Turn on sign-in')
-            ->assertSee('Sign-in and email stop working when the secret expires.', false);
-    }
+    $this->get('/integrations/microsoft')
+        ->assertSee('Turn off sign-in')
+        ->assertDontSee('Turn on sign-in')
+        ->assertSee('Sign-in and email stop working when the secret expires.', false);
+});
 
-    public function test_non_super_admins_cannot_call_mail_actions(): void
-    {
-        $this->actAsSuperAdmin();
-        $this->storeWithMail(['mail_enabled' => true]);
+it('stops users who are not super admins from calling mail actions', function () {
+    actAsSuperAdmin();
+    storeWithMail(['mail_enabled' => true]);
 
-        $page = $this->page()->mountAction($this->action('turnOffMail'));
+    $page = page()->mountAction(emailAction('turnOffMail'));
 
-        $this->actingAs(User::factory()->create());
+    $this->actingAs(User::factory()->create());
 
-        $page->callMountedAction()->assertForbidden();
+    $page->callMountedAction()->assertForbidden();
 
-        $this->assertTrue(Integration::for('microsoft')->settings['mail_enabled']);
-        $this->assertSame([], $this->requests);
-    }
-}
+    expect(Integration::for('microsoft')->settings['mail_enabled'])->toBeTrue()
+        ->and($this->requests)->toBe([]);
+});

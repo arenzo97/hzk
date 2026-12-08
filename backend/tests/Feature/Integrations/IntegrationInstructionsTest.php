@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature\Integrations;
+namespace Tests\Feature\Integrations\IntegrationInstructionsTest;
 
 use App\Filament\Pages\IntegrationView;
 use App\Integrations\IntegrationRegistry;
@@ -9,206 +9,184 @@ use App\Models\Integration;
 use App\Models\User;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
-use Tests\TestCase;
 
-class IntegrationInstructionsTest extends TestCase
+const TENANT = '11111111-2222-3333-4444-555555555555';
+
+const OTHER_TENANT = '66666666-7777-8888-9999-000000000000';
+
+beforeEach(function () {
+    Filament::setCurrentPanel('admin');
+
+    $role = Role::create(['name' => config('filament-shield.super_admin.name')]);
+    $user = User::factory()->create();
+    $user->assignRole($role);
+    $this->actingAs($user);
+});
+
+/**
+ * @param  array<string, string>  $instructions
+ * @param  array<string, string>  $hints
+ */
+function fakeDefinition(array $instructions, array $hints = [], ?string $summary = null): void
 {
-    use RefreshDatabase;
-
-    private const TENANT = '11111111-2222-3333-4444-555555555555';
-
-    protected function setUp(): void
+    $definition = new class($instructions, $hints, $summary) extends MicrosoftIntegration
     {
-        parent::setUp();
+        public function __construct(private array $texts, private array $hintMap, private ?string $summary) {}
 
-        Filament::setCurrentPanel('admin');
-
-        $role = Role::create(['name' => config('filament-shield.super_admin.name')]);
-        $user = User::factory()->create();
-        $user->assignRole($role);
-        $this->actingAs($user);
-    }
-
-    /**
-     * @param  array<string, string>  $instructions
-     * @param  array<string, string>  $hints
-     */
-    private function fakeDefinition(array $instructions, array $hints = [], ?string $summary = null): void
-    {
-        $definition = new class($instructions, $hints, $summary) extends MicrosoftIntegration
+        public function instructions(): array
         {
-            public function __construct(private array $texts, private array $hintMap, private ?string $summary) {}
-
-            public function instructions(): array
-            {
-                return $this->texts;
-            }
-
-            public function fieldHints(): array
-            {
-                return $this->hintMap;
-            }
-
-            public function accessSummary(Integration $integration): string
-            {
-                return $this->summary ?? parent::accessSummary($integration);
-            }
-        };
-
-        $registry = new class($definition) extends IntegrationRegistry
-        {
-            public function __construct(private MicrosoftIntegration $fake) {}
-
-            public function signIn(): array
-            {
-                return ['microsoft' => $this->fake];
-            }
-        };
-
-        $this->app->instance(IntegrationRegistry::class, $registry);
-    }
-
-    private function storeSetUp(): void
-    {
-        Integration::for('microsoft')->fill([
-            'enabled' => true,
-            'credentials' => ['client_id' => 'client-123', 'client_secret' => 'super-secret', 'secret_expires_at' => '2027-06-01'],
-            'settings' => ['tenants' => [self::TENANT, '66666666-7777-8888-9999-000000000000'], 'domains' => ['example.com'], 'auto_register' => false],
-        ])->save();
-    }
-
-    private function setupHtml(): string
-    {
-        return $this->get('/integrations/microsoft/setup')->assertOk()->getContent();
-    }
-
-    public function test_microsoft_provides_instructions_and_hints(): void
-    {
-        $definition = new MicrosoftIntegration;
-        $instructions = $definition->instructions();
-
-        foreach (['register', 'connection', 'access'] as $key) {
-            $this->assertArrayHasKey($key, $instructions);
-            $this->assertNotSame('', $instructions[$key]);
+            return $this->texts;
         }
-        $this->assertArrayNotHasKey('new_users', $instructions);
-        $this->assertStringContainsString('App registrations → New registration', $instructions['register']);
 
-        $paths = ['credentials.client_id', 'credentials.client_secret', 'credentials.secret_expires_at', 'settings.tenants', 'settings.domains'];
-        $this->assertEqualsCanonicalizing($paths, array_keys($definition->fieldHints()));
-    }
+        public function fieldHints(): array
+        {
+            return $this->hintMap;
+        }
 
-    public function test_microsoft_access_summary(): void
+        public function accessSummary(Integration $integration): string
+        {
+            return $this->summary ?? parent::accessSummary($integration);
+        }
+    };
+
+    $registry = new class($definition) extends IntegrationRegistry
     {
-        $definition = new MicrosoftIntegration;
+        public function __construct(private MicrosoftIntegration $fake) {}
 
-        $one = (new Integration)->forceFill(['settings' => ['tenants' => [self::TENANT], 'domains' => []]]);
-        $this->assertSame('1 tenant · domains: any', $definition->accessSummary($one));
+        public function signIn(): array
+        {
+            return ['microsoft' => $this->fake];
+        }
+    };
 
-        $two = (new Integration)->forceFill(['settings' => ['tenants' => [self::TENANT, '66666666-7777-8888-9999-000000000000'], 'domains' => ['a.org', 'b.org']]]);
-        $this->assertSame('2 tenants · domains: a.org, b.org', $definition->accessSummary($two));
+    app()->instance(IntegrationRegistry::class, $registry);
+}
+
+function storeSetUp(): void
+{
+    Integration::for('microsoft')->fill([
+        'enabled' => true,
+        'credentials' => ['client_id' => 'client-123', 'client_secret' => 'super-secret', 'secret_expires_at' => '2027-06-01'],
+        'settings' => ['tenants' => [TENANT, OTHER_TENANT], 'domains' => ['example.com'], 'auto_register' => false],
+    ])->save();
+}
+
+function setupHtml(): string
+{
+    return test()->get('/integrations/microsoft/setup')->assertOk()->getContent();
+}
+
+it('gives microsoft instructions and field hints', function () {
+    $definition = new MicrosoftIntegration;
+    $instructions = $definition->instructions();
+
+    foreach (['register', 'connection', 'access'] as $key) {
+        expect($instructions)->toHaveKey($key)
+            ->and($instructions[$key])->not->toBe('');
     }
+    expect($instructions)->not->toHaveKey('new_users')
+        ->and($instructions['register'])->toContain('App registrations → New registration')
+        ->and(array_keys($definition->fieldHints()))->toEqualCanonicalizing([
+            'credentials.client_id',
+            'credentials.client_secret',
+            'credentials.secret_expires_at',
+            'settings.tenants',
+            'settings.domains',
+        ]);
+});
 
-    public function test_wizard_step_one_uses_integration_instructions(): void
-    {
+it('summarises microsoft access', function () {
+    $definition = new MicrosoftIntegration;
+
+    $one = (new Integration)->forceFill(['settings' => ['tenants' => [TENANT], 'domains' => []]]);
+    $two = (new Integration)->forceFill(['settings' => ['tenants' => [TENANT, OTHER_TENANT], 'domains' => ['a.org', 'b.org']]]);
+
+    expect($definition->accessSummary($one))->toBe('1 tenant · domains: any')
+        ->and($definition->accessSummary($two))->toBe('2 tenants · domains: a.org, b.org');
+});
+
+describe('setup wizard', function () {
+    it('uses the integration\'s instructions in step one', function () {
         $this->get('/integrations/microsoft/setup')->assertOk()->assertSee('App registrations → New registration');
 
-        $this->fakeDefinition(['register' => 'REGISTER-MARKER-XYZ']);
+        fakeDefinition(['register' => 'REGISTER-MARKER-XYZ']);
 
-        $html = $this->setupHtml();
-        $this->assertStringContainsString('REGISTER-MARKER-XYZ', $html);
-        $this->assertStringNotContainsString('Entra', $html);
-    }
+        expect(setupHtml())->toContain('REGISTER-MARKER-XYZ')
+            ->not->toContain('Entra');
+    });
 
-    public function test_wizard_step_one_does_not_mention_client_secret_but_credentials_step_does(): void
-    {
-        $html = $this->setupHtml();
+    it('leaves the client secret out of step one but mentions it in the credentials step', function () {
+        $html = setupHtml();
 
         $start = strpos($html, 'App registrations');
         $end = strpos($html, 'Open your app registration');
-        $this->assertNotFalse($start);
-        $this->assertNotFalse($end);
-        $this->assertGreaterThan($start, $end);
+        expect($start)->not->toBeFalse()
+            ->and($end)->not->toBeFalse()
+            ->toBeGreaterThan($start);
 
         $stepOne = substr($html, $start, $end - $start);
-        $this->assertStringNotContainsStringIgnoringCase('client secret', $stepOne);
-        $this->assertStringNotContainsString('Certificates', $stepOne);
+        expect(mb_strtolower($stepOne))->not->toContain('client secret')
+            ->and($stepOne)->not->toContain('Certificates')
+            ->and(substr($html, $end))->toContain('Certificates &amp; secrets');
+    });
 
-        $this->assertStringContainsString('Certificates &amp; secrets', substr($html, $end));
-    }
+    it('shows "where to find this" on steps that define it', function () {
+        fakeDefinition(['register' => 'R', 'connection' => 'CONN-MARKER', 'access' => 'ACCESS-MARKER']);
 
-    public function test_wizard_steps_show_where_to_find_this_when_defined(): void
-    {
-        $this->fakeDefinition([
-            'register' => 'R', 'connection' => 'CONN-MARKER', 'access' => 'ACCESS-MARKER',
-        ]);
+        $html = setupHtml();
 
-        $html = $this->setupHtml();
+        expect($html)->toContain('CONN-MARKER')
+            ->toContain('ACCESS-MARKER')
+            ->and(substr_count($html, 'Where to find this'))->toBe(2);
 
-        $this->assertStringContainsString('CONN-MARKER', $html);
-        $this->assertStringContainsString('ACCESS-MARKER', $html);
-        $this->assertSame(2, substr_count($html, 'Where to find this'));
+        fakeDefinition(['register' => 'R', 'new_users' => 'NEW-USERS-MARKER']);
+        $html = setupHtml();
 
-        $this->fakeDefinition(['register' => 'R', 'new_users' => 'NEW-USERS-MARKER']);
-        $html = $this->setupHtml();
-        $this->assertStringContainsString('NEW-USERS-MARKER', $html);
-        $this->assertSame(1, substr_count($html, 'Where to find this'));
-    }
+        expect($html)->toContain('NEW-USERS-MARKER')
+            ->and(substr_count($html, 'Where to find this'))->toBe(1);
+    });
 
-    public function test_edit_modals_show_instructions(): void
-    {
-        $this->storeSetUp();
-        $this->fakeDefinition(['connection' => 'CONN-MARKER', 'access' => 'ACCESS-MARKER']);
+    it('renders field hints as helper text', function () {
+        $html = setupHtml();
 
-        $edit = fn (string $section) => TestAction::make('edit')->schemaComponent($section, 'content');
+        expect($html)
+            ->toContain('Overview → Application (client) ID')
+            ->toContain('Certificates &amp; secrets → the secret&#039;s Value (shown once)')
+            ->toContain('Certificates &amp; secrets → Expires')
+            ->toContain('Overview → Directory (tenant) ID')
+            ->toContain('Verified domains, e.g. example.org')
+            ->toContain('Not set.')
+            ->toContain('Directory (tenant) IDs whose accounts may sign in.')
+            ->toContain('Only these email domains may sign in.');
+    });
 
-        $page = fn (string $section) => Livewire::test(IntegrationView::class, ['integration' => 'microsoft'])
-            ->mountAction($edit($section));
+    it('escapes html in instruction markdown', function () {
+        fakeDefinition(['register' => '**bold** <script>alert(1)</script>']);
 
-        $page('connection')->assertSchemaComponentExists('instructions', 'mountedActionSchema0');
-        $page('access')->assertSchemaComponentExists('instructions', 'mountedActionSchema0');
-        $page('newUsers')->assertSchemaComponentDoesNotExist('instructions', 'mountedActionSchema0');
-    }
+        expect(setupHtml())->toContain('<strong>bold</strong>')
+            ->not->toContain('<script>alert(1)</script>')
+            ->toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    });
+});
 
-    public function test_field_hints_render_as_helper_text(): void
-    {
-        $html = $this->setupHtml();
+it('shows instructions in the edit modals', function () {
+    storeSetUp();
+    fakeDefinition(['connection' => 'CONN-MARKER', 'access' => 'ACCESS-MARKER']);
 
-        foreach ([
-            'Overview → Application (client) ID',
-            'Certificates &amp; secrets → the secret&#039;s Value (shown once)',
-            'Certificates &amp; secrets → Expires',
-            'Overview → Directory (tenant) ID',
-            'Verified domains, e.g. example.org',
-        ] as $hint) {
-            $this->assertStringContainsString($hint, $html);
-        }
+    $page = fn (string $section) => Livewire::test(IntegrationView::class, ['integration' => 'microsoft'])
+        ->mountAction(TestAction::make('edit')->schemaComponent($section, 'content'));
 
-        $this->assertStringContainsString('Not set.', $html);
-        $this->assertStringContainsString('Directory (tenant) IDs whose accounts may sign in.', $html);
-        $this->assertStringContainsString('Only these email domains may sign in.', $html);
-    }
+    $page('connection')->assertSchemaComponentExists('instructions', 'mountedActionSchema0');
+    $page('access')->assertSchemaComponentExists('instructions', 'mountedActionSchema0');
+    $page('newUsers')->assertSchemaComponentDoesNotExist('instructions', 'mountedActionSchema0');
+});
 
-    public function test_instructions_markdown_escapes_html(): void
-    {
-        $this->fakeDefinition(['register' => '**bold** <script>alert(1)</script>']);
+it('takes the access summary on the view page from the integration', function () {
+    storeSetUp();
+    fakeDefinition([], [], 'SUMMARY-FROM-DEFINITION');
 
-        $html = $this->setupHtml();
-
-        $this->assertStringContainsString('<strong>bold</strong>', $html);
-        $this->assertStringNotContainsString('<script>alert(1)</script>', $html);
-        $this->assertStringContainsString('&lt;script&gt;alert(1)&lt;/script&gt;', $html);
-    }
-
-    public function test_view_access_summary_comes_from_integration(): void
-    {
-        $this->storeSetUp();
-        $this->fakeDefinition([], [], 'SUMMARY-FROM-DEFINITION');
-
-        Livewire::test(IntegrationView::class, ['integration' => 'microsoft'])
-            ->assertSee('SUMMARY-FROM-DEFINITION');
-    }
-}
+    Livewire::test(IntegrationView::class, ['integration' => 'microsoft'])
+        ->assertSee('SUMMARY-FROM-DEFINITION');
+});

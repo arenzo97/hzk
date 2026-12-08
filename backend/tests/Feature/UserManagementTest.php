@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature;
+namespace Tests\Feature\UserManagementTest;
 
 use App\Filament\Resources\Users\Pages\CreateUser;
 use App\Filament\Resources\Users\Pages\EditUser;
@@ -10,305 +10,277 @@ use App\Models\User;
 use App\Notifications\NewUserNotification;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Facades\Filament;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Filament\Notifications\Notification as FilamentNotification;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
+use Mockery;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
-use Tests\TestCase;
 
-class UserManagementTest extends TestCase
+beforeEach(function () {
+    Filament::setCurrentPanel('admin');
+
+    $this->superAdminRole = Role::create(['name' => config('filament-shield.super_admin.name')]);
+    $this->editorRole = Role::create(['name' => 'editor']);
+});
+
+function userManager(): User
 {
-    use RefreshDatabase;
-
-    protected Role $superAdminRole;
-
-    protected Role $editorRole;
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        Filament::setCurrentPanel('admin');
-
-        $this->superAdminRole = Role::create(['name' => config('filament-shield.super_admin.name')]);
-        $this->editorRole = Role::create(['name' => 'editor']);
+    $user = User::factory()->create();
+    $role = Role::create(['name' => 'user-manager']);
+    foreach (['ViewAny', 'View', 'Create', 'Update', 'Delete', 'DeleteAny'] as $action) {
+        $role->givePermissionTo(Permission::create(['name' => "{$action}:User"]));
     }
+    $user->assignRole($role);
 
-    protected function userManager(): User
-    {
-        $user = User::factory()->create();
-        $role = Role::create(['name' => 'user-manager']);
-        foreach (['ViewAny', 'View', 'Create', 'Update', 'Delete', 'DeleteAny'] as $action) {
-            $role->givePermissionTo(Permission::create(['name' => "{$action}:User"]));
-        }
-        $user->assignRole($role);
-
-        return $user;
-    }
-
-    protected function superAdmin(): User
-    {
-        return User::factory()->create()->assignRole($this->superAdminRole);
-    }
-
-    public function test_users_without_user_permissions_cannot_manage_users(): void
-    {
-        $someone = User::factory()->create();
-        $this->actingAs(User::factory()->create()->assignRole($this->editorRole));
-
-        $this->get(UserResource::getUrl())->assertForbidden();
-        $this->get(UserResource::getUrl('create'))->assertForbidden();
-        $this->get(UserResource::getUrl('edit', ['record' => $someone]))->assertForbidden();
-    }
-
-    public function test_user_manager_can_list_create_and_edit_ordinary_users(): void
-    {
-        $someone = User::factory()->create();
-        $this->actingAs($this->userManager());
-
-        $this->get(UserResource::getUrl())->assertOk();
-        $this->get(UserResource::getUrl('create'))->assertOk();
-        $this->get(UserResource::getUrl('edit', ['record' => $someone]))->assertOk();
-    }
-
-    public function test_user_manager_cannot_edit_or_delete_a_super_admin(): void
-    {
-        $boss = $this->superAdmin();
-        $this->actingAs($this->userManager());
-
-        $this->get(UserResource::getUrl('edit', ['record' => $boss]))->assertForbidden();
-        $this->assertFalse(auth()->user()->can('delete', $boss));
-    }
-
-    public function test_user_manager_cannot_grant_the_super_admin_role(): void
-    {
-        $this->actingAs($this->userManager());
-
-        Livewire::test(CreateUser::class)
-            ->fillForm([
-                'first_name' => 'Sneaky',
-                'last_name' => 'Editor',
-                'email' => 'sneaky@example.com',
-                'password' => 'password-123',
-                'roles' => [$this->superAdminRole->id],
-            ])
-            ->call('create');
-
-        $created = User::where('email', 'sneaky@example.com')->first();
-        $this->assertFalse($created?->hasRole($this->superAdminRole) ?? false);
-    }
-
-    public function test_user_manager_can_still_grant_other_roles(): void
-    {
-        $this->actingAs($this->userManager());
-
-        Livewire::test(CreateUser::class)
-            ->fillForm([
-                'first_name' => 'New',
-                'last_name' => 'Editor',
-                'email' => 'new@example.com',
-                'password' => 'password-123',
-                'roles' => [$this->editorRole->id],
-            ])
-            ->call('create')
-            ->assertHasNoFormErrors();
-
-        $this->assertTrue(User::where('email', 'new@example.com')->first()->hasRole($this->editorRole));
-    }
-
-    public function test_breadcrumbs_and_titles_show_the_users_name(): void
-    {
-        $this->actingAs($this->superAdmin());
-        $sam = User::factory()->create(['first_name' => 'Sam', 'last_name' => 'Smith']);
-
-        $this->get(UserResource::getUrl('view', ['record' => $sam]))
-            ->assertOk()
-            ->assertSeeInOrder(['Users', 'Sam Smith', 'View']);
-
-        $this->get(UserResource::getUrl('edit', ['record' => $sam]))
-            ->assertOk()
-            ->assertSeeInOrder(['Users', 'Sam Smith', 'Edit']);
-    }
-
-    public function test_global_search_finds_users_by_name_and_email(): void
-    {
-        $this->actingAs($this->superAdmin());
-        User::factory()->create(['first_name' => 'Sam', 'last_name' => 'Smith', 'email' => 'sam@example.com']);
-
-        $this->assertSame(['Sam Smith'], UserResource::getGlobalSearchResults('Smith')->pluck('title')->all());
-        $this->assertSame(['Sam Smith'], UserResource::getGlobalSearchResults('sam@example')->pluck('title')->all());
-    }
-
-    public function test_creating_a_user_queues_the_welcome_with_the_typed_password(): void
-    {
-        Notification::fake();
-        $this->actingAs($this->userManager());
-
-        Livewire::test(CreateUser::class)
-            ->fillForm([
-                'first_name' => 'Sam',
-                'last_name' => 'Smith',
-                'email' => 'sam@example.com',
-                'password' => 'Typed-Pass-1',
-                'roles' => [$this->editorRole->id],
-            ])
-            ->call('create')
-            ->assertHasNoFormErrors()
-            ->assertNotified(
-                \Filament\Notifications\Notification::make()
-                    ->success()
-                    ->title('User created')
-                    ->body('A welcome email is on its way to sam@example.com.'),
-            );
-
-        $user = User::where('email', 'sam@example.com')->sole();
-        Notification::assertSentTo($user, NewUserNotification::class, fn (NewUserNotification $notification): bool => $notification->password === 'Typed-Pass-1');
-        $this->assertNotSame('Typed-Pass-1', $user->getRawOriginal('password'));
-        $this->assertTrue(Hash::check('Typed-Pass-1', $user->getRawOriginal('password')));
-    }
-
-    public function test_typed_password_is_not_logged_or_kept_on_the_page(): void
-    {
-        Notification::fake();
-        Log::spy();
-        $this->actingAs($this->userManager());
-
-        $page = Livewire::test(CreateUser::class)
-            ->fillForm([
-                'first_name' => 'Sam',
-                'last_name' => 'Smith',
-                'email' => 'sam@example.com',
-                'password' => 'Typed-Pass-1',
-            ])
-            ->call('create')
-            ->assertHasNoFormErrors();
-
-        Log::shouldNotHaveReceived('info', [\Mockery::on(fn ($message): bool => str_contains((string) $message, 'Typed-Pass-1'))]);
-        // `data` is the form the admin typed into; nothing else on the page may hold the password.
-        $this->assertStringNotContainsString('Typed-Pass-1', json_encode(Arr::except($page->instance()->all(), ['data'])));
-    }
-
-    public function test_super_admin_can_grant_the_super_admin_role_and_edit_super_admins(): void
-    {
-        $other = $this->superAdmin();
-        $this->actingAs($this->superAdmin());
-
-        $this->get(UserResource::getUrl('edit', ['record' => $other]))->assertOk();
-
-        Livewire::test(CreateUser::class)
-            ->fillForm([
-                'first_name' => 'Second',
-                'last_name' => 'Admin',
-                'email' => 'second@example.com',
-                'password' => 'password-123',
-                'roles' => [$this->superAdminRole->id],
-            ])
-            ->call('create')
-            ->assertHasNoFormErrors();
-
-        $this->assertTrue(User::where('email', 'second@example.com')->first()->hasRole($this->superAdminRole));
-    }
-
-    public function test_bulk_delete_by_user_manager_skips_super_admins(): void
-    {
-        $boss = $this->superAdmin();
-        $ordinary = User::factory()->create();
-        $this->actingAs($this->userManager());
-
-        Livewire::test(ListUsers::class)
-            ->callTableBulkAction(DeleteBulkAction::class, [$boss, $ordinary]);
-
-        $this->assertModelExists($boss);
-        $this->assertModelMissing($ordinary);
-    }
-
-    protected function linkMicrosoft(User $user): void
-    {
-        $user->socialiteUsers()->create([
-            'provider' => 'microsoft',
-            'provider_id' => 'ms-'.$user->id,
-            'tenant_id' => 'tenant-1',
-        ]);
-    }
-
-    public function test_edit_user_with_blank_password_keeps_password(): void
-    {
-        $someone = User::factory()->create(['password' => 'original-pass']);
-        $hash = $someone->fresh()->password;
-        $this->actingAs($this->userManager());
-
-        Livewire::test(EditUser::class, ['record' => $someone->getRouteKey()])
-            ->fillForm(['first_name' => 'Renamed', 'password' => ''])
-            ->call('save')
-            ->assertHasNoFormErrors();
-
-        $someone->refresh();
-        $this->assertSame('Renamed', $someone->first_name);
-        $this->assertSame($hash, $someone->password);
-    }
-
-    public function test_edit_sso_only_user_without_password_succeeds(): void
-    {
-        $someone = User::factory()->create(['password' => null]);
-        $this->actingAs($this->userManager());
-
-        Livewire::test(EditUser::class, ['record' => $someone->getRouteKey()])
-            ->fillForm(['first_name' => 'Renamed'])
-            ->call('save')
-            ->assertHasNoFormErrors();
-
-        $someone->refresh();
-        $this->assertSame('Renamed', $someone->first_name);
-        $this->assertFalse($someone->hasPassword());
-    }
-
-    public function test_create_user_still_requires_password(): void
-    {
-        $this->actingAs($this->userManager());
-
-        Livewire::test(CreateUser::class)
-            ->fillForm([
-                'first_name' => 'No',
-                'last_name' => 'Password',
-                'email' => 'nopass@example.com',
-                'password' => '',
-            ])
-            ->call('create')
-            ->assertHasFormErrors(['password' => 'required']);
-    }
-
-    public function test_super_admin_can_unlink_user_with_password(): void
-    {
-        $someone = User::factory()->create();
-        $this->linkMicrosoft($someone);
-        $this->actingAs($this->superAdmin());
-
-        Livewire::test(EditUser::class, ['record' => $someone->getRouteKey()])
-            ->assertActionVisible('unlinkMicrosoft')
-            ->callAction('unlinkMicrosoft');
-
-        $this->assertSame(0, $someone->socialiteUsers()->count());
-    }
-
-    public function test_unlink_action_hidden_for_passwordless_user_and_for_non_super_admin(): void
-    {
-        $passwordless = User::factory()->create(['password' => null]);
-        $this->linkMicrosoft($passwordless);
-        $withPassword = User::factory()->create();
-        $this->linkMicrosoft($withPassword);
-
-        $this->actingAs($this->superAdmin());
-        Livewire::test(EditUser::class, ['record' => $passwordless->getRouteKey()])
-            ->assertActionHidden('unlinkMicrosoft');
-        $this->assertSame(1, $passwordless->socialiteUsers()->count());
-
-        $this->actingAs($this->userManager());
-        Livewire::test(EditUser::class, ['record' => $withPassword->getRouteKey()])
-            ->assertActionHidden('unlinkMicrosoft');
-        $this->assertSame(1, $withPassword->socialiteUsers()->count());
-    }
+    return $user;
 }
+
+function superAdmin(): User
+{
+    return User::factory()->create()->assignRole(test()->superAdminRole);
+}
+
+function linkMicrosoft(User $user): void
+{
+    $user->socialiteUsers()->create([
+        'provider' => 'microsoft',
+        'provider_id' => 'ms-'.$user->id,
+        'tenant_id' => 'tenant-1',
+    ]);
+}
+
+it('stops users without user permissions from managing users', function () {
+    $someone = User::factory()->create();
+    $this->actingAs(User::factory()->create()->assignRole($this->editorRole));
+
+    $this->get(UserResource::getUrl())->assertForbidden();
+    $this->get(UserResource::getUrl('create'))->assertForbidden();
+    $this->get(UserResource::getUrl('edit', ['record' => $someone]))->assertForbidden();
+});
+
+it('lets a user manager list, create and edit ordinary users', function () {
+    $someone = User::factory()->create();
+    $this->actingAs(userManager());
+
+    $this->get(UserResource::getUrl())->assertOk();
+    $this->get(UserResource::getUrl('create'))->assertOk();
+    $this->get(UserResource::getUrl('edit', ['record' => $someone]))->assertOk();
+});
+
+it('stops a user manager from editing or deleting a super admin', function () {
+    $boss = superAdmin();
+    $this->actingAs(userManager());
+
+    $this->get(UserResource::getUrl('edit', ['record' => $boss]))->assertForbidden();
+    expect(auth()->user()->can('delete', $boss))->toBeFalse();
+});
+
+it('stops a user manager from granting the super admin role', function () {
+    $this->actingAs(userManager());
+
+    Livewire::test(CreateUser::class)
+        ->fillForm([
+            'first_name' => 'Sneaky',
+            'last_name' => 'Editor',
+            'email' => 'sneaky@example.com',
+            'password' => 'password-123',
+            'roles' => [$this->superAdminRole->id],
+        ])
+        ->call('create');
+
+    $created = User::where('email', 'sneaky@example.com')->first();
+    expect($created?->hasRole($this->superAdminRole) ?? false)->toBeFalse();
+});
+
+it('still lets a user manager grant other roles', function () {
+    $this->actingAs(userManager());
+
+    Livewire::test(CreateUser::class)
+        ->fillForm([
+            'first_name' => 'New',
+            'last_name' => 'Editor',
+            'email' => 'new@example.com',
+            'password' => 'password-123',
+            'roles' => [$this->editorRole->id],
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    expect(User::where('email', 'new@example.com')->first()->hasRole($this->editorRole))->toBeTrue();
+});
+
+it('shows the user\'s name in breadcrumbs and titles', function () {
+    $this->actingAs(superAdmin());
+    $sam = User::factory()->create(['first_name' => 'Sam', 'last_name' => 'Smith']);
+
+    $this->get(UserResource::getUrl('view', ['record' => $sam]))
+        ->assertOk()
+        ->assertSeeInOrder(['Users', 'Sam Smith', 'View']);
+
+    $this->get(UserResource::getUrl('edit', ['record' => $sam]))
+        ->assertOk()
+        ->assertSeeInOrder(['Users', 'Sam Smith', 'Edit']);
+});
+
+it('finds users by name and email in global search', function () {
+    $this->actingAs(superAdmin());
+    User::factory()->create(['first_name' => 'Sam', 'last_name' => 'Smith', 'email' => 'sam@example.com']);
+
+    expect(UserResource::getGlobalSearchResults('Smith')->pluck('title')->all())->toBe(['Sam Smith'])
+        ->and(UserResource::getGlobalSearchResults('sam@example')->pluck('title')->all())->toBe(['Sam Smith']);
+});
+
+it('queues the welcome with the typed password when a user is created', function () {
+    Notification::fake();
+    $this->actingAs(userManager());
+
+    Livewire::test(CreateUser::class)
+        ->fillForm([
+            'first_name' => 'Sam',
+            'last_name' => 'Smith',
+            'email' => 'sam@example.com',
+            'password' => 'Typed-Pass-1',
+            'roles' => [$this->editorRole->id],
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors()
+        ->assertNotified(
+            FilamentNotification::make()
+                ->success()
+                ->title('User created')
+                ->body('A welcome email is on its way to sam@example.com.'),
+        );
+
+    $user = User::where('email', 'sam@example.com')->sole();
+    Notification::assertSentTo($user, NewUserNotification::class, fn (NewUserNotification $notification): bool => $notification->password === 'Typed-Pass-1');
+    expect($user->getRawOriginal('password'))->not->toBe('Typed-Pass-1')
+        ->and(Hash::check('Typed-Pass-1', $user->getRawOriginal('password')))->toBeTrue();
+});
+
+it('neither logs the typed password nor keeps it on the page', function () {
+    Notification::fake();
+    Log::spy();
+    $this->actingAs(userManager());
+
+    $page = Livewire::test(CreateUser::class)
+        ->fillForm([
+            'first_name' => 'Sam',
+            'last_name' => 'Smith',
+            'email' => 'sam@example.com',
+            'password' => 'Typed-Pass-1',
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    Log::shouldNotHaveReceived('info', [Mockery::on(fn ($message): bool => str_contains((string) $message, 'Typed-Pass-1'))]);
+    // `data` is the form the admin typed into; nothing else on the page may hold the password.
+    expect(json_encode(Arr::except($page->instance()->all(), ['data'])))->not->toContain('Typed-Pass-1');
+});
+
+it('lets a super admin grant the super admin role and edit super admins', function () {
+    $other = superAdmin();
+    $this->actingAs(superAdmin());
+
+    $this->get(UserResource::getUrl('edit', ['record' => $other]))->assertOk();
+
+    Livewire::test(CreateUser::class)
+        ->fillForm([
+            'first_name' => 'Second',
+            'last_name' => 'Admin',
+            'email' => 'second@example.com',
+            'password' => 'password-123',
+            'roles' => [$this->superAdminRole->id],
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    expect(User::where('email', 'second@example.com')->first()->hasRole($this->superAdminRole))->toBeTrue();
+});
+
+it('skips super admins when a user manager bulk deletes', function () {
+    $boss = superAdmin();
+    $ordinary = User::factory()->create();
+    $this->actingAs(userManager());
+
+    Livewire::test(ListUsers::class)
+        ->callTableBulkAction(DeleteBulkAction::class, [$boss, $ordinary]);
+
+    $this->assertModelExists($boss);
+    $this->assertModelMissing($ordinary);
+});
+
+it('keeps the password when a user is saved with a blank one', function () {
+    $someone = User::factory()->create(['password' => 'original-pass']);
+    $hash = $someone->fresh()->password;
+    $this->actingAs(userManager());
+
+    Livewire::test(EditUser::class, ['record' => $someone->getRouteKey()])
+        ->fillForm(['first_name' => 'Renamed', 'password' => ''])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    $someone->refresh();
+    expect($someone->first_name)->toBe('Renamed')
+        ->and($someone->password)->toBe($hash);
+});
+
+it('saves an sso-only user who has no password', function () {
+    $someone = User::factory()->create(['password' => null]);
+    $this->actingAs(userManager());
+
+    Livewire::test(EditUser::class, ['record' => $someone->getRouteKey()])
+        ->fillForm(['first_name' => 'Renamed'])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    $someone->refresh();
+    expect($someone->first_name)->toBe('Renamed')
+        ->and($someone->hasPassword())->toBeFalse();
+});
+
+it('still requires a password when creating a user', function () {
+    $this->actingAs(userManager());
+
+    Livewire::test(CreateUser::class)
+        ->fillForm([
+            'first_name' => 'No',
+            'last_name' => 'Password',
+            'email' => 'nopass@example.com',
+            'password' => '',
+        ])
+        ->call('create')
+        ->assertHasFormErrors(['password' => 'required']);
+});
+
+it('lets a super admin unlink a user who has a password', function () {
+    $someone = User::factory()->create();
+    linkMicrosoft($someone);
+    $this->actingAs(superAdmin());
+
+    Livewire::test(EditUser::class, ['record' => $someone->getRouteKey()])
+        ->assertActionVisible('unlinkMicrosoft')
+        ->callAction('unlinkMicrosoft');
+
+    expect($someone->socialiteUsers()->count())->toBe(0);
+});
+
+it('hides unlink for a passwordless user and for non super admins', function () {
+    $passwordless = User::factory()->create(['password' => null]);
+    linkMicrosoft($passwordless);
+    $withPassword = User::factory()->create();
+    linkMicrosoft($withPassword);
+
+    $this->actingAs(superAdmin());
+    Livewire::test(EditUser::class, ['record' => $passwordless->getRouteKey()])
+        ->assertActionHidden('unlinkMicrosoft');
+    expect($passwordless->socialiteUsers()->count())->toBe(1);
+
+    $this->actingAs(userManager());
+    Livewire::test(EditUser::class, ['record' => $withPassword->getRouteKey()])
+        ->assertActionHidden('unlinkMicrosoft');
+    expect($withPassword->socialiteUsers()->count())->toBe(1);
+});
