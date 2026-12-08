@@ -16,21 +16,32 @@ use Spatie\Permission\Models\Role;
  */
 class NewUserNotifier
 {
-    public function send(User $newUser, ?string $password): void
+    /**
+     * @param  bool  $copies  send the "Also send to" copies (false when resending to the user)
+     * @return bool whether anything was queued (false when the template is switched off or there's no email)
+     */
+    public function send(User $newUser, ?string $password, bool $copies = true): bool
     {
-        $template = MailTemplate::findOrCreateFor(NewUserMail::class);
-
-        if (! $template->isEnabled() || blank($newUser->email)) {
-            return;
+        if (! $this->isEnabled() || blank($newUser->email)) {
+            return false;
         }
 
         $newUser->notify(new NewUserNotification($newUser, $password));
 
-        $members = $this->roleMembers($template->alsoSendToRoleIds(), $newUser);
+        $members = $copies
+            ? $this->roleMembers(MailTemplate::findOrCreateFor(NewUserMail::class)->alsoSendToRoleIds(), $newUser)
+            : collect();
 
         if ($members->isNotEmpty()) {
             Notification::send($members, new NewUserNotification($newUser, null));
         }
+
+        return true;
+    }
+
+    public function isEnabled(): bool
+    {
+        return MailTemplate::findOrCreateFor(NewUserMail::class)->isEnabled();
     }
 
     /**
