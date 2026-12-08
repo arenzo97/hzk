@@ -56,6 +56,7 @@ class UserSettings extends Page
             'enabled' => $template->isEnabled(),
             'subject' => $template->subject,
             'html_template' => $template->html_template,
+            'password_sentence' => $template->passwordSentence(),
             'also_send_to_role_ids' => $template->alsoSendToRoleIds(),
         ]);
     }
@@ -80,11 +81,7 @@ class UserSettings extends Page
                         TextInput::make('subject')
                             ->required()
                             ->maxLength(200)
-                            ->rule(fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
-                                if (($unknown = self::unknownPlaceholder((string) $value)) !== null) {
-                                    $fail('Unknown placeholder: '.$unknown);
-                                }
-                            })
+                            ->rule(fn (): Closure => self::placeholderRule(NewUserMail::PLACEHOLDERS))
                             ->helperText('Placeholders: '.implode(', ', array_map(fn (string $name): string => '{{ '.$name.' }}', NewUserMail::PLACEHOLDERS)).'.'),
 
                         RichEditor::make('html_template')
@@ -92,7 +89,14 @@ class UserSettings extends Page
                             ->required()
                             ->mergeTags(NewUserMail::PLACEHOLDERS)
                             ->fileAttachments(false)
-                            ->helperText('Insert placeholders with the merge tags button. To show the password only when there is one, wrap the sentence in {{#password}} … {{/password}}. The password is only ever sent to the new user, never in the copies.'),
+                            ->helperText('Insert placeholders with the merge tags button. {{ password_sentence }} shows the sentence below, only when the new user has a password.'),
+
+                        TextInput::make('password_sentence')
+                            ->label('Password sentence')
+                            ->required()
+                            ->maxLength(300)
+                            ->rule(fn (): Closure => self::placeholderRule(['password']))
+                            ->helperText('Shown where {{ password_sentence }} is in the body, only when the new user has a password (not for Microsoft sign-in accounts). Use {{ password }} for the password. It is never included in the copies.'),
 
                         Select::make('also_send_to_role_ids')
                             ->label('Also send to')
@@ -138,6 +142,7 @@ class UserSettings extends Page
             'settings' => [
                 ...($template->settings ?? []),
                 'enabled' => (bool) ($state['enabled'] ?? false),
+                'password_sentence' => $state['password_sentence'],
                 'also_send_to_role_ids' => array_values(array_map('intval', (array) ($state['also_send_to_role_ids'] ?? []))),
             ],
         ]);
@@ -180,18 +185,24 @@ class UserSettings extends Page
             });
     }
 
-    /** The first {{ name }} (or {{#name}}, {{/name}}, {{^name}}) that isn't a known placeholder. */
-    private static function unknownPlaceholder(string $subject): ?string
+    /**
+     * Rejects any {{ … }} tag that isn't one of $allowed.
+     *
+     * @param  array<int, string>  $allowed
+     */
+    private static function placeholderRule(array $allowed): Closure
     {
-        preg_match_all('/{{\s*[#\/^]?\s*([^}\s]*)\s*}}/', $subject, $matches, PREG_SET_ORDER);
+        return function (string $attribute, mixed $value, Closure $fail) use ($allowed): void {
+            preg_match_all('/{{\s*[#\/^&{]?\s*([^}\s]*)\s*}?}}/', (string) $value, $matches, PREG_SET_ORDER);
 
-        foreach ($matches as [$tag, $name]) {
-            if (! in_array($name, NewUserMail::PLACEHOLDERS, true)) {
-                return $tag;
+            foreach ($matches as [$tag, $name]) {
+                if (! in_array($name, $allowed, true)) {
+                    $fail('Unknown placeholder: '.$tag);
+
+                    return;
+                }
             }
-        }
-
-        return null;
+        };
     }
 
     private function template(): MailTemplate

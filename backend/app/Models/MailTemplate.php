@@ -29,7 +29,11 @@ class MailTemplate extends BaseMailTemplate
         return static::query()->firstOrCreate(['mailable' => $mailable], [
             'subject' => $mailable::defaultSubject(),
             'html_template' => $mailable::defaultBody(),
-            'settings' => ['enabled' => true, 'also_send_to_role_ids' => []],
+            'settings' => array_filter([
+                'enabled' => true,
+                'also_send_to_role_ids' => [],
+                'password_sentence' => method_exists($mailable, 'defaultPasswordSentence') ? $mailable::defaultPasswordSentence() : null,
+            ], fn ($value): bool => $value !== null),
         ]);
     }
 
@@ -45,6 +49,18 @@ class MailTemplate extends BaseMailTemplate
             (array) ($this->settings['also_send_to_role_ids'] ?? []),
             'is_numeric',
         )));
+    }
+
+    /** The sentence shown with the password, containing {{ password }}. */
+    public function passwordSentence(): string
+    {
+        $sentence = $this->settings['password_sentence'] ?? null;
+
+        if (is_string($sentence) && trim($sentence) !== '') {
+            return $sentence;
+        }
+
+        return method_exists($this->mailable, 'defaultPasswordSentence') ? $this->mailable::defaultPasswordSentence() : '';
     }
 
     public function getHtmlTemplate(): string

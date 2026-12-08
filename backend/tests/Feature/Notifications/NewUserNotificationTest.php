@@ -63,6 +63,32 @@ class NewUserNotificationTest extends TestCase
         });
     }
 
+    public function test_password_is_hidden_when_mail_only_goes_to_the_log(): void
+    {
+        $sam = $this->sam();
+        $notification = new NewUserNotification($sam, 'pw-123');
+
+        foreach ([
+            ['mail.default' => 'log'],
+            ['mail.default' => 'integrations', 'mail.fallback_mailer' => 'log'],
+        ] as $config) {
+            config($config);
+
+            $html = $this->rendered($notification, $sam);
+
+            $this->assertStringNotContainsString('pw-123', $html);
+            $this->assertStringContainsString('this password: [hidden]', $html);
+        }
+    }
+
+    public function test_password_is_kept_when_mail_is_delivered(): void
+    {
+        config(['mail.default' => 'array']);
+        $sam = $this->sam();
+
+        $this->assertStringContainsString('this password: pw-123', $this->rendered(new NewUserNotification($sam, 'pw-123'), $sam));
+    }
+
     public function test_role_members_get_their_own_copy_with_the_new_users_details_and_no_password(): void
     {
         Notification::fake();

@@ -69,7 +69,7 @@ class NewUserMailTest extends TestCase
         $this->assertStringNotContainsString('pw-123', $html);
     }
 
-    public function test_password_section_disappears_when_empty(): void
+    public function test_password_sentence_only_when_there_is_a_password(): void
     {
         $user = $this->sam();
 
@@ -78,6 +78,28 @@ class NewUserMailTest extends TestCase
 
         $this->assertStringNotContainsString('this password', $without);
         $this->assertStringContainsString('this password: pw-123', $with);
+        $this->assertStringNotContainsString('{{', $with);
+    }
+
+    public function test_password_sentence_uses_the_saved_wording_and_escapes(): void
+    {
+        $this->useTemplate('<p>'.$this->tag('password_sentence').'</p>');
+        $template = MailTemplate::findOrCreateFor(NewUserMail::class);
+        $template->update(['settings' => [...$template->settings, 'password_sentence' => 'Fallback: {{ password }}']]);
+
+        $html = (new NewUserMail($this->sam(), '<pw&>'))->build()->render();
+
+        $this->assertStringContainsString('Fallback: &lt;pw&amp;&gt;', $html);
+    }
+
+    public function test_password_alone_is_not_a_placeholder(): void
+    {
+        $this->useTemplate('<p>[{{ password }}]['.$this->tag('password').']</p>');
+
+        $html = (new NewUserMail($this->sam(), 'pw-123'))->build()->render();
+
+        $this->assertStringContainsString('[][]', $html);
+        $this->assertStringNotContainsString('pw-123', $html);
     }
 
     public function test_default_template_is_created_when_missing(): void
@@ -92,6 +114,7 @@ class NewUserMailTest extends TestCase
         $this->assertSame(NewUserMail::defaultSubject(), MailTemplate::first()->subject);
         $this->assertTrue(MailTemplate::first()->isEnabled());
         $this->assertSame([], MailTemplate::first()->alsoSendToRoleIds());
+        $this->assertSame(NewUserMail::defaultPasswordSentence(), MailTemplate::first()->passwordSentence());
     }
 
     public function test_placeholders_match_public_properties(): void
@@ -102,6 +125,8 @@ class NewUserMailTest extends TestCase
         sort($placeholders);
 
         $this->assertSame($placeholders, $variables);
+        $this->assertContains('password_sentence', NewUserMail::PLACEHOLDERS);
+        $this->assertNotContains('password', NewUserMail::PLACEHOLDERS);
     }
 
     public function test_sign_in_url_and_roles(): void

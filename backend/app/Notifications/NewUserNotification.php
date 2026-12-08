@@ -2,6 +2,8 @@
 
 namespace App\Notifications;
 
+use App\Integrations\IntegrationRegistry;
+use App\Integrations\Mail\IntegrationMailTransport;
 use App\Mail\NewUserMail;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
@@ -17,6 +19,8 @@ use Illuminate\Notifications\Notification;
 class NewUserNotification extends Notification implements ShouldBeEncrypted, ShouldQueue
 {
     use Queueable;
+
+    public const HIDDEN_PASSWORD = '[hidden]';
 
     public int $tries = 3;
 
@@ -41,7 +45,32 @@ class NewUserNotification extends Notification implements ShouldBeEncrypted, Sho
     {
         $isNewUser = $notifiable instanceof User && $notifiable->is($this->newUser);
 
-        return (new NewUserMail($this->newUser, $isNewUser ? $this->password : null))
+        $password = $isNewUser ? $this->password : null;
+
+        if (filled($password) && $this->onlyWrittenToLog()) {
+            $password = self::HIDDEN_PASSWORD;
+        }
+
+        return (new NewUserMail($this->newUser, $password))
             ->to($notifiable->email);
+    }
+
+    /**
+     * Whether this email would only be written to the log (email switched off, or the mailer is
+     * `log`), where a password must never appear.
+     */
+    private function onlyWrittenToLog(): bool
+    {
+        $mailer = config('mail.default');
+
+        if ($mailer === IntegrationMailTransport::NAME) {
+            if (app(IntegrationRegistry::class)->usableMailConfig() !== null) {
+                return false;
+            }
+
+            $mailer = config('mail.fallback_mailer') ?: 'log';
+        }
+
+        return config("mail.mailers.{$mailer}.transport") === 'log';
     }
 }

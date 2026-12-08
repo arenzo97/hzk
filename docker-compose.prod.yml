@@ -5,17 +5,25 @@
 # Before the TLS certificate exists, start with NGINX_TEMPLATES=templates (the HTTP-only
 # template); afterwards leave it unset so templates-prod (TLS) is used.
 
+x-laravel-prod-env: &laravel-prod-env
+  APP_ENV: production
+  APP_DEBUG: "false"
+  APP_URL: https://admin.${APP_DOMAIN:?set APP_DOMAIN}
+  ASSETS_PUBLIC_URL: https://www.${APP_DOMAIN:?set APP_DOMAIN}/documents
+  DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+
 services:
   backend:
     restart: unless-stopped
-    environment:
-      APP_ENV: production
-      APP_DEBUG: "false"
-      APP_URL: https://admin.${APP_DOMAIN:?set APP_DOMAIN}
-      ASSETS_PUBLIC_URL: https://www.${APP_DOMAIN:?set APP_DOMAIN}/documents
-      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+    environment: *laravel-prod-env
     volumes:
       - ./backend/docker/php-fpm/zz-tuning.conf:/usr/local/etc/php-fpm.d/zz-tuning.conf:ro
+
+  queue:
+    restart: unless-stopped
+    environment: *laravel-prod-env
+    # One long-running PHP process (~40-70 MB); capped so it can't squeeze the site on 1 GiB.
+    mem_limit: 128m
 
   frontend:
     build:
@@ -29,7 +37,7 @@ services:
 
   db:
     restart: unless-stopped
-    # Sized for a 1 GiB instance (t2.micro).
+    # Sized for a 1 GiB instance (t3.micro).
     command: postgres -c shared_buffers=64MB -c max_connections=20 -c work_mem=4MB
     ports: !reset []
     environment:

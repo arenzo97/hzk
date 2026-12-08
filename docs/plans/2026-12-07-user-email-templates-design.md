@@ -1,6 +1,6 @@
 # Editable user emails: "New user added"
 
-**Status:** approved 2026-12-08 (sending changed to queued Notifications; separate queue container). Builds on the Microsoft 365 email work (`2026-12-04-microsoft-email-design.md`), which delivers mail through the `integrations` mailer.
+**Status:** approved 2026-12-08 (sending changed to queued Notifications; separate queue container). Amended 2026-12-08: the password is shown through an editable **password sentence** (`{{ password_sentence }}`), replacing the `{{#password}}` section; the password is hidden when mail only goes to the log. Builds on the Microsoft 365 email work (`2026-12-04-microsoft-email-design.md`), which delivers mail through the `integrations` mailer.
 
 ## 1. Intent
 
@@ -176,3 +176,10 @@ Called from:
 - Whether the preview button is a header action or sits by Save.
 - Package config publishing details (we only need its migration and model override).
 - Worker container details (healthcheck, `--sleep`, memory limit).
+
+## 11. Amendment: password sentence (2026-12-08)
+
+- `{{ password }}` is no longer a body or subject placeholder. The body uses **`{{ password_sentence }}`**: the template's editable *Password sentence* (a plain-text setting, default "If Microsoft sign-in is unavailable, you can sign in with your email address and this password: {{ password }}") with the password filled in. It is empty when there is no password: Microsoft-created users, role copies.
+- The Password sentence may only contain `{{ password }}`. The subject and body may not contain it.
+- When the email would only be written to the log (`MAIL_MAILER=log`, or `integrations` with email off and the fallback `log`), the password is replaced by `[hidden]`.
+- Templates saved before this change that use `{{#password}} … {{/password}}` no longer show a password line. Replace that block with `{{ password_sentence }}`.

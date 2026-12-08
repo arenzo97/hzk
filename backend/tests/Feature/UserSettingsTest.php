@@ -90,11 +90,13 @@ class UserSettingsTest extends TestCase
             ->assertSchemaStateSet([
                 'enabled' => true,
                 'subject' => NewUserMail::defaultSubject(),
+                'password_sentence' => NewUserMail::defaultPasswordSentence(),
             ])
             ->fillForm([
                 'enabled' => false,
                 'subject' => 'Hello {{ first_name }}',
                 'html_template' => '<p>Welcome</p>',
+                'password_sentence' => 'Fallback password: {{ password }}',
                 'also_send_to_role_ids' => [$editor->id],
             ])
             ->call('save')
@@ -106,6 +108,7 @@ class UserSettingsTest extends TestCase
         $this->assertStringContainsString('Welcome', $template->html_template);
         $this->assertSame([$editor->id], $template->alsoSendToRoleIds());
         $this->assertFalse($template->isEnabled());
+        $this->assertSame('Fallback password: {{ password }}', $template->passwordSentence());
     }
 
     public function test_unknown_subject_placeholder_is_rejected(): void
@@ -120,12 +123,17 @@ class UserSettingsTest extends TestCase
         $this->assertSame(NewUserMail::defaultSubject(), MailTemplate::findOrCreateFor(NewUserMail::class)->subject);
     }
 
-    public function test_password_section_in_subject_is_allowed(): void
+    public function test_password_is_only_allowed_in_the_password_sentence(): void
     {
         $this->actAsSettingsManager();
 
         Livewire::test(UserSettings::class)
-            ->fillForm(['subject' => 'Welcome {{ first_name }}{{#password}} (password inside){{/password}}'])
+            ->fillForm(['subject' => 'Your password {{ password }}', 'password_sentence' => 'Hi {{ first_name }}, use {{ password }}'])
+            ->call('save')
+            ->assertHasFormErrors(['subject', 'password_sentence']);
+
+        Livewire::test(UserSettings::class)
+            ->fillForm(['password_sentence' => 'Or use this password: {{ password }}'])
             ->call('save')
             ->assertHasNoFormErrors();
     }
@@ -149,7 +157,8 @@ class UserSettingsTest extends TestCase
             ->callAction('sendPreview')
             ->assertNotified('Preview sent to admin@example.com');
 
-        Mail::assertSent(NewUserMail::class, fn (NewUserMail $mail): bool => $mail->hasTo('admin@example.com') && $mail->password === '••••••••');
+        Mail::assertSent(NewUserMail::class, fn (NewUserMail $mail): bool => $mail->hasTo('admin@example.com')
+            && str_contains($mail->build()->render(), 'this password: ••••••••'));
     }
 
     public function test_preview_failure_shows_readable_error(): void
