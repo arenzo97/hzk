@@ -4,6 +4,7 @@ namespace App\Integrations\SignIn;
 
 use App\Models\Integration;
 use App\Models\User;
+use App\Notifications\NewUserNotifier;
 use App\Support\RoleCapabilities;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Log;
@@ -77,6 +78,9 @@ class SignInAccounts
         ]);
 
         $user->assignRole($this->settings($provider)->defaultRole());
+
+        // Queued: a mail problem never holds up or breaks the sign-in. No password to include.
+        app(NewUserNotifier::class)->send($user, null);
 
         return $user;
     }

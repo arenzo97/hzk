@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 use App\Filament\Resources\PageResource;
+use App\Filament\Resources\Users\UserResource;
 use BezhanSalleh\FilamentShield\Resources\Roles\RoleResource;
 use Filament\Pages\Dashboard;
 use Filament\Widgets\AccountWidget;
@@ -180,6 +181,10 @@ return [
             // Merged with the default methods: adds "Embed:Page" to choose a page's embed.
             PageResource::class => [
                 'embed',
+            ],
+            // Merged with the default methods: adds "ManageSettings:User" for the User settings tab.
+            UserResource::class => [
+                'manageSettings',
             ],
         ],
         'exclude' => [

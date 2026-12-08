@@ -45,6 +45,12 @@ class UserPolicy
         return $authUser->can('Delete:User') && ! static::isSuperAdmin($user);
     }
 
+    /** The User settings tab: editing the emails sent to users. */
+    public function manageSettings(AuthUser $authUser): bool
+    {
+        return $authUser->can('ManageSettings:User');
+    }
+
     public function deleteAny(AuthUser $authUser): bool
     {
         return $authUser->can('DeleteAny:User');

@@ -14,12 +14,13 @@ The domain is `jlwc.org.uk` (DNS at Microsoft 365).
 ```
      DNS (Microsoft):  jlwc.org.uk, www., admin.  ->  Elastic IP
                                         |
-                         EC2 t2.micro (Ubuntu 24.04, Docker Compose)
+                         EC2 t3.micro (Ubuntu 24.04, Docker Compose)
    +--------------------------------------------------------------------+
    |  web (nginx :80/:443, TLS)   <- stands in for an AWS load balancer  |
    |    jlwc.org.uk, www., *.   -> frontend (Astro SSR, node :4321)       |
    |    admin.jlwc.org.uk        -> backend  (Laravel/Filament, php-fpm)  |
    |    web (internal only)      -> backend  (frontend's SSR API calls)   |
+   |  queue (Laravel queue worker: sends queued email)  -> db           |
    |  db (PostgreSQL, not exposed)                                       |
    +--------------------------------------------------------------------+
 ```
@@ -44,22 +45,24 @@ A `t3.nano` / `t4g.nano` has **0.5 GiB RAM**. The running stack is roughly:
 | php-fpm (2–4 workers, Filament) | 100–250 MB |
 | Astro SSR (node) | 80–150 MB |
 | nginx | ~10 MB |
+| Queue worker (one PHP process, capped at 128 MB) | 40–70 MB |
 | Docker + OS | 150–250 MB |
 
 That's already at or over 0.5 GiB at rest, and **building images on the box
 (`composer install`, `npm ci`, `astro build`) will run out of memory on a nano**.
 
-Chosen: **`t2.micro` (1 GiB, x86_64) in eu-west-2**, the same as the old Wagtail site. It works with:
+Chosen: **`t3.micro` (1 GiB, x86_64) in eu-west-2**. It works with:
 
 * **A 2 GiB swap file (mandatory).** Building images on the box (`composer install`, `npm ci`,
   `astro build`) needs it; without swap the build is killed. Builds are slow-ish, but the site
   stays up while they run (see the upgrade runbook).
 * **The low-memory tuning in `docker-compose.prod.yml`:** php-fpm `ondemand` with 4 workers
   (`backend/docker/php-fpm/zz-tuning.conf`), Postgres `shared_buffers=64MB`/`max_connections=20`,
-  and node capped at 256 MB heap.
-* **Watching CPU credits.** t2 is burstable; sustained builds spend credits. If the
-  `CPUCreditBalance` metric sits near 0, move to `t3.micro` (same RAM, cheaper credits, unlimited mode).
-* Use the **x86_64** Ubuntu AMI. t2 isn't Graviton; all base images here are multi-arch anyway.
+  node capped at 256 MB heap, and the queue worker capped at 128 MB (`mem_limit`).
+* **Watching CPU credits.** t3 is burstable; sustained builds spend credits. In unlimited mode
+  (the t3 default) running out costs a little extra rather than throttling; check `CPUCreditBalance`
+  if the bill creeps up.
+* Use the **x86_64** Ubuntu AMI. t3 isn't Graviton; all base images here are multi-arch anyway.
 * Root volume: 20 GiB gp3 (the 8 GiB default fills up with Docker images quickly).
 
 Later options: `t3.small`/`t4g.small` (2 GiB) if memory gets tight, or build images in CI
@@ -69,7 +72,7 @@ Later options: `t3.small`/`t4g.small` (2 GiB) if memory gets tight, or build ima
 
 Infrastructure (one-off, see [upgrade.md § First-time setup](upgrade.md#first-time-setup)):
 
-- [ ] EC2 `t2.micro` (eu-west-2), Ubuntu 24.04 LTS x86_64, 20 GiB gp3, 2 GiB swap
+- [ ] EC2 `t3.micro` (eu-west-2), Ubuntu 24.04 LTS x86_64, 20 GiB gp3, 2 GiB swap
 - [ ] Elastic IP attached
 - [ ] Security group: 80 and 443 open; 22 only from your IP (or use SSM Session Manager and close 22)
 - [ ] DNS (Microsoft): A records for apex, `www` and `admin` -> Elastic IP; MX/TXT left alone ([domain doc](domain-and-wildcards.md))

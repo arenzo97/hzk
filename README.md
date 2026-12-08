@@ -41,7 +41,8 @@ Editors manage everything in a **Filament** admin panel; visitors get a fast **A
 | **Files & media** | Upload images, documents, audio and MP4 video (up to 25 MB) and attach them to pages |
 | **Redirects** | Short links such as `/join` that point anywhere, with hit counts |
 | **Site settings** | Site name, logo, favicon, accent colours (light and dark), homepage subtitle, banner, highlight cards and footer text |
-| **Users & roles** | Add editors and control what each role can do (Filament Shield) |
+| **Users & roles** | Add editors and control what each role can do (Filament Shield). New users get a welcome email |
+| **User settings** | Edit the welcome email (subject, body with placeholders such as `{{ first_name }}`, who else gets a copy) on the **Users → User settings** tab; needs the *ManageSettings* permission under Users |
 | **Integrations** | Super admins connect external services; today that is Microsoft 365 for sign-in ([setup](#sign-in-with-microsoft-365)) and admin email ([setup](#sending-email-with-microsoft-365)) |
 
 **For visitors (the public site at `<domain>`)**
@@ -61,9 +62,13 @@ Editors manage everything in a **Filament** admin panel; visitors get a fast **A
    editors  ──► admin.<domain>  ─┘                └─► backend   Laravel + Filament (php-fpm) ──► db  PostgreSQL
                                                              ▲
                                                              └── frontend fetches the API server-side at http://web/api
+
+                                                    queue   Laravel queue worker (same image as backend) ──► db
 ```
 
 One nginx routes by hostname: the public domain goes to Astro, `admin.` goes to Laravel. Locally the domain is `hzk.test`; in production it's your own domain. The only difference between the two is `APP_DOMAIN` and TLS.
+
+The `queue` container runs `php artisan queue:work` and sends queued jobs, such as the welcome email for new users. It shares the backend's image, code and settings. After changing code or `backend/.env`, run `docker compose exec backend php artisan queue:restart` so it picks the changes up, and use `docker compose logs queue` to see what it sent.
 
 ---
 

@@ -14,6 +14,7 @@
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^2.10",
         "socialiteproviders/microsoft": "^4",
+        "spatie/laravel-database-mail-templates": "^3.7",
         "symfony/microsoft-graph-mailer": "^7.4"
     },
     "require-dev": {

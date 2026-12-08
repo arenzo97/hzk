@@ -15,7 +15,7 @@ alias dc='docker compose -f /opt/app/docker-compose.yml -f /opt/app/docker-compo
 
 * Region: **eu-west-2 (London)**, same as the old site.
 * AMI: **Ubuntu 24.04 LTS, x86_64** (Docker's apt repo ships the compose plugin; unattended security updates are built in).
-* Type: `t2.micro`, matching the old site (see [README § Instance size](README.md#instance-size-is-a-nano-enough)). The 2 GiB swap below is mandatory.
+* Type: `t3.micro` (see [README § Instance size](README.md#instance-size-is-a-nano-enough)). The 2 GiB swap below is mandatory.
 * Storage: 20 GiB gp3. Elastic IP attached. No IAM role needed for TLS (HTTP-01, see the domain doc).
 * Security group: inbound 80, 443 from anywhere; 22 from your IP only (or none, using SSM Session Manager).
   **Never open 5432.**
@@ -184,12 +184,14 @@ dc exec backend composer install --no-dev --optimize-autoloader
 dc exec backend php artisan migrate --force
 dc exec backend php artisan optimize          # config, routes, views, events cache
 dc exec backend php artisan filament:optimize
+dc exec backend php artisan queue:restart     # the queue worker reloads code and config after its current job
 dc exec backend php artisan up
 
 docker image prune -f                    # free disk from old layers
 ```
 
-Downtime is roughly the container restart (seconds). Builds happen before `down`, so the site
+The `queue` container (it sends queued email) is started by `dc up -d` like the others; `queue:restart`
+makes it pick up the new code and cached config. Downtime is roughly the container restart (seconds). Builds happen before `down`, so the site
 stays up while images build.
 
 ### Verify
@@ -200,7 +202,9 @@ dc exec backend php -v | head -1                           # >= 8.4.27 (8.4.28 a
 dc exec backend composer audit --locked                    # "No security vulnerability advisories found"
 for h in jlwc.org.uk www.jlwc.org.uk admin.jlwc.org.uk; do printf '%s ' $h; curl -so /dev/null -w '%{http_code}\n' https://$h/; done
 curl -s -o /dev/null -w '%{http_code}\n' https://admin.jlwc.org.uk/up    # 200
-dc logs --since 10m backend frontend web | grep -iE 'error|fatal' || echo "no errors"
+dc logs --since 10m backend queue frontend web | grep -iE 'error|fatal' || echo "no errors"
+dc exec backend php artisan queue:failed                   # "No failed jobs found"
+
 ```
 
 Then click through: home page, one content page, Filament login, edit and save a page.
@@ -247,7 +251,7 @@ pinned `php:8.4.x-fpm` tag in `backend/Dockerfile` when PHP announces security r
 ## Production files (in the repo)
 
 * `docker-compose.prod.yml`: production override (env, restart policies, no DB/frontend ports,
-  built frontend image, 80/443, low-memory tuning for t2.micro, `NGINX_TEMPLATES` switch).
+  built frontend image, 80/443, low-memory tuning for t3.micro, `NGINX_TEMPLATES` switch).
 * `frontend/Dockerfile`: `dev` target for local compose, `prod` target runs `node dist/server/entry.mjs` as `node`.
 * `backend/docker/nginx/templates-prod/default.conf.template`: TLS, apex -> www, ACME webroot on :80.
 * `backend/docker/php-fpm/zz-tuning.conf`: php-fpm `ondemand`, 4 workers.

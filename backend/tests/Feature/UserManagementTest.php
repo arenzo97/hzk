@@ -7,9 +7,14 @@ use App\Filament\Resources\Users\Pages\EditUser;
 use App\Filament\Resources\Users\Pages\ListUsers;
 use App\Filament\Resources\Users\UserResource;
 use App\Models\User;
+use App\Notifications\NewUserNotification;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -113,6 +118,78 @@ class UserManagementTest extends TestCase
             ->assertHasNoFormErrors();
 
         $this->assertTrue(User::where('email', 'new@example.com')->first()->hasRole($this->editorRole));
+    }
+
+    public function test_breadcrumbs_and_titles_show_the_users_name(): void
+    {
+        $this->actingAs($this->superAdmin());
+        $sam = User::factory()->create(['first_name' => 'Sam', 'last_name' => 'Smith']);
+
+        $this->get(UserResource::getUrl('view', ['record' => $sam]))
+            ->assertOk()
+            ->assertSeeInOrder(['Users', 'Sam Smith', 'View']);
+
+        $this->get(UserResource::getUrl('edit', ['record' => $sam]))
+            ->assertOk()
+            ->assertSeeInOrder(['Users', 'Sam Smith', 'Edit']);
+    }
+
+    public function test_global_search_finds_users_by_name_and_email(): void
+    {
+        $this->actingAs($this->superAdmin());
+        User::factory()->create(['first_name' => 'Sam', 'last_name' => 'Smith', 'email' => 'sam@example.com']);
+
+        $this->assertSame(['Sam Smith'], UserResource::getGlobalSearchResults('Smith')->pluck('title')->all());
+        $this->assertSame(['Sam Smith'], UserResource::getGlobalSearchResults('sam@example')->pluck('title')->all());
+    }
+
+    public function test_creating_a_user_queues_the_welcome_with_the_typed_password(): void
+    {
+        Notification::fake();
+        $this->actingAs($this->userManager());
+
+        Livewire::test(CreateUser::class)
+            ->fillForm([
+                'first_name' => 'Sam',
+                'last_name' => 'Smith',
+                'email' => 'sam@example.com',
+                'password' => 'Typed-Pass-1',
+                'roles' => [$this->editorRole->id],
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors()
+            ->assertNotified(
+                \Filament\Notifications\Notification::make()
+                    ->success()
+                    ->title('User created')
+                    ->body('A welcome email is on its way to sam@example.com.'),
+            );
+
+        $user = User::where('email', 'sam@example.com')->sole();
+        Notification::assertSentTo($user, NewUserNotification::class, fn (NewUserNotification $notification): bool => $notification->password === 'Typed-Pass-1');
+        $this->assertNotSame('Typed-Pass-1', $user->getRawOriginal('password'));
+        $this->assertTrue(Hash::check('Typed-Pass-1', $user->getRawOriginal('password')));
+    }
+
+    public function test_typed_password_is_not_logged_or_kept_on_the_page(): void
+    {
+        Notification::fake();
+        Log::spy();
+        $this->actingAs($this->userManager());
+
+        $page = Livewire::test(CreateUser::class)
+            ->fillForm([
+                'first_name' => 'Sam',
+                'last_name' => 'Smith',
+                'email' => 'sam@example.com',
+                'password' => 'Typed-Pass-1',
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        Log::shouldNotHaveReceived('info', [\Mockery::on(fn ($message): bool => str_contains((string) $message, 'Typed-Pass-1'))]);
+        // `data` is the form the admin typed into; nothing else on the page may hold the password.
+        $this->assertStringNotContainsString('Typed-Pass-1', json_encode(Arr::except($page->instance()->all(), ['data'])));
     }
 
     public function test_super_admin_can_grant_the_super_admin_role_and_edit_super_admins(): void

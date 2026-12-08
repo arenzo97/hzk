@@ -1,26 +1,38 @@
+# Shared by the Laravel containers: php-fpm (backend) and the queue worker (queue).
+x-laravel: &laravel
+  build:
+    context: ./backend
+  volumes:
+    - ./backend:/var/www/html
+  user: "${LOCAL_UID}:${LOCAL_GID}"
+  environment:
+    # LOCAL_SCHEME=https with the templates-https nginx variant, see README "Local HTTPS".
+    APP_URL: ${LOCAL_SCHEME:-http}://admin.${APP_DOMAIN:-hzk.test}
+    ASSETS_PUBLIC_URL: ${LOCAL_SCHEME:-http}://${APP_DOMAIN:-hzk.test}/documents
+    DB_HOST: db
+    DB_PORT: 5432
+    DB_DATABASE: church
+    DB_USERNAME: postgres
+    DB_PASSWORD: secret
+  depends_on:
+    - db
+
 services:
   backend:
-    build:
-      context: ./backend
+    <<: *laravel
     container_name: jlwc-backend
     expose:
       - "9000"
-    volumes:
-      - ./backend:/var/www/html
-    user: "${LOCAL_UID}:${LOCAL_GID}"
-    environment:
-      # LOCAL_SCHEME=https with the templates-https nginx variant, see README "Local HTTPS".
-      APP_URL: ${LOCAL_SCHEME:-http}://admin.${APP_DOMAIN:-hzk.test}
-      ASSETS_PUBLIC_URL: ${LOCAL_SCHEME:-http}://${APP_DOMAIN:-hzk.test}/documents
-      DB_HOST: db
-      DB_PORT: 5432
-      DB_DATABASE: church
-      DB_USERNAME: postgres
-      DB_PASSWORD: secret
-    depends_on:
-      - db
     command: >
       sh -c "chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache && php-fpm"
+
+  # Sends queued jobs (e.g. the welcome email). Same image and env as backend, one process.
+  queue:
+    <<: *laravel
+    container_name: jlwc-queue
+    # queue:restart (and --max-time/--max-jobs) make the worker exit; Docker starts it again.
+    restart: unless-stopped
+    command: php artisan queue:work --sleep=10 --tries=3 --max-time=3600 --max-jobs=500
 
   frontend:
     build:
