@@ -94,6 +94,13 @@ class PageResource extends Resource
                             }))
                             ->default(PageTypesEnum::BASIC->value),
 
+                        ToggleButtons::make('nav_show')
+                            ->label('Show in menu')
+                            ->boolean()
+                            ->grouped()
+                            ->helperText('Hidden pages are still reachable by their link.')
+                            ->default(true),
+
                         Repeater::make('featured_links')
                             ->relationship('featuredLinks')
                             ->label('Featured Links')
@@ -239,6 +246,14 @@ class PageResource extends Resource
                     ->trueColor('success')
                     ->falseColor('danger')
                     ->tooltip(fn (bool $state) => $state ? 'Published' : 'Draft'),
+                IconColumn::make('nav_show')
+                    ->label('In menu')
+                    ->boolean()
+                    ->trueIcon('heroicon-o-eye')
+                    ->falseIcon('heroicon-o-eye-slash')
+                    ->trueColor('success')
+                    ->falseColor('gray')
+                    ->tooltip(fn (bool $state) => $state ? 'Shown in menu' : 'Link only'),
                 TextColumn::make('created_at')
                     ->label('Created')
                     ->dateTime('M j, Y H:i'),

@@ -29,6 +29,7 @@ class Page extends Model
         'banner_asset_id',
         'embed_id',
         'homepage',
+        'nav_show',
         'published',
         'published_at',
     ];
@@ -36,6 +37,7 @@ class Page extends Model
     protected $casts = [
         'type' => PageTypesEnum::class,
         'homepage' => 'boolean',
+        'nav_show' => 'boolean',
         'published' => 'boolean',
         'published_at' => 'datetime',
     ];
