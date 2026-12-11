@@ -1,6 +1,6 @@
 # HZK-61 Facebook integration — design
 
-**Status:** draft, waiting on approval. Build plan: `docs/plans/2026-12-11-facebook-integration-plan.md`.
+**Status:** approved and built (2026-12-11). Task 0 (real Meta app check) still to do — record its results in §6. Build plan: `docs/plans/2026-12-11-facebook-integration-plan.md`.
 
 ## 1. Intent
 
@@ -115,7 +115,7 @@ As a social media manager, I want posts from my congregation's Facebook Page to 
   - Renders nothing when there are no posts.
   - Heading "Latest from {label}", with a "Follow on Facebook" link to the Page.
   - Responsive grid (1 / 2 / 3 columns) of cards: image (lazy, empty alt, decorative), date (en-GB, e.g. "3 December 2026") and the message as **escaped text**, line breaks kept and cut at about 280 characters with an ellipsis. Each card ends with a "View on Facebook" link (new tab, `rel="noopener"`).
-- Shown after Embed in `[slug].astro` and in `index.astro` (homepage). The posts call runs in parallel with the other fetches.
+- Shown after Embed in `[slug].astro` and in `index.astro` (homepage). The posts call runs in parallel with the other fetches on `[slug].astro`; on the homepage it runs after the pages call, because it needs the homepage slug.
 
 ```
 Latest from North congregation                    Follow on Facebook →

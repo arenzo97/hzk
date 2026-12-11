@@ -43,6 +43,10 @@ class FacebookPage extends Model
         try {
             $token = $this->access_token;
         } catch (DecryptException) {
+            // The failed decrypt leaves json_last_error() set, which JsonResponse would
+            // mistake for an encoding failure of the page that is being serialised.
+            json_decode('[]');
+
             return null;
         }
 

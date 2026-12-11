@@ -8,6 +8,7 @@ use App\Models\Integration;
 use App\Models\Page;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
 function turnOn(): void
@@ -133,4 +134,37 @@ it('404s posts for unpublished pages, entries and pages without a feed', functio
     $this->getJson('/api/pages/draft/facebook-posts')->assertNotFound();
     $this->getJson('/api/pages/plain/facebook-posts')->assertNotFound();
     $this->getJson('/api/pages/missing/facebook-posts')->assertNotFound();
+});
+
+it('drops posts whose url is not http(s)', function () {
+    $fb = FacebookPage::factory()->create();
+    Page::factory()->create(['slug' => 'news', 'facebook_page_id' => $fb->id]);
+    $bad = post('bad', 'Bad');
+    $bad['permalink_url'] = 'javascript:alert(1)';
+    fakeGraph([$bad, post('good', 'Good')]);
+
+    $response = $this->getJson('/api/pages/news/facebook-posts')->assertOk();
+
+    expect(array_column($response->json('posts'), 'id'))->toBe(['good']);
+});
+
+it('keeps posts but nulls images that are not http(s)', function () {
+    $fb = FacebookPage::factory()->create();
+    Page::factory()->create(['slug' => 'news', 'facebook_page_id' => $fb->id]);
+    $js = post('js', 'JS') + ['full_picture' => 'javascript:alert(1)'];
+    $relative = post('rel', 'Rel') + ['full_picture' => '//evil.test/x.png'];
+    fakeGraph([$js, $relative]);
+
+    $response = $this->getJson('/api/pages/news/facebook-posts')->assertOk();
+
+    expect(array_column($response->json('posts'), 'id'))->toBe(['js', 'rel'])
+        ->and(array_column($response->json('posts'), 'image'))->toBe([null, null]);
+});
+
+it('exposes null facebook_page when the linked page token is undecryptable', function () {
+    $fb = FacebookPage::factory()->create();
+    Page::factory()->create(['slug' => 'news', 'facebook_page_id' => $fb->id]);
+    DB::table('facebook_pages')->where('id', $fb->id)->update(['access_token' => 'garbage']);
+
+    $this->getJson('/api/pages/news')->assertOk()->assertJsonPath('facebook_page', null);
 });

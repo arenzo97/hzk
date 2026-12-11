@@ -19,8 +19,8 @@
                         <tr style="border-top: 1px solid rgba(128, 128, 128, .25); vertical-align: top;">
                             <td style="padding: .5rem;">
                                 {{ $page->name }}
-                                @if ($page->link)
-                                    <br><a href="{{ $page->link }}" target="_blank" rel="noopener" class="fi-link">View on Facebook</a>
+                                @if ($link = \App\Models\FacebookPage::safeUrl($page->link))
+                                    <br><a href="{{ $link }}" target="_blank" rel="noopener" class="fi-link">View on Facebook</a>
                                 @endif
                             </td>
                             <td style="padding: .5rem;">

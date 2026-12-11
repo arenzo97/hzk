@@ -240,3 +240,22 @@ it('still loads with unreadable credentials', function () {
 
     Livewire::test(FacebookSettings::class)->assertOk()->assertSee('Meta app');
 });
+
+it('does not render a non-http link as an href', function () {
+    actAsSuperAdmin();
+    FacebookPage::factory()->create(['name' => 'Odd page', 'link' => 'javascript:alert(1)']);
+
+    $html = Livewire::test(FacebookSettings::class)->assertSee('Odd page')->html();
+
+    expect($html)->not->toContain('javascript:alert(1)');
+});
+
+it('still shows the integrations cards as not set up with unreadable credentials', function () {
+    actAsSuperAdmin();
+    storeApp(connected: true, enabled: true);
+    Integration::query()->where('key', FacebookIntegration::KEY)->update(['credentials' => 'garbage']);
+
+    $card = collect(Livewire::test(Integrations::class)->instance()->getCards())->firstWhere('key', 'facebook');
+
+    expect($card['status'])->toBe(IntegrationStatus::NotSetUp);
+});

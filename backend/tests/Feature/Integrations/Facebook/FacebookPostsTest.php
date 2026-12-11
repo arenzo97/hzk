@@ -170,3 +170,19 @@ it('uses null for a missing or empty message and a missing image', function () {
         ->and($result[1]['message'])->toBeNull()->and($result[1]['image'])->toBe('https://img.test/2.jpg')
         ->and($result[2]['message'])->toBe('Post 3')->and($result[2]['image'])->toBeNull();
 });
+
+it('treats wrongly typed graph fields as missing instead of throwing', function () {
+    $posts = graphPosts(5);
+    $posts[0]['permalink_url'] = ['x'];
+    $posts[1]['id'] = ['x'];
+    $posts[2]['created_time'] = ['x'];
+    $posts[3]['message'] = ['x'];
+    $posts[4]['full_picture'] = ['x'];
+    fakeGraph($posts);
+
+    $result = app(FacebookPosts::class)->for(FacebookPage::factory()->create());
+
+    expect(array_column($result, 'id'))->toBe(['p4', 'p5'])
+        ->and($result[0]['message'])->toBeNull()
+        ->and($result[1]['image'])->toBeNull();
+});

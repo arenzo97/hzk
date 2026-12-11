@@ -59,35 +59,42 @@ final class FacebookPosts
         $posts = [];
 
         foreach ($raw as $post) {
-            if (blank($post['id'] ?? null) || blank($post['permalink_url'] ?? null)) {
+            // Graph is trusted for shape only loosely: a non-string field counts as missing.
+            $id = self::text($post['id'] ?? null);
+            $url = self::text($post['permalink_url'] ?? null);
+            $createdTime = self::text($post['created_time'] ?? null);
+
+            if ($id === null || $url === null || $createdTime === null) {
                 continue;
             }
 
-            $message = filled($post['message'] ?? null) ? $post['message'] : null;
-            $image = filled($post['full_picture'] ?? null) ? $post['full_picture'] : null;
+            $message = self::text($post['message'] ?? null);
+            $image = self::text($post['full_picture'] ?? null);
 
             if ($message === null && $image === null) {
                 continue;
             }
 
-            // Carbon::parse('') silently means "now", so reject a missing value first.
             try {
-                $createdAt = blank($post['created_time'] ?? null)
-                    ? throw new InvalidFormatException('missing created_time')
-                    : Carbon::parse($post['created_time'])->toIso8601String();
+                $createdAt = Carbon::parse($createdTime)->toIso8601String();
             } catch (InvalidFormatException) {
                 continue;
             }
 
             $posts[] = [
-                'id' => (string) $post['id'],
+                'id' => $id,
                 'message' => $message,
                 'created_at' => $createdAt,
-                'url' => $post['permalink_url'],
+                'url' => $url,
                 'image' => $image,
             ];
         }
 
         return array_slice($posts, 0, (int) config('facebook.posts_limit'));
+    }
+
+    private static function text(mixed $value): ?string
+    {
+        return is_string($value) && trim($value) !== '' ? $value : null;
     }
 }

@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Http;
 
 class FacebookGraph
 {
+    private const MAX_PAGES = 20;
+
     private const POST_FIELDS = 'id,message,created_time,permalink_url,full_picture';
 
     public function dialogUrl(string $appId, string $configId, string $redirectUri, string $state): string
@@ -53,7 +55,7 @@ class FacebookGraph
             'access_token' => $token,
         ]);
 
-        while (true) {
+        for ($requests = 1; ; $requests++) {
             foreach ((array) $response->json('data', []) as $page) {
                 if (! filled($page['id'] ?? null) || ! filled($page['access_token'] ?? null)) {
                     continue;
@@ -69,7 +71,8 @@ class FacebookGraph
 
             $next = $response->json('paging.next');
 
-            if (! is_string($next) || $next === '') {
+            // The next link carries the token, so it is only followed on Facebook itself.
+            if (! is_string($next) || parse_url($next, PHP_URL_HOST) !== 'graph.facebook.com' || $requests >= self::MAX_PAGES) {
                 return $pages;
             }
 

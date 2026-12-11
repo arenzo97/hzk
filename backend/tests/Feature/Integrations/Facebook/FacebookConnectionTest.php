@@ -84,13 +84,42 @@ it('follows paging when listing pages', function () {
         'graph.facebook.com/*/me/accounts*after=2*' => Http::response(['data' => [graphPage('3')]]),
         'graph.facebook.com/*/me/accounts*' => Http::response([
             'data' => [graphPage('1'), graphPage('2')],
-            'paging' => ['next' => 'https://graph.facebook.com/v24.0/me/accounts?after=2'],
+            'paging' => ['next' => 'https://graph.facebook.com/v24.0/me/accounts?after=2&access_token=tok'],
         ]),
     ]);
 
     $pages = app(FacebookGraph::class)->pages('tok');
 
     expect(array_column($pages, 'graph_id'))->toBe(['1', '2', '3']);
+    Http::assertSent(fn ($request) => str_contains($request->url(), 'after=2') && str_contains($request->url(), 'access_token=tok'));
+});
+
+it('does not follow paging to another host', function () {
+    Http::fake([
+        'graph.facebook.com/*' => Http::response([
+            'data' => [graphPage('1')],
+            'paging' => ['next' => 'https://evil.test/me/accounts?after=1&access_token=tok'],
+        ]),
+        'evil.test/*' => Http::response(['data' => [graphPage('9')]]),
+    ]);
+
+    $pages = app(FacebookGraph::class)->pages('tok');
+
+    expect(array_column($pages, 'graph_id'))->toBe(['1']);
+    Http::assertNotSent(fn ($request) => str_contains($request->url(), 'evil.test'));
+});
+
+it('stops following paging after twenty pages', function () {
+    Http::fake([
+        'graph.facebook.com/*' => Http::response([
+            'data' => [],
+            'paging' => ['next' => 'https://graph.facebook.com/v24.0/me/accounts?after=x'],
+        ]),
+    ]);
+
+    app(FacebookGraph::class)->pages('tok');
+
+    Http::assertSentCount(20);
 });
 
 it('updates existing rows by graph id instead of duplicating', function () {
