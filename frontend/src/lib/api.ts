@@ -27,6 +27,7 @@ export interface Page {
   slug: string;
   type?: string | null;
   homepage?: boolean;
+  nav_show?: boolean;
   content?: string | null;
   excerpt?: string | null;
   image?: string | null;
