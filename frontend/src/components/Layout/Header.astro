@@ -9,7 +9,7 @@ interface Props {
 
 const { siteName, logo } = Astro.props;
 
-const navPages = (await getPages()).filter((page) => page.homepage !== true);
+const navPages = (await getPages()).filter((page) => page.homepage !== true && page.nav_show !== false);
 const currentPath = Astro.url.pathname.replace(/\/$/, '');
 const isCurrent = (href: string) => currentPath === href || currentPath.startsWith(`${href}/`);
 ---
