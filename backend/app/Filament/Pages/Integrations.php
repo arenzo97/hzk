@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Integrations\Facebook\FacebookIntegration;
 use App\Integrations\IntegrationRegistry;
 use App\Integrations\IntegrationStatus;
 use App\Models\Integration;
@@ -71,7 +72,31 @@ class Integrations extends Page
             ];
         }
 
-        return $cards;
+        return [...$cards, $this->facebookCard()];
+    }
+
+    /** @return array<string, mixed> */
+    private function facebookCard(): array
+    {
+        $facebook = app(FacebookIntegration::class);
+        $status = $facebook->status($facebook->stored());
+
+        return [
+            'key' => FacebookIntegration::KEY,
+            'label' => $facebook->label(),
+            'description' => $facebook->description(),
+            'logo' => $facebook->logo(),
+            'icon' => $facebook->icon(),
+            'capabilities' => [['label' => 'Posts', 'on' => $status === IntegrationStatus::On]],
+            'status' => $status,
+            'statusColor' => match ($status) {
+                IntegrationStatus::On => 'success',
+                IntegrationStatus::Off => 'gray',
+                IntegrationStatus::NotSetUp => 'warning',
+            },
+            'expiresSoon' => false,
+            'url' => FacebookSettings::getUrl(),
+        ];
     }
 
     /**

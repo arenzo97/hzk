@@ -13,7 +13,7 @@ class PageController extends Controller
         return Page::topLevel()
             ->live()
             ->with('author:id,first_name,last_name') // Include author info
-            ->with(['assets' => $this->inAttachedOrder(...), 'banner', 'embed'])
+            ->with(['assets' => $this->inAttachedOrder(...), 'banner', 'embed', 'facebookPage'])
             ->orderBy('sort')
             ->get();
     }
@@ -24,7 +24,7 @@ class PageController extends Controller
             ->live()
             ->where('slug', $slug)
             ->with('author:id,first_name,last_name')
-            ->with(['assets' => $this->inAttachedOrder(...), 'banner', 'embed'])
+            ->with(['assets' => $this->inAttachedOrder(...), 'banner', 'embed', 'facebookPage'])
             ->firstOrFail();
     }
 

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\PageController;
 use App\Http\Controllers\Api\Pages\EntryController;
+use App\Http\Controllers\Api\Pages\FacebookPostController;
 use App\Http\Controllers\Api\Pages\FeaturedLinkController;
 use App\Http\Controllers\Api\RedirectController;
 use App\Http\Controllers\Api\SiteSettingController;
@@ -16,6 +17,8 @@ Route::get('/pages', [PageController::class, 'index']);
 Route::get('/pages/{slug}', [PageController::class, 'show']);
 
 Route::get('/pages/{id}/featured', [FeaturedLinkController::class, 'index']);
+
+Route::get('/pages/{slug}/facebook-posts', [FacebookPostController::class, 'index']);
 
 Route::get('/pages/{slug}/entries', [EntryController::class, 'index']);
 Route::get('/pages/{slug}/entries/{entry}', [EntryController::class, 'show']);

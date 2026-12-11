@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\PageTypesEnum;
+use App\Integrations\Facebook\FacebookIntegration;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -28,11 +29,15 @@ class Page extends Model
         'image',
         'banner_asset_id',
         'embed_id',
+        'facebook_page_id',
+        'facebook_heading',
         'homepage',
         'nav_show',
         'published',
         'published_at',
     ];
+
+    protected $hidden = ['facebookPage'];
 
     protected $casts = [
         'type' => PageTypesEnum::class,
@@ -111,6 +116,38 @@ class Page extends Model
     public function embed(): BelongsTo
     {
         return $this->belongsTo(Embed::class);
+    }
+
+    /**
+     * Facebook Page whose posts are shown below the page content.
+     */
+    public function facebookPage(): BelongsTo
+    {
+        return $this->belongsTo(FacebookPage::class);
+    }
+
+    /**
+     * Public {id, label, link} of the chosen Facebook Page, or null when there is none, feeds
+     * are off or the Page is unavailable. The integration is only checked for pages that
+     * have one, so other pages cost no query.
+     *
+     * @return array{id: int, label: string, link: ?string}|null
+     */
+    public function facebookPageSummary(): ?array
+    {
+        $page = $this->facebook_page_id ? $this->facebookPage : null;
+
+        return $page && $page->isAvailable() && app(FacebookIntegration::class)->isOn()
+            ? $page->toPublic()
+            : null;
+    }
+
+    /**
+     * Added here rather than as an accessor: facebook_page would shadow the facebookPage relation.
+     */
+    public function attributesToArray(): array
+    {
+        return [...parent::attributesToArray(), 'facebook_page' => $this->facebookPageSummary()];
     }
 
     public function featuredLinks(): HasMany
