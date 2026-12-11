@@ -3,13 +3,12 @@
 namespace App\Http\Controllers\Api\Pages;
 
 use App\Http\Controllers\Controller;
-use App\Models\FeaturedLink;
+use App\Models\Page;
 
 class FeaturedLinkController extends Controller
 {
     public function index(string $pageId)
     {
-        return FeaturedLink::where('page_id', $pageId)
-            ->get();
+        return Page::findOrFail($pageId)->featuredLinks;
     }
 }

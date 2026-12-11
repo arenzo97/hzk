@@ -89,8 +89,28 @@ export interface SiteSettings {
 }
 
 export interface FeaturedLink {
-  label: string;
-  url: string;
+  label: string | null;
+  url: string | null;
+  /** Heroicons outline name, e.g. heroicon-o-calendar; null for no icon. */
+  icon?: string | null;
+  /** The icon's SVG markup, rendered by the API; null for no icon. */
+  icon_svg?: string | null;
+}
+
+/**
+ * True when a link leaves this site and should open in a new tab: anything other
+ * than a "/path", an absolute URL on the current host, or a mailto:/tel: link
+ * (those hand off to the visitor's mail or phone app). Unparseable values count
+ * as external.
+ */
+export function isExternalLink(url: string, current: URL): boolean {
+  if (url.startsWith('/') && !url.startsWith('//')) return false;
+  if (/^(mailto|tel):/i.test(url)) return false;
+  try {
+    return new URL(url).host !== current.host;
+  } catch {
+    return true;
+  }
 }
 
 /** A post inside a collection page, e.g. /articles/my-post. */

@@ -12,8 +12,10 @@ use App\Integrations\Facebook\FacebookIntegration;
 use App\Models\Embed;
 use App\Models\FacebookPage;
 use App\Models\Page;
+use App\Rules\Heroicon;
+use App\Rules\LinkUrl;
+use App\Support\Heroicons;
 use BackedEnum;
-use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -23,16 +25,16 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
-use Filament\Schemas\Components\Fieldset;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
-use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\HtmlString;
 use UnitEnum;
 
 class PageResource extends Resource
@@ -102,74 +104,9 @@ class PageResource extends Resource
                             ->grouped()
                             ->helperText('Hidden pages are still reachable by their link.')
                             ->default(true),
-
-                        Repeater::make('featured_links')
-                            ->relationship('featuredLinks')
-                            ->label('Featured Links')
-                            ->visible(fn (Get $get): bool => $get('type') === PageTypesEnum::FEATURE->value)
-                            ->itemLabel(fn (array $state): ?string => $state['name'] ?? 'New featured link')
-                            ->collapsible()
-                            ->cloneable()
-                            ->reorderable()
-                            ->addable(true)
-                            ->deletable(true)
-                            ->schema([
-                                Fieldset::make()
-                                    ->schema([
-                                        TextInput::make('label')
-                                            ->readonly()
-                                            ->label(false)
-                                            ->prefixIcon('heroicon-o-eye'),
-                                        TextInput::make('url')
-                                            ->readonly()
-                                            ->label(false)
-                                            ->prefixIcon('heroicon-o-globe-alt'),
-                                        TextInput::make('name')
-                                            ->live()
-                                            ->helperText('Featured link identifier (Click "Edit" to change all fields)')
-                                            ->readOnly()
-                                            ->default(fn (Get $get) => $get('label') ?? $get('name'))
-                                            ->hiddenLabel()
-                                            ->suffixAction(
-                                                Action::make('editItemDetails')
-                                                    ->label('Edit details')
-                                                    ->icon('heroicon-o-pencil')
-                                                    ->color('info')
-                                                    ->disabled(fn (string $operation): bool => $operation === 'view')
-                                                    ->modalHeading(function (Get $get): string {
-                                                        return 'Edit featured link: '.($get('label') ?? $get('name') ?? 'New Link');
-                                                    })
-                                                    ->form([
-                                                        TextInput::make('name')
-                                                            ->required()
-                                                            ->maxLength(255)
-                                                            ->label('Identifier (Admin)'),
-                                                        TextInput::make('label')
-                                                            ->nullable()
-                                                            ->label('Public Label'),
-                                                        TextInput::make('url')
-                                                            ->url()
-                                                            ->nullable()
-                                                            ->prefix('https://')
-                                                            ->label('URL'),
-                                                    ])
-                                                    ->fillForm(function (Get $get): array {
-                                                        return [
-                                                            'name' => $get('name'),
-                                                            'label' => $get('label'),
-                                                            'url' => $get('url'),
-                                                        ];
-                                                    })
-                                                    ->action(function (array $data, Set $set): void {
-                                                        $set('name', $data['name']);
-                                                        $set('label', $data['label']);
-                                                        $set('url', $data['url']);
-                                                    })
-                                                    ->slideOver()
-                                            )->columnSpanFull(),
-                                    ]),
-                            ]),
                     ]),
+
+                self::featuredLinksSection(),
 
                 PageFields::content()
                     ->label(fn (Get $get) => $get('type') === PageTypesEnum::COLLECTION->value ? 'Collection Intro Text' : 'Page Content'),
@@ -258,6 +195,70 @@ class PageResource extends Resource
         }
 
         return $options;
+    }
+
+    public const FEATURED_LINKS_HOMEPAGE_MAX = 8;
+
+    /**
+     * Featured links on feature pages; shown as "Quick links" (an icon dock under the banner) on the homepage.
+     * Each row is edited in place; the admin-only `name` column is filled from the label.
+     */
+    private static function featuredLinksSection(): Section
+    {
+        $nameFromLabel = function (array $data): array {
+            $data['name'] = $data['label'];
+
+            return $data;
+        };
+
+        return Section::make(fn (Get $get): string => $get('homepage') ? 'Quick links' : 'Featured links')
+            ->description(fn (Get $get): ?string => $get('homepage')
+                ? 'Shown as icon shortcuts at the bottom of the homepage banner.'
+                : null)
+            ->visible(fn (Get $get): bool => (bool) $get('homepage') || $get('type') === PageTypesEnum::FEATURE->value)
+            ->schema([
+                Repeater::make('featured_links')
+                    ->relationship('featuredLinks')
+                    ->hiddenLabel()
+                    ->orderColumn('sort')
+                    ->maxItems(fn (Get $get): ?int => $get('homepage') ? self::FEATURED_LINKS_HOMEPAGE_MAX : null)
+                    ->mutateRelationshipDataBeforeCreateUsing($nameFromLabel)
+                    ->mutateRelationshipDataBeforeSaveUsing($nameFromLabel)
+                    ->itemLabel(fn (array $state): Htmlable|string|null => Heroicons::exists($state['icon'] ?? null)
+                        ? new HtmlString(Heroicons::optionLabel($state['icon']).' '.e($state['label'] ?? ''))
+                        : ($state['label'] ?? null))
+                    ->addActionLabel('Add link')
+                    ->collapsible()
+                    ->cloneable()
+                    ->reorderable()
+                    ->columns(2)
+                    ->schema([
+                        TextInput::make('label')
+                            ->required()
+                            ->maxLength(255)
+                            ->live(onBlur: true)
+                            ->placeholder('e.g. Watch live')
+                            ->label('Label'),
+                        TextInput::make('url')
+                            ->required()
+                            ->rule(new LinkUrl)
+                            ->placeholder('/events or https://…')
+                            ->helperText('A page on this site (e.g. /events), a full web address, or a mailto: / tel: link.')
+                            ->label('URL'),
+                        Select::make('icon')
+                            ->nullable()
+                            ->searchable()
+                            ->allowHtml()
+                            ->live()
+                            ->placeholder('No icon')
+                            ->getSearchResultsUsing(fn (string $search): array => Heroicons::search($search))
+                            ->getOptionLabelUsing(fn (?string $value): ?string => Heroicons::exists($value) ? Heroicons::optionLabel($value) : null)
+                            ->rule(new Heroicon)
+                            ->helperText('Optional. Search by name, e.g. "calendar" or "heart".')
+                            ->label('Icon')
+                            ->columnSpanFull(),
+                    ]),
+            ]);
     }
 
     public static function table(Table $table): Table

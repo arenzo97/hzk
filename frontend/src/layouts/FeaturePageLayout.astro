@@ -2,7 +2,7 @@
 import BaseLayout from './BaseLayout.astro';
 import Container from '../components/Layout/Container.astro';
 import PageHeader from '../components/Layout/PageHeader.astro';
-import { getFeaturedLinks, type Asset } from '../lib/api';
+import { getFeaturedLinks, isExternalLink, type Asset } from '../lib/api';
 
 interface Props {
   title: string;
@@ -21,23 +21,27 @@ const featuredLinks = Number.isInteger(pageId) ? await getFeaturedLinks(pageId!)
   {featuredLinks.length > 0 ? (
     <PageHeader title={title} banner={banner}>
       <ul class="flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-        {featuredLinks.map((link) => (
+        {featuredLinks.map((link) => {
+          const external = link.url ? isExternalLink(link.url, Astro.url) : false;
+          return (
           <li>
             <a
               href={link.url}
-              target="_blank"
-              rel="noopener noreferrer"
+              {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
               class="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-7 text-lg font-semibold text-white shadow-sm transition-colors hover:bg-primary-hover sm:w-auto"
             >
               {link.label}
-              <svg class="size-4 opacity-80" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                <path d="M11 3a1 1 0 100 2h2.59l-6.3 6.3a1 1 0 101.42 1.4L15 6.42V9a1 1 0 102 0V4a1 1 0 00-1-1h-5z" />
-                <path d="M5 5a2 2 0 00-2 2v8a2 2 0 002 2h8a2 2 0 002-2v-3a1 1 0 10-2 0v3H5V7h3a1 1 0 000-2H5z" />
-              </svg>
-              <span class="sr-only">(opens in a new tab)</span>
+              {external && (
+                <svg class="size-4 opacity-80" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                  <path d="M11 3a1 1 0 100 2h2.59l-6.3 6.3a1 1 0 101.42 1.4L15 6.42V9a1 1 0 102 0V4a1 1 0 00-1-1h-5z" />
+                  <path d="M5 5a2 2 0 00-2 2v8a2 2 0 002 2h8a2 2 0 002-2v-3a1 1 0 10-2 0v3H5V7h3a1 1 0 000-2H5z" />
+                </svg>
+              )}
+              {external && <span class="sr-only">(opens in a new tab)</span>}
             </a>
           </li>
-        ))}
+          );
+        })}
       </ul>
     </PageHeader>
   ) : (
