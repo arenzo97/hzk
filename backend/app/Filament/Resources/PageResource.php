@@ -255,8 +255,13 @@ class PageResource extends Resource
                             ->getOptionLabelUsing(fn (?string $value): ?string => Heroicons::exists($value) ? Heroicons::optionLabel($value) : null)
                             ->rule(new Heroicon)
                             ->helperText('Optional. Search by name, e.g. "calendar" or "heart".')
-                            ->label('Icon')
-                            ->columnSpanFull(),
+                            ->label('Icon'),
+                        TextInput::make('badge')
+                            ->nullable()
+                            ->maxLength(3)
+                            ->placeholder('e.g. EV')
+                            ->helperText('Optional. Up to 3 characters shown when no icon is chosen. Otherwise the label\'s first letter is used.')
+                            ->label('Letters'),
                     ]),
             ]);
     }

@@ -1,6 +1,6 @@
 ---
 import Container from '../Layout/Container.astro';
-import { isExternalLink, type FeaturedLink } from '../../lib/api';
+import { isExternalLink, letterTileHue, type FeaturedLink } from '../../lib/api';
 
 interface Props {
   links?: FeaturedLink[];
@@ -11,12 +11,24 @@ const { links = [] } = Astro.props;
 // Links missing a label or URL can't be shown as a tile; skip them.
 const tiles = links
   .filter((link) => link.label?.trim() && link.url?.trim())
-  .map((link) => ({
-    label: link.label!.trim(),
-    url: link.url!.trim(),
-    iconSvg: link.icon_svg ?? null,
-    external: isExternalLink(link.url!.trim(), Astro.url),
-  }));
+  .map((link) => {
+    const label = link.label!.trim();
+    const letters = link.badge?.trim() || label.charAt(0).toUpperCase();
+    const hue = letterTileHue(letters);
+    return {
+      label,
+      url: link.url!.trim(),
+      iconSvg: link.icon_svg ?? null,
+      letters,
+      // Fixed lightness and chroma keep white text readable on every hue.
+      letterBackground: `linear-gradient(135deg, oklch(0.56 0.13 ${hue}), oklch(0.46 0.13 ${hue}))`,
+      external: isExternalLink(link.url!.trim(), Astro.url),
+    };
+  });
+
+// Shrink the text so up to 3 characters fit the tile.
+const letterSize = (letters: string) =>
+  ({ 1: 'text-xl', 2: 'text-base', 3: 'text-sm' })[[...letters].length] ?? 'text-sm';
 ---
 
 {tiles.length > 0 && (
@@ -36,12 +48,13 @@ const tiles = links
             >
               <span
                 class="grid size-11 shrink-0 place-items-center rounded-xl bg-linear-135 from-primary-light to-primary text-white shadow-sm [&>svg]:size-6"
+                style={tile.iconSvg ? undefined : `background-image: ${tile.letterBackground}`}
                 aria-hidden="true"
               >
                 {tile.iconSvg ? (
                   <Fragment set:html={tile.iconSvg} />
                 ) : (
-                  <span class="font-serif text-xl font-bold">{tile.label.charAt(0).toUpperCase()}</span>
+                  <span class:list={['font-serif leading-none font-bold tracking-tight', letterSize(tile.letters)]}>{tile.letters}</span>
                 )}
               </span>
               <span class="line-clamp-2 text-sm leading-tight font-semibold text-pretty">
