@@ -219,7 +219,7 @@ class PageResource extends Resource
             TextInput::make('url')
                 ->nullable()
                 ->rule(new LinkUrl)
-                ->helperText('A page on this site (e.g. /events) or a full web address.')
+                ->helperText('A page on this site (e.g. /events), a full web address, or a mailto: / tel: link.')
                 ->label('URL'),
             Select::make('icon')
                 ->nullable()

@@ -102,7 +102,7 @@ it('accepts internal paths and full urls', function (string $url) {
         ->assertHasNoFormErrors();
 
     expect($page->fresh()->featuredLinks->first()->url)->toBe($url);
-})->with(['/events', '/', 'https://example.com/give', 'http://example.com']);
+})->with(['/events', '/', 'https://example.com/give', 'http://example.com', 'mailto:office@example.com', 'tel:+441234567890']);
 
 it('rejects urls that are not site paths or web addresses', function (string $url) {
     $page = homepage();

@@ -98,11 +98,14 @@ export interface FeaturedLink {
 }
 
 /**
- * True when a link leaves this site: anything other than a "/path" or an
- * absolute URL on the current host. Unparseable values count as external.
+ * True when a link leaves this site and should open in a new tab: anything other
+ * than a "/path", an absolute URL on the current host, or a mailto:/tel: link
+ * (those hand off to the visitor's mail or phone app). Unparseable values count
+ * as external.
  */
 export function isExternalLink(url: string, current: URL): boolean {
   if (url.startsWith('/') && !url.startsWith('//')) return false;
+  if (/^(mailto|tel):/i.test(url)) return false;
   try {
     return new URL(url).host !== current.host;
   } catch {
