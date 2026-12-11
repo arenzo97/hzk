@@ -93,7 +93,7 @@ it('returns posts for a page', function () {
     $this->getJson('/api/pages/news/facebook-posts')
         ->assertOk()
         ->assertExactJson([
-            'page' => ['label' => 'Our Page', 'link' => 'https://facebook.com/our'],
+            'page' => ['label' => 'Our Page', 'link' => 'https://facebook.com/our', 'heading' => 'Latest from Our Page'],
             'posts' => [[
                 'id' => 'p1',
                 'message' => 'Hello',
@@ -167,4 +167,14 @@ it('exposes null facebook_page when the linked page token is undecryptable', fun
     DB::table('facebook_pages')->where('id', $fb->id)->update(['access_token' => 'garbage']);
 
     $this->getJson('/api/pages/news')->assertOk()->assertJsonPath('facebook_page', null);
+});
+
+it('uses the page\'s own heading for the posts section when set', function () {
+    $fb = FacebookPage::factory()->create(['name' => 'Our Page']);
+    Page::factory()->create(['slug' => 'news', 'facebook_page_id' => $fb->id, 'facebook_heading' => 'News from our congregation']);
+    Page::factory()->create(['slug' => 'blank', 'facebook_page_id' => $fb->id, 'facebook_heading' => '   ']);
+    fakeGraph([post('p1', 'Hello')]);
+
+    $this->getJson('/api/pages/news/facebook-posts')->assertJsonPath('page.heading', 'News from our congregation');
+    $this->getJson('/api/pages/blank/facebook-posts')->assertJsonPath('page.heading', 'Latest from Our Page');
 });

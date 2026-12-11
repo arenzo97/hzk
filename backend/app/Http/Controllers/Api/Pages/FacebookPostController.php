@@ -33,8 +33,15 @@ class FacebookPostController extends Controller
             ->map(fn (array $post) => [...$post, 'image' => FacebookPage::safeUrl($post['image'])])
             ->values();
 
+        $label = $facebookPage->displayLabel();
+
         return response()->json([
-            'page' => ['label' => $facebookPage->displayLabel(), 'link' => FacebookPage::safeUrl($facebookPage->link)],
+            'page' => [
+                'label' => $label,
+                'link' => FacebookPage::safeUrl($facebookPage->link),
+                // The editor's own heading for this page, else the default wording.
+                'heading' => filled($page->facebook_heading) ? trim($page->facebook_heading) : "Latest from {$label}",
+            ],
             'posts' => $safe,
         ]);
     }

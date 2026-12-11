@@ -30,6 +30,7 @@ class Page extends Model
         'banner_asset_id',
         'embed_id',
         'facebook_page_id',
+        'facebook_heading',
         'homepage',
         'nav_show',
         'published',

@@ -36,7 +36,8 @@ export interface FacebookPost {
 }
 
 export interface FacebookFeed {
-  page: { label: string; link: string | null };
+  /** heading: the page's own section heading, or "Latest from <label>". */
+  page: { label: string; link: string | null; heading?: string };
   posts: FacebookPost[];
 }
 

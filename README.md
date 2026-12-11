@@ -132,7 +132,7 @@ A page can show the latest posts from one of your organisation's Facebook Pages,
 4. In the admin panel, go to **Settings → Integrations → Facebook**. Enter the App ID, App secret and configuration ID, then click **Connect**.
 5. The app can stay in **Development** mode. The person who clicks Connect needs a role on the app and admin access to the business portfolio.
 
-To show posts, edit a page and pick a Facebook Page under **Facebook posts**. The feed appears below the page content (and on the homepage, if you pick one there). Pick **No Facebook posts** to remove it.
+To show posts, edit a page and pick a Facebook Page under **Facebook posts**. The feed appears below the page content (and on the homepage, if you pick one there). Pick **No Facebook posts** to remove it. **Section heading** sets the title above the posts for that page; leave it blank for "Latest from" and the Facebook Page's label.
 
 How it behaves:
 

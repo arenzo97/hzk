@@ -116,3 +116,29 @@ it('rejects an id that is not an option', function () {
 
     expect($page->refresh()->facebook_page_id)->toBeNull();
 });
+
+it('saves a custom heading for the facebook posts section', function () {
+    turnOn();
+    $fb = FacebookPage::factory()->create();
+    $page = Page::factory()->create(['facebook_page_id' => $fb->id]);
+
+    editPage($page)
+        ->assertFormFieldVisible('facebook_heading')
+        ->fillForm(['facebook_heading' => '  News from our congregation  '])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($page->refresh()->facebook_heading)->toBe('News from our congregation');
+
+    editPage($page)
+        ->fillForm(['facebook_heading' => ''])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($page->refresh()->facebook_heading)->toBeNull();
+
+    editPage($page)
+        ->fillForm(['facebook_heading' => str_repeat('a', 121)])
+        ->call('save')
+        ->assertHasFormErrors(['facebook_heading' => 'max']);
+});

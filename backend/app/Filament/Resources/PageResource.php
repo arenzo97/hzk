@@ -212,6 +212,14 @@ class PageResource extends Resource
                             ->in(fn (?Page $record): array => array_keys(static::facebookPageOptions($record)))
                             ->placeholder('No Facebook posts')
                             ->helperText('Shows the latest posts from this Facebook Page below the page content.'),
+
+                        TextInput::make('facebook_heading')
+                            ->label('Section heading')
+                            ->maxLength(120)
+                            ->nullable()
+                            ->placeholder('Latest from <Facebook Page label>')
+                            ->helperText('Leave blank to use "Latest from" and the Facebook Page\'s label.')
+                            ->dehydrateStateUsing(fn (?string $state): ?string => filled($state) ? trim($state) : null),
                     ]),
 
                 Section::make('Attachments')
