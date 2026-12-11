@@ -20,6 +20,7 @@ Editors manage everything in a **Filament** admin panel; visitors get a fast **A
 - [How it fits together](#how-it-fits-together)
 - [Sign in with Microsoft 365](#sign-in-with-microsoft-365)
 - [Sending email with Microsoft 365](#sending-email-with-microsoft-365)
+- [Facebook posts](#facebook-posts)
 - [Quick start (local)](#quick-start-local)
 - [Everyday commands](#everyday-commands)
 - [Project layout](#project-layout)
@@ -43,7 +44,7 @@ Editors manage everything in a **Filament** admin panel; visitors get a fast **A
 | **Site settings** | Site name, logo, favicon, accent colours (light and dark), homepage subtitle, banner, highlight cards and footer text |
 | **Users & roles** | Add editors and control what each role can do (Filament Shield). New users get a welcome email |
 | **User settings** | Edit the welcome email (subject, body with placeholders such as `{{ first_name }}`, who else gets a copy) on the **Users → User settings** tab; needs the *ManageSettings* permission under Users |
-| **Integrations** | Super admins connect external services; today that is Microsoft 365 for sign-in ([setup](#sign-in-with-microsoft-365)) and admin email ([setup](#sending-email-with-microsoft-365)) |
+| **Integrations** | Super admins connect external services; today that is Microsoft 365 for sign-in ([setup](#sign-in-with-microsoft-365)) and admin email ([setup](#sending-email-with-microsoft-365)), and Facebook for showing a Page's latest posts ([setup](#facebook-posts)) |
 
 **For visitors (the public site at `<domain>`)**
 
@@ -118,6 +119,27 @@ How it behaves:
 - The **Email** section shows the last successful send, or the last failure with Microsoft's error while it is the most recent outcome.
 - An expired client secret stops sign-in and email together.
 - **Upgrading an existing install:** run `php artisan migrate`, and change `MAIL_MAILER=log` (the old `.env.example` value) to `MAIL_MAILER=integrations` in `backend/.env`. Mail settings belong there, not in the repo-root `.env`, which only Docker Compose reads and does not pass to Laravel. Until you do, the Email section shows a warning and app emails keep going to the log.
+
+---
+
+## Facebook posts
+
+A page can show the latest posts from one of your organisation's Facebook Pages, below its content. Only super admins can connect Facebook.
+
+1. In Meta for Developers, create a **Business** app owned by your organisation's business portfolio.
+2. Add **Facebook Login for Business** and create a configuration with token type **System-user access token**, expiry **Never**, assets **Pages**, and the permissions `pages_show_list` and `pages_read_engagement`.
+3. Add the redirect URI `https://admin.<domain>/integrations/facebook/connect/callback` to **Valid OAuth Redirect URIs**.
+4. In the admin panel, go to **Settings → Integrations → Facebook**. Enter the App ID, App secret and configuration ID, then click **Connect**.
+5. The app can stay in **Development** mode. The person who clicks Connect needs a role on the app and admin access to the business portfolio.
+
+To show posts, edit a page and pick a Facebook Page under **Facebook posts**. The feed appears below the page content (and on the homepage, if you pick one there). Pick **No Facebook posts** to remove it.
+
+How it behaves:
+
+- Posts are cached for 10 minutes. If Facebook is down or slow, the last good posts keep showing and the page never waits long for Facebook.
+- Post text is shown as plain text, cut at about 280 characters.
+- Turning the integration off hides every feed; disconnecting keeps the page choices, so reconnecting restores them.
+- Meta retires old Graph API versions after about two years. To move to a newer one, change `graph_version` in `backend/config/facebook.php`, or set `FACEBOOK_GRAPH_VERSION` in `backend/.env`.
 
 ---
 

@@ -1,0 +1,46 @@
+---
+import type { FacebookFeed } from '../../lib/api';
+
+interface Props {
+  feed?: FacebookFeed | null;
+  class?: string;
+}
+
+const { feed, class: className = '' } = Astro.props;
+
+const maxLength = 280;
+const shorten = (text: string) => {
+  const chars = Array.from(text.trim());
+  return chars.length > maxLength ? `${chars.slice(0, maxLength).join('').trimEnd()}…` : chars.join('');
+};
+const date = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long' });
+---
+
+{feed && feed.posts.length > 0 && (
+  <section class={`mx-auto mt-8 w-full max-w-5xl ${className}`} aria-labelledby="facebook-posts-heading">
+    <div class="mb-6 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+      <h2 id="facebook-posts-heading" class="text-2xl">Latest from {feed.page.label}</h2>
+      {feed.page.link && (
+        <a href={feed.page.link} target="_blank" rel="noopener" class="font-semibold text-primary hover:underline">
+          Follow on Facebook →
+        </a>
+      )}
+    </div>
+    <ul class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      {feed.posts.map((post) => (
+        <li class="card flex flex-col overflow-hidden">
+          {post.image && (
+            <img src={post.image} alt="" loading="lazy" decoding="async" class="aspect-video w-full object-cover" />
+          )}
+          <div class="flex flex-1 flex-col p-5">
+            <time datetime={post.created_at} class="text-sm text-muted">{date.format(new Date(post.created_at))}</time>
+            {post.message && <p class="mt-2 whitespace-pre-line break-words">{shorten(post.message)}</p>}
+            <a href={post.url} target="_blank" rel="noopener" class="mt-auto pt-4 font-semibold text-primary hover:underline">
+              View on Facebook →
+            </a>
+          </div>
+        </li>
+      ))}
+    </ul>
+  </section>
+)}

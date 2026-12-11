@@ -4,7 +4,8 @@ import FeaturePageLayout from '../layouts/FeaturePageLayout.astro';
 import EntryList from '../components/Sections/EntryList.astro';
 import Attachments from '../components/Sections/Attachments.astro';
 import Embed from '../components/Sections/Embed.astro';
-import { getPage, getEntries, excerpt } from '../lib/api';
+import FacebookPosts from '../components/Sections/FacebookPosts.astro';
+import { getPage, getEntries, getFacebookPosts, excerpt } from '../lib/api';
 
 const { slug = '' } = Astro.params;
 const page = await getPage(slug);
@@ -18,7 +19,10 @@ const description = page?.excerpt || (page?.content ? excerpt(page.content) : nu
 
 const isCollection = page?.type === 'collection';
 const pageNumber = Math.max(1, Number.parseInt(Astro.url.searchParams.get('page') ?? '1', 10) || 1);
-const entries = isCollection ? await getEntries(slug, pageNumber) : null;
+const [entries, facebookFeed] = await Promise.all([
+  isCollection ? getEntries(slug, pageNumber) : null,
+  page?.facebook_page ? getFacebookPosts(slug) : null,
+]);
 
 const layouts = {
   feature: FeaturePageLayout,
@@ -36,6 +40,7 @@ const Layout = layouts[page?.type as keyof typeof layouts] ?? BasicPageLayout;
         </article>
       )}
       <Embed embed={page.embed} />
+      <FacebookPosts feed={facebookFeed} />
       <Attachments assets={page.assets} />
       {isCollection && <EntryList entries={entries} basePath={`/${page.slug}`} />}
     </>

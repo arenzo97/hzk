@@ -21,6 +21,25 @@ export interface Embed {
   code: string;
 }
 
+export interface FacebookPageRef {
+  id: number;
+  label: string;
+  link: string | null;
+}
+
+export interface FacebookPost {
+  id: string;
+  message: string | null;
+  created_at: string;
+  url: string;
+  image: string | null;
+}
+
+export interface FacebookFeed {
+  page: { label: string; link: string | null };
+  posts: FacebookPost[];
+}
+
 export interface Page {
   id: number;
   title: string;
@@ -40,6 +59,8 @@ export interface Page {
   assets?: Asset[];
   /** At most one embed per page, shown below the content. */
   embed?: Embed | null;
+  /** Facebook Page whose latest posts are shown below the content. */
+  facebook_page?: FacebookPageRef | null;
 }
 
 /** A key fact about the organisation, shown as a card on the homepage. */
@@ -124,6 +145,9 @@ export const getEntry = async (collectionSlug: string, entrySlug: string) =>
   (await apiGet<{ data: Entry }>(
     `/pages/${encodeURIComponent(collectionSlug)}/entries/${encodeURIComponent(entrySlug)}`,
   ))?.data ?? null;
+
+export const getFacebookPosts = (slug: string) =>
+  apiGet<FacebookFeed>(`/pages/${encodeURIComponent(slug)}/facebook-posts`);
 
 /** e.g. "28 November 2026" */
 export function formatDate(iso: string | null | undefined): string | null {
