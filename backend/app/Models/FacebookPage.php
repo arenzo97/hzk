@@ -59,6 +59,26 @@ class FacebookPage extends Model
         return filled($this->label) ? $this->label : $this->name;
     }
 
+    /**
+     * The public shape of this Page. The link comes from Facebook and ends up as an href,
+     * so only absolute http(s) URLs are passed on.
+     *
+     * @return array{id: int, label: string, link: ?string}
+     */
+    public function toPublic(): array
+    {
+        return [
+            'id' => $this->id,
+            'label' => $this->displayLabel(),
+            'link' => static::safeUrl($this->link),
+        ];
+    }
+
+    public static function safeUrl(?string $url): ?string
+    {
+        return preg_match('#^https?://[^\s/]#i', (string) $url) ? $url : null;
+    }
+
     public function scopeAvailable(Builder $query): Builder
     {
         return $query->whereNotNull('access_token');
