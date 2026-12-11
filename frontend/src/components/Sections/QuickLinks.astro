@@ -1,0 +1,58 @@
+---
+import Container from '../Layout/Container.astro';
+import { isExternalLink, type FeaturedLink } from '../../lib/api';
+
+interface Props {
+  links?: FeaturedLink[];
+}
+
+const { links = [] } = Astro.props;
+
+// Links missing a label or URL can't be shown as a tile; skip them.
+const tiles = links
+  .filter((link) => link.label?.trim() && link.url?.trim())
+  .map((link) => ({
+    label: link.label!.trim(),
+    url: link.url!.trim(),
+    iconSvg: link.icon_svg ?? null,
+    external: isExternalLink(link.url!.trim(), Astro.url),
+  }));
+---
+
+{tiles.length > 0 && (
+  <Container class="relative z-10 -mt-16 pb-6 sm:-mt-20 sm:pb-8">
+    {/* Frosted dock overlapping the bottom of the homepage banner. */}
+    <nav
+      aria-label="Quick links"
+      class="mx-auto rounded-3xl bg-surface/75 p-2 shadow-[0_10px_30px_-10px_rgb(22_32_31/0.35)] ring-1 ring-white/70 backdrop-blur-xl sm:p-3 lg:w-fit dark:ring-white/10"
+    >
+      <ul class="grid grid-cols-3 gap-1 min-[420px]:grid-cols-4 lg:flex lg:justify-center">
+        {tiles.map((tile) => (
+          <li class="lg:w-28">
+            <a
+              href={tile.url}
+              {...(tile.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+              class="group flex h-full min-h-11 flex-col items-center gap-2 rounded-2xl px-1 py-3 text-center text-ink transition duration-200 ease-out hover:-translate-y-0.5 hover:bg-surface"
+            >
+              <span
+                class="grid size-11 shrink-0 place-items-center rounded-xl bg-linear-135 from-primary-light to-primary text-white shadow-sm [&>svg]:size-6"
+                aria-hidden="true"
+              >
+                {tile.iconSvg ? (
+                  <Fragment set:html={tile.iconSvg} />
+                ) : (
+                  <span class="font-serif text-xl font-bold">{tile.label.charAt(0).toUpperCase()}</span>
+                )}
+              </span>
+              <span class="line-clamp-2 text-sm leading-tight font-semibold text-pretty">
+                {tile.label}
+                {tile.external && <span class="ms-0.5 text-muted" aria-hidden="true">↗</span>}
+              </span>
+              {tile.external && <span class="sr-only">(opens in a new tab)</span>}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  </Container>
+)}
