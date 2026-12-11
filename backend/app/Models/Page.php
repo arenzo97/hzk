@@ -28,6 +28,7 @@ class Page extends Model
         'image',
         'banner_asset_id',
         'embed_id',
+        'facebook_page_id',
         'homepage',
         'nav_show',
         'published',
@@ -111,6 +112,14 @@ class Page extends Model
     public function embed(): BelongsTo
     {
         return $this->belongsTo(Embed::class);
+    }
+
+    /**
+     * Facebook Page whose posts are shown below the page content.
+     */
+    public function facebookPage(): BelongsTo
+    {
+        return $this->belongsTo(FacebookPage::class);
     }
 
     public function featuredLinks(): HasMany
