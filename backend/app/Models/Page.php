@@ -152,7 +152,9 @@ class Page extends Model
 
     public function featuredLinks(): HasMany
     {
-        return $this->hasMany(FeaturedLink::class, 'page_id');
+        return $this->hasMany(FeaturedLink::class, 'page_id')
+            ->orderBy('sort')
+            ->orderBy('id');
     }
 
     public function parent(): BelongsTo

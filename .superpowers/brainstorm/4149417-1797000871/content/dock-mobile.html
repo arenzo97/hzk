@@ -1,0 +1,61 @@
+<style>
+  .ph{width:300px;margin:0 auto;border-radius:28px;border:8px solid #222;overflow:hidden;background:#f6f8f7;font-family:system-ui,sans-serif;color:#16201f}
+  .ph-hero{position:relative;color:#fff;text-align:center;padding:28px 12px 64px;background:#0e7c7b;background-image:radial-gradient(70% 90% at 10% 0%,#17bebb 0%,transparent 60%),radial-gradient(60% 80% at 100% 100%,#4b1d3f 0%,transparent 65%)}
+  .ph-hero h1{font-family:Georgia,serif;font-size:26px;margin:0;color:#fff}
+  .ph-hero p{margin:6px 0 0;font-size:12px;opacity:.85}
+  .ph-hero svg.wave{position:absolute;left:0;right:0;bottom:0;width:100%;height:20px;color:#f6f8f7}
+  .dock{position:relative;margin:-50px 10px 0;z-index:2;padding:8px;border-radius:18px;background:rgba(255,255,255,.75);backdrop-filter:blur(14px);box-shadow:0 10px 30px -10px rgba(22,32,31,.35);border:1px solid rgba(255,255,255,.8)}
+  .dock a{display:flex;flex-direction:column;align-items:center;gap:5px;padding:6px 2px;font-size:10.5px;font-weight:600;color:#16201f;text-decoration:none;text-align:center}
+  .ic{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,#17bebb,#0e7c7b);color:#fff}
+  .ic svg{width:19px;height:19px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
+  .scroll{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;mask-image:linear-gradient(90deg,#000 85%,transparent)}
+  .scroll a{flex:0 0 22%}
+  .below{padding:14px 12px 18px}
+  .below div{background:#fff;border-radius:10px;border-top:3px solid #0e7c7b;padding:8px;font-size:11px;color:#55615f;margin-bottom:6px}
+</style>
+
+<h2>On phones, how should the dock fit 6+ links?</h2>
+<p class="subtitle">On desktop it stays one row, as you picked. This is only the narrow-screen behaviour.</p>
+
+<div class="options">
+<div class="option" data-choice="wrap" onclick="toggleSelect(this)">
+  <div class="letter">1</div>
+  <div class="content">
+    <h3>Wrap into a grid (my pick)</h3>
+    <p>Every link is visible at once, like a phone home screen: 3 per row on small phones, 4 on wider ones. It gets taller as links are added, which is one reason to cap the dock at 8.</p>
+    <div class="ph">
+      <div class="ph-hero"><h1>Welcome home</h1><p>Site subtitle goes here</p><svg class="wave" viewBox="0 0 1440 80" preserveAspectRatio="none"><path fill="currentColor" d="M0 48c160 26 320 32 480 18S800 14 960 14s320 30 480 46v20H0Z"/></svg></div>
+      <div class="dock grid3">
+        <a href="#"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg></span>Watch live</a>
+        <a href="#"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z"/></svg></span>Give</a>
+        <a href="#"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>Events</a>
+        <a href="#"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>Sermons</a>
+        <a href="#"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>Prayer</a>
+        <a href="#"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span>Visit us</a>
+      </div>
+      <div class="below"><div>Highlight card</div><div>Highlight card</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="option" data-choice="scroll" onclick="toggleSelect(this)">
+  <div class="letter">2</div>
+  <div class="content">
+    <h3>Single swipeable row</h3>
+    <p>It stays one slim row, and you swipe sideways for more, with a fade at the edge hinting there's more. It's more compact, but some people won't notice the links that are off-screen.</p>
+    <div class="ph">
+      <div class="ph-hero"><h1>Welcome home</h1><p>Site subtitle goes here</p><svg class="wave" viewBox="0 0 1440 80" preserveAspectRatio="none"><path fill="currentColor" d="M0 48c160 26 320 32 480 18S800 14 960 14s320 30 480 46v20H0Z"/></svg></div>
+      <div class="dock scroll">
+        <a href="#"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg></span>Watch live</a>
+        <a href="#"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z"/></svg></span>Give</a>
+        <a href="#"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>Events</a>
+        <a href="#"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>Sermons</a>
+        <a href="#"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>Prayer</a>
+        <a href="#"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span>Visit us</a>
+      </div>
+      <div class="below"><div>Highlight card</div><div>Highlight card</div></div>
+    </div>
+  </div>
+</div>
+</div>
