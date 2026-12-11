@@ -51,3 +51,10 @@ it('returns a null icon_svg for an unknown icon name instead of failing', functi
 
     expect(array_column(featuredJson($page), 'icon_svg'))->toBe([null, null]);
 });
+
+it('returns the custom letters for a link', function () {
+    $page = Page::factory()->create();
+    $page->featuredLinks()->create(['name' => 'e', 'label' => 'Events', 'url' => '/events', 'badge' => 'EV']);
+
+    expect(featuredJson($page)[0]['badge'])->toBe('EV');
+});

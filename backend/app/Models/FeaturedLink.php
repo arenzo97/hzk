@@ -15,6 +15,7 @@ class FeaturedLink extends Model
         'url',
         'sort',
         'icon',
+        'badge',
     ];
 
     protected $casts = [

@@ -184,3 +184,28 @@ it('sizes icon previews itself instead of relying on css classes the admin may n
         ->and($label)->toContain('height="20"')
         ->and($label)->toContain('Heart');
 });
+
+it('saves up to 3 custom letters and leaves them empty by default', function () {
+    $page = homepage();
+
+    editPage($page)
+        ->fillForm(['featured_links' => [
+            ['label' => 'Events', 'url' => '/events', 'badge' => 'EV'],
+            ['label' => 'Give', 'url' => '/give'],
+        ]])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($page->fresh()->featuredLinks->pluck('badge')->all())->toBe(['EV', null]);
+});
+
+it('rejects more than 3 custom letters', function () {
+    $page = homepage();
+
+    editPage($page)
+        ->fillForm(['featured_links' => [['label' => 'Events', 'url' => '/events', 'badge' => 'EVNT']]])
+        ->call('save')
+        ->assertHasFormErrors();
+
+    expect($page->fresh()->featuredLinks)->toBeEmpty();
+});

@@ -95,6 +95,27 @@ export interface FeaturedLink {
   icon?: string | null;
   /** The icon's SVG markup, rendered by the API; null for no icon. */
   icon_svg?: string | null;
+  /** Up to 3 characters shown when there's no icon; null means the label's first letter. */
+  badge?: string | null;
+}
+
+/**
+ * A stable hue (0-359) for a letter tile, from its characters (case-insensitive),
+ * so tiles like "EV" and "EN" get clearly different colours. FNV-1a hash with a final mix.
+ */
+export function letterTileHue(text: string): number {
+  let hash = 0x811c9dc5;
+  for (const char of text.toLowerCase()) {
+    hash ^= char.codePointAt(0)!;
+    hash = Math.imul(hash, 0x01000193);
+  }
+  // Final mix (MurmurHash3 fmix32): plain FNV leaves short strings like "EV"/"EN" with near-identical hues.
+  hash ^= hash >>> 16;
+  hash = Math.imul(hash, 0x85ebca6b);
+  hash ^= hash >>> 13;
+  hash = Math.imul(hash, 0xc2b2ae35);
+  hash ^= hash >>> 16;
+  return (hash >>> 0) % 360;
 }
 
 /**

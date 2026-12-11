@@ -54,7 +54,7 @@ The visual style chosen from mockups is **A: glass dock overlapping the banner**
 ### Icons
 
 - Source: the full **Heroicons outline** set that already ships with Filament. No new backend or frontend dependency.
-- **Default is no icon.** A tile without an icon shows the label's first letter in the same gradient square, so the dock keeps an even rhythm. Admins choose an icon only if they want one.
+- **Default is no icon.** A tile without an icon shows letters instead: the link's optional **Letters** value (`badge`, up to 3 characters, e.g. "EV"), or else the label's first letter. Letter tiles get a colour worked out from their letters (a stable hash to a hue, with fixed lightness and chroma so white text stays readable), so links starting with the same letter are easy to tell apart. Icon tiles keep the brand gradient.
 - **Custom icons: not built now.** Later, the edit form could take an uploaded SVG or PNG from the existing asset library (for example a nullable `icon_asset_id` that overrides `icon`). The API would return that asset's URL instead, and the dock would render it in the same square. Nothing in this design blocks that.
 
 ### Frontend (Astro)
