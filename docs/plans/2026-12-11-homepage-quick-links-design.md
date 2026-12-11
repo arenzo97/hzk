@@ -46,7 +46,8 @@ The visual style chosen from mockups is **A: glass dock overlapping the banner**
 
 - The featured-links repeater is visible when the page type is **Feature** *or* the page is the **homepage**. On the homepage it is labelled "Quick links".
 - `->orderColumn('sort')` so reordering persists.
-- New **Icon** field in the edit slide-over: a searchable select of **all Heroicons outline icons** (324, already bundled with Filament through `blade-ui-kit/blade-heroicons`). Each option shows the icon next to its readable name (`allowHtml`). It's optional and **empty by default**. Outline only, so the dock stays visually consistent.
+- Each link row is **edited in place**: Label and URL (both required) and Icon. There's no slide-over or pencil button. The admin-only `name` column is filled from the label on save.
+- New **Icon** field in each row: a searchable select of **all Heroicons outline icons** (324, already bundled with Filament through `blade-ui-kit/blade-heroicons`). Each option shows the icon next to its readable name (`allowHtml`). It's optional and **empty by default**. Outline only, so the dock stays visually consistent.
 - The URL field accepts site paths such as `/events` as well as full `http(s)` addresses. The current `->url()` rule rejects paths, and that `https://` prefix is removed. Anything else (`javascript:`, bare words) is rejected.
 - On the homepage, the number of links is capped at **8** (`maxItems`). Feature pages have no cap (unchanged).
 

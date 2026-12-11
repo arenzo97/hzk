@@ -17,9 +17,10 @@ class Heroicons
         return $file !== null && is_file($file);
     }
 
-    public static function svg(?string $name, string $class = ''): ?string
+    /** @param  array<string, string|int>  $attributes */
+    public static function svg(?string $name, string $class = '', array $attributes = []): ?string
     {
-        return self::exists($name) ? svg($name, $class)->toHtml() : null;
+        return self::exists($name) ? svg($name, $class, $attributes)->toHtml() : null;
     }
 
     /**
@@ -38,10 +39,18 @@ class Heroicons
             ->all();
     }
 
-    /** Option label HTML: the icon followed by its readable name. */
+    /**
+     * Option label HTML: the icon followed by its readable name. The icon is sized with
+     * attributes, not utility classes: the admin's compiled CSS doesn't include them, and an
+     * unsized SVG stretches to fill the select.
+     */
     public static function optionLabel(string $name): string
     {
-        return self::svg($name, 'inline size-5 align-middle me-1').e(self::label($name));
+        return self::svg($name, '', [
+            'width' => 20,
+            'height' => 20,
+            'style' => 'display:inline-block;vertical-align:middle;margin-inline-end:0.375rem;flex-shrink:0',
+        ]).e(self::label($name));
     }
 
     /** "heroicon-o-academic-cap" → "Academic cap". */

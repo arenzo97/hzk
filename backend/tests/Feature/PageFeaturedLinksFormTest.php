@@ -137,3 +137,50 @@ it('finds icons by readable name', function () {
         ->and(Heroicons::search('calen'))->not->toHaveKey('heroicon-s-calendar')
         ->and(Heroicons::label('heroicon-o-academic-cap'))->toBe('Academic cap');
 });
+
+it('lets admins type label, url and icon directly in each link row', function () {
+    $page = homepage();
+    $page->featuredLinks()->create(['name' => 'Old', 'label' => 'Old', 'url' => '/old']);
+
+    $html = editPage($page)->html();
+
+    preg_match_all('/<input[^>]*wire:model[^=]*="data\.featured_links\.[^."]+\.(label|url)"[^>]*>/', $html, $inputs);
+    expect($inputs[0])->toHaveCount(2);
+    foreach ($inputs[0] as $input) {
+        expect($input)->not->toContain('readonly');
+    }
+    expect($html)->not->toContain('Edit details');
+});
+
+it('fills the admin identifier from the label', function () {
+    $page = homepage();
+
+    editPage($page)
+        ->fillForm(['featured_links' => [['label' => 'Watch live', 'url' => '/live', 'icon' => null]]])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($page->fresh()->featuredLinks->first()->name)->toBe('Watch live');
+});
+
+it('requires a label and url for each link', function (array $item) {
+    $page = homepage();
+
+    editPage($page)
+        ->fillForm(['featured_links' => [$item]])
+        ->call('save')
+        ->assertHasFormErrors();
+
+    expect($page->fresh()->featuredLinks)->toBeEmpty();
+})->with([
+    'no label' => [['label' => '', 'url' => '/x']],
+    'no url' => [['label' => 'X', 'url' => '']],
+]);
+
+it('sizes icon previews itself instead of relying on css classes the admin may not have', function () {
+    $label = Heroicons::optionLabel('heroicon-o-heart');
+
+    expect($label)->toContain('width="20"')
+        ->and($label)->toContain('height="20"')
+        ->and($label)->toContain('Heart');
+});

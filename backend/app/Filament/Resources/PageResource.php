@@ -16,21 +16,17 @@ use App\Rules\Heroicon;
 use App\Rules\LinkUrl;
 use App\Support\Heroicons;
 use BackedEnum;
-use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
-use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
-use Filament\Schemas\Components\Fieldset;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
-use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -205,33 +201,15 @@ class PageResource extends Resource
 
     /**
      * Featured links on feature pages; shown as "Quick links" (an icon dock under the banner) on the homepage.
+     * Each row is edited in place; the admin-only `name` column is filled from the label.
      */
     private static function featuredLinksSection(): Section
     {
-        $linkFields = fn (): array => [
-            TextInput::make('name')
-                ->required()
-                ->maxLength(255)
-                ->label('Identifier (Admin)'),
-            TextInput::make('label')
-                ->nullable()
-                ->label('Public Label'),
-            TextInput::make('url')
-                ->nullable()
-                ->rule(new LinkUrl)
-                ->helperText('A page on this site (e.g. /events), a full web address, or a mailto: / tel: link.')
-                ->label('URL'),
-            Select::make('icon')
-                ->nullable()
-                ->searchable()
-                ->allowHtml()
-                ->placeholder('No icon')
-                ->getSearchResultsUsing(fn (string $search): array => Heroicons::search($search))
-                ->getOptionLabelUsing(fn (?string $value): ?string => Heroicons::exists($value) ? Heroicons::optionLabel($value) : null)
-                ->rule(new Heroicon)
-                ->helperText('Optional. Search by name, e.g. "calendar" or "heart".')
-                ->label('Icon'),
-        ];
+        $nameFromLabel = function (array $data): array {
+            $data['name'] = $data['label'];
+
+            return $data;
+        };
 
         return Section::make(fn (Get $get): string => $get('homepage') ? 'Quick links' : 'Featured links')
             ->description(fn (Get $get): ?string => $get('homepage')
@@ -244,57 +222,41 @@ class PageResource extends Resource
                     ->hiddenLabel()
                     ->orderColumn('sort')
                     ->maxItems(fn (Get $get): ?int => $get('homepage') ? self::FEATURED_LINKS_HOMEPAGE_MAX : null)
-                    ->itemLabel(fn (array $state): Htmlable|string => Heroicons::exists($state['icon'] ?? null)
-                        ? new HtmlString(Heroicons::optionLabel($state['icon']).' '.e($state['name'] ?? ''))
-                        : ($state['name'] ?? 'New link'))
+                    ->mutateRelationshipDataBeforeCreateUsing($nameFromLabel)
+                    ->mutateRelationshipDataBeforeSaveUsing($nameFromLabel)
+                    ->itemLabel(fn (array $state): Htmlable|string|null => Heroicons::exists($state['icon'] ?? null)
+                        ? new HtmlString(Heroicons::optionLabel($state['icon']).' '.e($state['label'] ?? ''))
+                        : ($state['label'] ?? null))
+                    ->addActionLabel('Add link')
                     ->collapsible()
                     ->cloneable()
                     ->reorderable()
-                    ->addable(true)
-                    ->deletable(true)
+                    ->columns(2)
                     ->schema([
-                        Fieldset::make()
-                            ->schema([
-                                TextInput::make('label')
-                                    ->readonly()
-                                    ->label(false)
-                                    ->prefixIcon('heroicon-o-eye'),
-                                TextInput::make('url')
-                                    ->readonly()
-                                    ->rule(new LinkUrl)
-                                    ->label(false)
-                                    ->prefixIcon('heroicon-o-globe-alt'),
-                                Hidden::make('icon')
-                                    ->rule(new Heroicon),
-                                TextInput::make('name')
-                                    ->live()
-                                    ->helperText('Link identifier (Click "Edit" to change all fields)')
-                                    ->readOnly()
-                                    ->default(fn (Get $get) => $get('label') ?? $get('name'))
-                                    ->hiddenLabel()
-                                    ->suffixAction(
-                                        Action::make('editItemDetails')
-                                            ->label('Edit details')
-                                            ->icon('heroicon-o-pencil')
-                                            ->color('info')
-                                            ->disabled(fn (string $operation): bool => $operation === 'view')
-                                            ->modalHeading(fn (Get $get): string => 'Edit link: '.($get('label') ?? $get('name') ?? 'New Link'))
-                                            ->form($linkFields)
-                                            ->fillForm(fn (Get $get): array => [
-                                                'name' => $get('name'),
-                                                'label' => $get('label'),
-                                                'url' => $get('url'),
-                                                'icon' => $get('icon'),
-                                            ])
-                                            ->action(function (array $data, Set $set): void {
-                                                $set('name', $data['name']);
-                                                $set('label', $data['label']);
-                                                $set('url', $data['url']);
-                                                $set('icon', $data['icon'] ?? null);
-                                            })
-                                            ->slideOver()
-                                    )->columnSpanFull(),
-                            ]),
+                        TextInput::make('label')
+                            ->required()
+                            ->maxLength(255)
+                            ->live(onBlur: true)
+                            ->placeholder('e.g. Watch live')
+                            ->label('Label'),
+                        TextInput::make('url')
+                            ->required()
+                            ->rule(new LinkUrl)
+                            ->placeholder('/events or https://…')
+                            ->helperText('A page on this site (e.g. /events), a full web address, or a mailto: / tel: link.')
+                            ->label('URL'),
+                        Select::make('icon')
+                            ->nullable()
+                            ->searchable()
+                            ->allowHtml()
+                            ->live()
+                            ->placeholder('No icon')
+                            ->getSearchResultsUsing(fn (string $search): array => Heroicons::search($search))
+                            ->getOptionLabelUsing(fn (?string $value): ?string => Heroicons::exists($value) ? Heroicons::optionLabel($value) : null)
+                            ->rule(new Heroicon)
+                            ->helperText('Optional. Search by name, e.g. "calendar" or "heart".')
+                            ->label('Icon')
+                            ->columnSpanFull(),
                     ]),
             ]);
     }
