@@ -8,7 +8,9 @@ use App\Filament\Resources\Embeds\Schemas\EmbedForm;
 use App\Filament\Resources\PageResource\Pages;
 use App\Filament\Resources\PageResource\RelationManagers\EntriesRelationManager;
 use App\Filament\Resources\PageResource\Schemas\PageFields;
+use App\Integrations\Facebook\FacebookIntegration;
 use App\Models\Embed;
+use App\Models\FacebookPage;
 use App\Models\Page;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -199,6 +201,19 @@ class PageResource extends Resource
                             ->createOptionModalHeading('Add a new embed'),
                     ]),
 
+                Section::make('Facebook posts')
+                    ->visible(fn (?Page $record): bool => app(FacebookIntegration::class)->isOn() || filled($record?->facebook_page_id))
+                    ->description('Show the latest posts from one of your Facebook Pages below the page content.')
+                    ->collapsible()
+                    ->schema([
+                        Select::make('facebook_page_id')
+                            ->label('Facebook Page')
+                            ->options(fn (?Page $record): array => static::facebookPageOptions($record))
+                            ->in(fn (?Page $record): array => array_keys(static::facebookPageOptions($record)))
+                            ->placeholder('No Facebook posts')
+                            ->helperText('Shows the latest posts from this Facebook Page below the page content.'),
+                    ]),
+
                 Section::make('Attachments')
                     ->description('Pictures, files and documents listed at the bottom of the page.')
                     ->collapsible()
@@ -214,6 +229,27 @@ class PageResource extends Resource
                     ]),
             ])
             ->columns(1);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected static function facebookPageOptions(?Page $record): array
+    {
+        // isAvailable() (not the scope) so Pages whose token can't be decrypted are left out.
+        $options = FacebookPage::available()->get()
+            ->filter(fn (FacebookPage $page): bool => $page->isAvailable())
+            ->sortBy(fn (FacebookPage $page): string => mb_strtolower($page->displayLabel()))
+            ->mapWithKeys(fn (FacebookPage $page): array => [$page->id => $page->displayLabel()])
+            ->all();
+
+        // Keep the linked Page selectable so it shows up (and can be cleared) even if disconnected.
+        $linked = $record?->facebookPage;
+        if ($linked && ! array_key_exists($linked->id, $options)) {
+            $options[$linked->id] = $linked->displayLabel().' (not connected)';
+        }
+
+        return $options;
     }
 
     public static function table(Table $table): Table
