@@ -5,6 +5,7 @@ namespace App\Providers\Filament;
 use App\Filament\Pages\Auth\EditProfile;
 use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\Auth\PasswordLogin;
+use App\Http\Controllers\Integrations\FacebookConnectController;
 use App\Http\Controllers\Integrations\LinkAccountController;
 use App\Http\Middleware\ApplyIntegrationConfig;
 use App\Integrations\Contracts\SignInIntegration;
@@ -104,6 +105,11 @@ class AdminPanelProvider extends PanelProvider
                     ->name('integrations.link');
                 Route::get('integrations/{provider}/link/callback', [LinkAccountController::class, 'callback'])
                     ->name('integrations.link.callback');
+                // Facebook connect: fixed paths, so they are not tied to a sign-in provider.
+                Route::get('integrations/facebook/connect', [FacebookConnectController::class, 'redirect'])
+                    ->name('integrations.facebook.connect');
+                Route::get('integrations/facebook/connect/callback', [FacebookConnectController::class, 'callback'])
+                    ->name('integrations.facebook.callback');
             });
     }
 
