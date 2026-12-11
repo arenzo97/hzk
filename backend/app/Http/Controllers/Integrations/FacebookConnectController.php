@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Integrations;
 
+use App\Filament\Pages\FacebookSettings;
 use App\Http\Controllers\Controller;
 use App\Integrations\Facebook\FacebookConnection;
 use App\Integrations\Facebook\FacebookGraph;
@@ -81,7 +82,7 @@ class FacebookConnectController extends Controller
     // One place to point at the settings page.
     private function settingsUrl(): string
     {
-        return url('/integrations/facebook/settings');
+        return FacebookSettings::getUrl();
     }
 
     private function back(string $title, string $status): RedirectResponse
