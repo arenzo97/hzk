@@ -21,6 +21,70 @@
         <x-filament::section>
             @livewire(\App\Livewire\Portal\RotaMonthGrid::class, ['rotaId' => $rota->getKey(), 'mode' => 'dates'], key('grid-dates-'.$rota->getKey()))
         </x-filament::section>
+    @elseif ($tab === 'rota' && $rota->isPublished())
+        @php($table = \App\Portal\Rotas\PublishedRotaTable::for($rota))
+        @php($mine = $table->mine(auth()->id()))
+        <x-filament::section heading="Your dates">
+            @if ($mine->isEmpty())
+                <p>You are not on the rota for any upcoming date.</p>
+            @else
+                <ul class="portal-rota-mine">
+                    @foreach ($mine as $row)
+                        <li>
+                            <strong>{{ $row['date']->format('D j M Y') }}</strong>
+                            @if ($row['label']) - {{ $row['label'] }}@endif
+                            @php($roles = collect($row['cells'])->filter(fn ($people) => collect($people)->contains('user_id', auth()->id()))->keys()->filter()->implode(', '))
+                            @if ($roles) ({{ $roles }})@endif
+                            @if ($row['notes'])<div class="portal-rota-table__notes">{{ $row['notes'] }}</div>@endif
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </x-filament::section>
+        <x-filament::section heading="Full rota">
+            @include('filament.portal.partials.rota-table', ['table' => $table, 'me' => auth()->id()])
+        </x-filament::section>
+    @elseif ($tab === 'publish' && $manager)
+        @php($changes = $this->pendingChanges())
+        @php($shareUrl = $this->shareUrl())
+        <x-filament::section heading="Status">
+            @if ($rota->isPublished())
+                <p>Published {{ $rota->published_at?->diffForHumans() }}@if ($rota->changes_published_at), changes published {{ $rota->changes_published_at->diffForHumans() }}@endif.</p>
+                @if ($changes->isEmpty())
+                    <p>The published version is up to date.</p>
+                @else
+                    <p>There are unpublished changes.</p>
+                    @if ($changes->added !== [])
+                        <strong>Will be added</strong>
+                        <ul>@foreach ($changes->added as $c)<li>{{ $c['user']->name }} - {{ $c['date']->format('D j M Y') }}@if ($c['role_name']) ({{ $c['role_name'] }})@endif</li>@endforeach</ul>
+                    @endif
+                    @if ($changes->removed !== [])
+                        <strong>Will be removed</strong>
+                        <ul>@foreach ($changes->removed as $c)<li>{{ $c['user']->name }} - {{ $c['date']->format('D j M Y') }}@if ($c['role_name']) ({{ $c['role_name'] }})@endif</li>@endforeach</ul>
+                    @endif
+                    @if ($changes->detailsChanged)
+                        <p>Dates, labels, notes or roles have also changed.</p>
+                    @endif
+                @endif
+            @else
+                <p>This rota is a draft. Only managers can see it until it is published.</p>
+            @endif
+        </x-filament::section>
+        <x-filament::section heading="Public share link">
+            @if (! $rota->isPublished())
+                <p>Publish the rota to create a share link.</p>
+            @elseif ($shareUrl)
+                <div x-data="{ copied: false }" class="portal-share-link">
+                    <input type="text" readonly value="{{ $shareUrl }}" x-ref="url" onfocus="this.select()">
+                    <button type="button" class="portal-rota-tabs__tab" x-on:click="navigator.clipboard.writeText($refs.url.value); copied = true; setTimeout(() => copied = false, 2000)">
+                        <span x-show="!copied">Copy</span><span x-show="copied" x-cloak>Copied</span>
+                    </button>
+                </div>
+                <p>Anyone with this link can see the published rota, without logging in.</p>
+            @else
+                <p>No share link yet.</p>
+            @endif
+        </x-filament::section>
     @elseif ($tab === 'build' && $manager)
         <x-filament::section>
             @livewire(\App\Livewire\Portal\RotaBuildGrid::class, ['rotaId' => $rota->getKey()], key('build-'.$rota->getKey()))

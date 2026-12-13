@@ -136,7 +136,7 @@ it('shows the build tab to managers only', function () {
     $member = buildMember($this->section);
     $this->rota->update(['status' => 'published']);
     Livewire::actingAs($member)->test(RotaPage::class, ['slug' => $this->section->slug, 'rota' => (string) $this->rota->id])
-        ->call('selectTab', 'build')->assertSet('tab', 'availability');
+        ->call('selectTab', 'build')->assertSet('tab', 'rota');
 });
 
 it('keeps the picker open across a poll and renders candidates only for the open cell', function () {

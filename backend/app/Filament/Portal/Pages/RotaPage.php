@@ -7,8 +7,14 @@ namespace App\Filament\Portal\Pages;
 use App\Models\PortalSection;
 use App\Models\Rota;
 use App\Models\User;
+use App\Portal\PortalHosts;
+use App\Portal\Rotas\RotaChanges;
 use App\Portal\Rotas\RotaDirectory;
+use App\Portal\Rotas\RotaPublisher;
 use App\Portal\Sections\SectionDirectory;
+use App\Portal\Shares\PublicShares;
+use Filament\Actions\Action;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Panel;
 use Illuminate\Contracts\Support\Htmlable;
@@ -90,11 +96,24 @@ class RotaPage extends Page
     /** @return array<string, string> */
     public function tabs(): array
     {
+        $published = $this->rota()->isPublished();
+
         if ($this->canManageRotas()) {
-            return ['calendar' => 'Calendar', 'availability' => 'Availability', 'build' => 'Build'];
+            return ['calendar' => 'Calendar', 'availability' => 'Availability', 'build' => 'Build']
+                + ($published ? ['rota' => 'Rota'] : [])
+                + ['publish' => 'Publish & share'];
         }
 
-        return ['availability' => 'Availability'];
+        $rota = $published ? ['rota' => 'Rota'] : [];
+
+        return $this->rota()->availability_open ? ['availability' => 'Availability'] + $rota : $rota + ['availability' => 'Availability'];
+    }
+
+    public function updatedTab(): void
+    {
+        if (! array_key_exists($this->tab, $this->tabs())) {
+            $this->tab = array_key_first($this->tabs());
+        }
     }
 
     public function selectTab(string $tab): void
@@ -102,6 +121,107 @@ class RotaPage extends Page
         if (array_key_exists($tab, $this->tabs())) {
             $this->tab = $tab;
         }
+    }
+
+    public function shareUrl(): ?string
+    {
+        $share = app(PublicShares::class)->activeFor($this->rota());
+
+        return $share ? rtrim(PortalHosts::homeUrl(), '/').'/share/'.$share->token : null;
+    }
+
+    public function pendingChanges(): RotaChanges
+    {
+        return app(RotaPublisher::class)->pendingChanges($this->rota());
+    }
+
+    private function onPublishTab(): bool
+    {
+        return $this->tab === 'publish' && $this->canManageRotas();
+    }
+
+    /** Every action re-checks the manager rule on the server, whatever the client sends. */
+    private function managerAction(string $name): Action
+    {
+        return Action::make($name)
+            ->visible(fn (): bool => $this->onPublishTab())
+            ->authorize(fn (): bool => $this->canManageRotas());
+    }
+
+    private function guard(): Rota
+    {
+        abort_unless($this->canManageRotas(), 404);
+
+        return $this->rota();
+    }
+
+    /** @return array<int, Action> */
+    protected function getHeaderActions(): array
+    {
+        return [
+            $this->managerAction('publish')
+                ->label('Publish')
+                ->icon('heroicon-o-megaphone')
+                ->visible(fn (): bool => $this->onPublishTab() && ! $this->rota()->isPublished())
+                ->requiresConfirmation()
+                ->modalDescription('Everyone assigned to a future date will be emailed.')
+                ->action(function (): void {
+                    app(RotaPublisher::class)->publish($this->guard());
+                    Notification::make()->title('Rota published')->success()->send();
+                }),
+            $this->managerAction('publishChanges')
+                ->label('Publish changes')
+                ->icon('heroicon-o-megaphone')
+                ->visible(fn (): bool => $this->onPublishTab() && $this->rota()->isPublished())
+                ->disabled(fn (): bool => $this->pendingChanges()->isEmpty())
+                ->requiresConfirmation()
+                ->modalDescription('Members and the public will see the new version. People added or removed will be emailed.')
+                ->action(function (): void {
+                    app(RotaPublisher::class)->publishChanges($this->guard());
+                    Notification::make()->title('Changes published')->success()->send();
+                }),
+            $this->managerAction('unpublish')
+                ->label('Unpublish')
+                ->color('warning')
+                ->visible(fn (): bool => $this->onPublishTab() && $this->rota()->isPublished())
+                ->requiresConfirmation()
+                ->modalDescription('The rota is withdrawn, its share link stops working and assigned people are told.')
+                ->action(function (): void {
+                    app(RotaPublisher::class)->unpublish($this->guard());
+                    Notification::make()->title('Rota unpublished')->success()->send();
+                }),
+            $this->managerAction('delete')
+                ->label('Delete')
+                ->color('danger')
+                ->requiresConfirmation()
+                ->modalDescription('This permanently deletes the rota, its dates and its share links.')
+                ->action(function (): void {
+                    $rota = $this->guard();
+                    app(RotaPublisher::class)->delete($rota);
+                    $this->redirect($this->backUrl());
+                }),
+            $this->managerAction('createShare')
+                ->label('Create share link')
+                ->visible(fn (): bool => $this->onPublishTab() && $this->rota()->isPublished() && $this->shareUrl() === null)
+                ->action(fn () => app(PublicShares::class)->create($this->guard(), auth()->user())),
+            $this->managerAction('regenerateShare')
+                ->label('Regenerate link')
+                ->visible(fn (): bool => $this->onPublishTab() && $this->shareUrl() !== null)
+                ->requiresConfirmation()
+                ->modalDescription('The old link stops working.')
+                ->action(fn () => app(PublicShares::class)->regenerate($this->guard(), auth()->user())),
+            $this->managerAction('revokeShare')
+                ->label('Revoke link')
+                ->color('danger')
+                ->visible(fn (): bool => $this->onPublishTab() && $this->shareUrl() !== null)
+                ->requiresConfirmation()
+                ->action(function (): void {
+                    $share = app(PublicShares::class)->activeFor($this->guard());
+                    if ($share) {
+                        app(PublicShares::class)->revoke($share);
+                    }
+                }),
+        ];
     }
 
     public function backUrl(): string

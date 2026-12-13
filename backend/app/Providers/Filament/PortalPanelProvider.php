@@ -7,6 +7,7 @@ use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\Auth\PasswordLogin;
 use App\Filament\Portal\Pages\Auth\AcceptInvite;
 use App\Filament\Portal\Pages\Home;
+use App\Http\Controllers\Portal\ShareController;
 use App\Http\Middleware\ApplyIntegrationConfig;
 use App\Http\Middleware\AuthenticatePortal;
 use App\Integrations\SignIn\SocialitePluginFactory;
@@ -19,9 +20,9 @@ use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Navigation\NavigationBuilder;
 use Filament\Panel;
 use Filament\PanelProvider;
-use Filament\View\PanelsRenderHook;
 use Filament\Support\Colors\Color;
 use Filament\Support\Enums\Width;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
@@ -81,6 +82,8 @@ class PortalPanelProvider extends PanelProvider
                 Route::get('invite/{token}', AcceptInvite::class)
                     ->middleware('guest')
                     ->name(AcceptInvite::ROUTE);
+                Route::get('share/{token}', ShareController::class)
+                    ->name(ShareController::ROUTE);
             })
             ->authMiddleware([
                 AuthenticatePortal::class,
