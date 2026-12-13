@@ -58,8 +58,18 @@ class User extends Authenticatable implements FilamentUser
 
     public function canAccessPanel(Panel $panel): bool
     {
-        // What each user can do inside the panel is controlled by Shield policies.
-        return true;
+        // Fail closed: an unknown panel admits nobody. What a user can do inside
+        // the admin panel is then controlled by Shield policies.
+        return match ($panel->getId()) {
+            'admin' => $this->hasHzkRole(),
+            'portal' => $this->portalSections()->active()->exists() || $this->can('ViewAll:PortalSection'),
+            default => false,
+        };
+    }
+
+    public function hasHzkRole(): bool
+    {
+        return $this->roles()->exists();
     }
 
     public function socialiteUsers(): HasMany

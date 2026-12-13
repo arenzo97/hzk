@@ -39,9 +39,11 @@ it('lets the super admin open every admin screen without any permissions', funct
     }
 });
 
-it('still denies users without a role', function () {
-    $this->actingAs(User::factory()->create());
+it('refuses users without a role at the admin panel itself', function () {
+    $user = User::factory()->create();
+    $this->actingAs($user);
 
+    expect($user->canAccessPanel(Filament::getPanel('admin')))->toBeFalse();
     $this->get(RedirectResource::getUrl())->assertForbidden();
     $this->get(SiteSettings::getUrl())->assertForbidden();
 });

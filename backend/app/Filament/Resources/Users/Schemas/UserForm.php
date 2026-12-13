@@ -38,6 +38,7 @@ class UserForm
                             : $query->where('name', '!=', config('filament-shield.super_admin.name')),
                     )
                     ->multiple()
+                    ->required()
                     ->preload(),
             ]);
     }
