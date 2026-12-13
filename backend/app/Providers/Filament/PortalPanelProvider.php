@@ -11,6 +11,7 @@ use App\Http\Controllers\Portal\ShareController;
 use App\Http\Middleware\ApplyIntegrationConfig;
 use App\Http\Middleware\AuthenticatePortal;
 use App\Integrations\SignIn\SocialitePluginFactory;
+use App\Portal\PortalAssets;
 use App\Portal\PortalBranding;
 use App\Portal\PortalHosts;
 use App\Portal\PortalNavigation;
@@ -46,7 +47,7 @@ class PortalPanelProvider extends PanelProvider
             ->maxContentWidth(Width::SevenExtraLarge)
             ->renderHook(PanelsRenderHook::HEAD_END, fn (): string => '<link rel="preconnect" href="https://fonts.bunny.net">'
                 .'<link rel="stylesheet" href="https://fonts.bunny.net/css?family=playfair-display:600,700">'
-                .'<link rel="stylesheet" href="'.e(asset('css/portal.css')).'">')
+                .'<link rel="stylesheet" href="'.e(PortalAssets::css()).'">')
             ->login(Login::class)
             ->passwordReset()
             ->profile(EditProfile::class, isSimple: false)

@@ -149,7 +149,8 @@ it('renders the share page with names and labels, no emails, noindex', function 
 
     $response = $this->get(PS_HOST.'/share/'.$share->token)->assertOk()
         ->assertSee('Band rota')->assertSee('Sunday band')->assertSee('Pat Player')->assertSee('Easter')->assertSee('Drums')
-        ->assertSee('noindex', false);
+        ->assertSee('noindex', false)
+        ->assertSee('css/portal.css?v=', false);
     expect($response->getContent())->not->toContain('@')->not->toContain('/sections/');
 });
 

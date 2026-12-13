@@ -398,7 +398,6 @@
 .dark .portal-build__complete { border-color: rgb(255 255 255 / 0.2); }
 .dark .portal-build__table th, .dark .portal-build__table td { border-color: rgb(255 255 255 / 0.15); }
 .dark .portal-build__table tr.is-highlighted th, .dark .portal-build__table tr.is-highlighted td { background: rgb(250 204 21 / 0.25); }
-.dark .portal-build__role input { background: transparent; color: inherit; }
 .dark .portal-build__add { color: rgb(255 255 255 / 0.7); }
 .dark .portal-build__panel { background: #1f2937; color: #f3f4f6; }
 .dark .portal-build__panel h4 { color: rgb(255 255 255 / 0.65); }
