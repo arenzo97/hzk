@@ -508,6 +508,12 @@ it('lists the 12 newest live posts of a collection', function () {
     expect(substr_count($response->getContent(), 'data-portal-post'))->toBe(12);
 });
 
+it('renders the collection posts list as a card grid', function () {
+    [$section] = collectionWithPosts();
+
+    viewSection($section)->assertOk()->assertSee('portal-posts portal-posts--grid', false);
+});
+
 it('shows no website links', function () {
     [$section] = collectionWithPosts();
 

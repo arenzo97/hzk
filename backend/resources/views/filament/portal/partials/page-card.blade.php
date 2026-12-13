@@ -71,7 +71,7 @@
 
         @if ($page->isCollection())
             @if ($posts->isNotEmpty())
-                <ul class="portal-page-card__list portal-posts">
+                <ul class="portal-page-card__list portal-posts portal-posts--grid">
                     @foreach ($posts as $post)
                         <li class="portal-posts__item" data-portal-post wire:key="post-{{ $post->id }}">
                             <button type="button" class="portal-posts__button" wire:click="mountAction('openPost', { post: {{ $post->id }} })">
