@@ -46,6 +46,11 @@ Ben         │ ✓ available│ ✓ assigned   │ ✓ available
   - **Portal Admins** set them, and HZK Admins can set them in admin.
   - A role can name the tags it suggests ("Keys" → `keys`). The picker shows matching members first, but anyone can still be picked.
 - **"Can't make it" is out of the MVP (owner, 2026-12-13).** No swaps, drop-outs or requests in the first version. Portal Admins fix the rota themselves.
+- **Notifications (owner):** email, if the member has an address, plus a shareable link to the rota. *(Whether this is automatic or sent by the admin is still to confirm.)*
+- **Two admins editing at once (owner):** **polling first, Reverb later.** The rota grid refreshes every few seconds via Livewire polling, and the last change to a cell wins. Websockets (Laravel Reverb) can come later if near-instant sync matters.
+- **Draft and published (from the owner's public-share answer):** a rota is a draft until published. The public link shows **all available information** of the published rota (dates, roles, names, notes) and updates live after later edits.
+- **Public availability (owner):** "barebones read-only … for now". *(Exact meaning still to confirm.)*
+- **Dates (owner):** added through a calendar ("add event to calendar") or a repeating pattern. *(Whether that's a calendar date picker or picking from the website's Events still to confirm.)*
 - **Everyone on a rota has a portal account.** People without an account can only view public share links. They can't be assigned, give availability or sign in to see anything else. Release 1's invite-only account model therefore needs no change.
 - **Data ownership** follows the main doc's "Data ownership and external systems": our tables always hold the data, and ChurchSuite can be connected later.
 
@@ -80,8 +85,8 @@ How our concepts map to ChurchSuite: Rota → rota, Rota date → rota date, Ass
 
 ## Open questions (to answer before the full design)
 
-3. **Notifications.** Who is told when they're assigned, when the rota changes, or when someone drops out? By email or in the portal? Reminders before the date?
-4. **Several Portal Admins editing at once.** With autosave, does the last change win, or does each cell lock while someone is editing it?
-5. **Public share contents.** Names only, or roles too? Should it update live as the rota changes, or be a snapshot?
-6. **Public availability.** What would a public availability page show, and to whom?
-7. **Dates.** Do Portal Admins pick dates one by one, use a repeating pattern ("every Sunday"), or both?
+3. **Notifications.** Who is told when they're assigned, when the rota changes, or when someone drops out? By email or in the portal? Reminders before the date? A: email if available + shareable link
+4. **Several Portal Admins editing at once.** With autosave, does the last change win, or does each cell lock while someone is editing it? A: Is it possible to use websockets to sync changes?
+5. **Public share contents.** Names only, or roles too? Should it update live as the rota changes, or be a snapshot? A: all info thats available, update live changes once published
+6. **Public availability.** What would a public availability page show, and to whom? A: barebones readonly of selected public pages for now
+7. **Dates.** Do Portal Admins pick dates one by one, use a repeating pattern ("every Sunday"), or both? Can use add event to calendar or repeating pattern
