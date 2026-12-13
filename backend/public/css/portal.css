@@ -172,12 +172,13 @@
 .portal-posts__button img {
     display: block;
     width: 100%;
-    aspect-ratio: 16 / 9;
+    max-height: 12rem;
     object-fit: cover;
     border-radius: 0.5rem;
 }
 
-.portal-fbposts {
+.portal-fbposts,
+.portal-posts--grid {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
     gap: 1rem;
     align-items: start;
