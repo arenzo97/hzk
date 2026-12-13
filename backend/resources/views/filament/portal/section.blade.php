@@ -3,9 +3,23 @@
         <p>{{ $this->section()->description }}</p>
     @endif
 
-    <x-filament::section>
-        This application is under construction.
-    </x-filament::section>
+    @php($websitePages = $this->websitePages())
+
+    @if ($websitePages->isNotEmpty())
+        <x-filament::section heading="Website pages">
+            <ul class="portal-page-links">
+                @foreach ($websitePages as $websitePage)
+                    <li>
+                        <a href="{{ $websitePage['url'] }}" target="_blank" rel="noopener noreferrer">{{ $websitePage['title'] }} <span aria-hidden="true">↗</span></a>
+                    </li>
+                @endforeach
+            </ul>
+        </x-filament::section>
+    @else
+        <x-filament::section>
+            This application is under construction.
+        </x-filament::section>
+    @endif
 
     @if ($this->canManageMembers())
         <div>

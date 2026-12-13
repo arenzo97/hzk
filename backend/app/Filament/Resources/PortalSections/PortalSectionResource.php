@@ -6,6 +6,7 @@ use App\Filament\Resources\PortalSections\Pages\CreatePortalSection;
 use App\Filament\Resources\PortalSections\Pages\EditPortalSection;
 use App\Filament\Resources\PortalSections\Pages\ListPortalSections;
 use App\Filament\Resources\PortalSections\RelationManagers\MembersRelationManager;
+use App\Filament\Resources\PortalSections\RelationManagers\PagesRelationManager;
 use App\Filament\Resources\PortalSections\Schemas\PortalSectionForm;
 use App\Filament\Resources\PortalSections\Tables\PortalSectionsTable;
 use App\Models\PortalSection;
@@ -39,6 +40,7 @@ class PortalSectionResource extends Resource
     {
         return [
             MembersRelationManager::class,
+            PagesRelationManager::class,
         ];
     }
 

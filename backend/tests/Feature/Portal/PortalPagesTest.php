@@ -283,3 +283,35 @@ it('lets a manage-all holder remove the last admin', function () {
 
     expect($section->members()->whereKey($user->id)->exists())->toBeFalse();
 });
+
+it('lists linked website pages on a section page in order', function () {
+    $section = PortalSection::factory()->create();
+    $b = \App\Models\Page::factory()->create(['title' => 'Rota', 'slug' => 'rota']);
+    $a = \App\Models\Page::factory()->create(['title' => 'Song list', 'slug' => 'song-list']);
+    $section->pages()->attach($b, ['sort' => 2]);
+    $section->pages()->attach($a, ['sort' => 1]);
+
+    $this->actingAs(portalMember($section))->get(PORTAL_PAGES_URL.'/sections/'.$section->slug)
+        ->assertOk()
+        ->assertSeeInOrder(['Website pages', 'Song list', 'Rota'])
+        ->assertSee('href="http://hzk.test/song-list"', false)
+        ->assertSee('target="_blank"', false)
+        ->assertDontSee('This application is under construction.');
+});
+
+it('shows the placeholder when only unpublished pages are linked', function () {
+    $section = PortalSection::factory()->create();
+    $section->pages()->attach(\App\Models\Page::factory()->draft()->create(['title' => 'Hidden one']));
+
+    $this->actingAs(portalMember($section))->get(PORTAL_PAGES_URL.'/sections/'.$section->slug)
+        ->assertOk()
+        ->assertSee('This application is under construction.')
+        ->assertDontSee('Hidden one');
+});
+
+it('still 404s a non-member on a section with linked pages', function () {
+    $section = PortalSection::factory()->create();
+    $section->pages()->attach(\App\Models\Page::factory()->create());
+
+    $this->actingAs(portalMember(PortalSection::factory()->create()))->get(PORTAL_PAGES_URL.'/sections/'.$section->slug)->assertNotFound();
+});

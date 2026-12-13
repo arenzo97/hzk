@@ -33,3 +33,21 @@
 .portal-home-card .fi-section {
     height: 100%;
 }
+
+.portal-page-links {
+    display: grid;
+    gap: 0.5rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.portal-page-links a {
+    color: var(--primary-600);
+    font-weight: 500;
+}
+
+.portal-page-links a:hover,
+.portal-page-links a:focus-visible {
+    text-decoration: underline;
+}

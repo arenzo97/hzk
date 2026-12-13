@@ -7,6 +7,8 @@ namespace App\Filament\Portal\Pages;
 use App\Models\PortalSection;
 use App\Models\User;
 use App\Portal\Sections\SectionDirectory;
+use App\Portal\Sections\SectionPages;
+use Illuminate\Support\Collection;
 use Filament\Pages\Page;
 use Livewire\Attributes\Locked;
 use Filament\Panel;
@@ -43,6 +45,12 @@ class SectionPage extends Page
         $user = auth()->user();
 
         return app(SectionDirectory::class)->findForUser($user, $this->sectionSlug);
+    }
+
+    /** @return Collection<int, array{title: string, url: string}> */
+    public function websitePages(): Collection
+    {
+        return app(SectionPages::class)->visibleFor($this->section());
     }
 
     public function canManageMembers(): bool

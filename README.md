@@ -297,6 +297,8 @@ The admin panel answers only on the host of `APP_URL`, and the portal only on th
 
 **Accounts are invite-only.** Portal Admins invite people from their section's Members screen; admins with the right permission can do the same from **Admin → Portal → Sections → Members**. Invite links last 7 days, and **Resend invite** issues a new one. The two portal emails (invite, and added to a section) are edited at **Admin → Portal → Email settings** and can't be switched off. **Admin → Portal** also has the **Feedback** inbox (resolve or reopen) and **FAQ topics** (Markdown); nine starter topics are added by a migration only when the table is empty.
 
+**Website pages in sections.** On a section's edit screen (**Website pages** tab) admins can link live, top-level website pages; members see them as links to the public site on the section page, in the order set there. Links are built from the `SITE_URL` setting, so set it to the public site's address.
+
 **Look.** The logo, favicon and accent colour come from Site settings. Headings use Playfair Display from Bunny Fonts. The styles are plain CSS in `backend/public/css/portal.css`, with no build step.
 
 **New permissions** (grant them to roles on the Roles screen; `super_admin` has everything):
