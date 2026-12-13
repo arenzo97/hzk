@@ -40,15 +40,15 @@ it('falls back to the site url host, then Website', function () {
     expect(tabsFor($this->member, $this->section)->instance()->tabs())->toBe(['website' => 'Website']);
 });
 
-it('defaults to Rotas when both tabs show', function () {
+it('defaults to the website tab when both tabs show', function () {
     $this->section->pages()->attach(Page::factory()->create(['title' => 'Alpha Page']));
     Rota::factory()->for($this->section, 'section')->published()->create(['name' => 'Band rota']);
 
     $page = tabsFor($this->member, $this->section);
-    expect(array_keys($page->instance()->tabs()))->toBe(['rotas', 'website']);
-    $page->assertSet('tab', 'rotas')->assertSee('Band rota')->assertDontSee('Alpha Page');
+    expect(array_keys($page->instance()->tabs()))->toBe(['website', 'rotas']);
+    $page->assertSet('tab', 'website')->assertSee('Alpha Page')->assertDontSee('Band rota');
 
-    $page->call('selectTab', 'website')->assertSet('tab', 'website')->assertSee('Alpha Page')->assertDontSee('Band rota');
+    $page->call('selectTab', 'rotas')->assertSet('tab', 'rotas')->assertSee('Band rota')->assertDontSee('Alpha Page');
 });
 
 it('defaults to the website tab when there are no visible rotas', function () {
@@ -77,9 +77,9 @@ it('resets an invalid tab from the url and from updates', function () {
     $this->section->pages()->attach(Page::factory()->create());
     Rota::factory()->for($this->section, 'section')->published()->create();
 
-    tabsFor($this->member, $this->section, ['tab' => 'bogus'])->assertSet('tab', 'rotas');
-    tabsFor($this->member, $this->section, ['tab' => 'website'])->assertSet('tab', 'website');
-    tabsFor($this->member, $this->section)->set('tab', 'nope')->assertSet('tab', 'rotas');
+    tabsFor($this->member, $this->section, ['tab' => 'bogus'])->assertSet('tab', 'website');
+    tabsFor($this->member, $this->section, ['tab' => 'rotas'])->assertSet('tab', 'rotas');
+    tabsFor($this->member, $this->section)->set('tab', 'nope')->assertSet('tab', 'website');
 });
 
 it('renders the tab nav only when more than one tab is shown', function () {

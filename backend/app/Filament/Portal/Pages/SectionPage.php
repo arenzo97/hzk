@@ -50,12 +50,12 @@ class SectionPage extends Page
     {
         $tabs = [];
 
-        if ($this->canManageRotas() || $this->visibleRotas()->isNotEmpty()) {
-            $tabs['rotas'] = 'Rotas';
-        }
-
         if ($this->websitePages()->isNotEmpty()) {
             $tabs['website'] = $this->websiteTabLabel();
+        }
+
+        if ($this->canManageRotas() || $this->visibleRotas()->isNotEmpty()) {
+            $tabs['rotas'] = 'Rotas';
         }
 
         return $tabs;
