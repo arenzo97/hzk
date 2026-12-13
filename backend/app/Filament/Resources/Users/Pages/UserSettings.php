@@ -7,6 +7,7 @@ use App\Integrations\Mail\GraphErrorMessage;
 use App\Mail\NewUserMail;
 use App\Models\MailTemplate;
 use App\Models\User;
+use App\Support\PlaceholderRule;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\RichEditor;
@@ -81,7 +82,7 @@ class UserSettings extends Page
                         TextInput::make('subject')
                             ->required()
                             ->maxLength(200)
-                            ->rule(fn (): Closure => self::placeholderRule(NewUserMail::PLACEHOLDERS))
+                            ->rule(fn (): Closure => PlaceholderRule::make(NewUserMail::PLACEHOLDERS))
                             ->helperText('Placeholders: '.implode(', ', array_map(fn (string $name): string => '{{ '.$name.' }}', NewUserMail::PLACEHOLDERS)).'.'),
 
                         RichEditor::make('html_template')
@@ -95,7 +96,7 @@ class UserSettings extends Page
                             ->label('Password sentence')
                             ->required()
                             ->maxLength(300)
-                            ->rule(fn (): Closure => self::placeholderRule(['password']))
+                            ->rule(fn (): Closure => PlaceholderRule::make(['password']))
                             ->helperText('Shown where {{ password_sentence }} is in the body, only when the new user has a password (not for Microsoft sign-in accounts). Use {{ password }} for the password. It is never included in the copies.'),
 
                         Select::make('also_send_to_role_ids')
@@ -183,26 +184,6 @@ class UserSettings extends Page
                     ->body('It uses the saved version, filled with your own details.')
                     ->send();
             });
-    }
-
-    /**
-     * Rejects any {{ … }} tag that isn't one of $allowed.
-     *
-     * @param  array<int, string>  $allowed
-     */
-    private static function placeholderRule(array $allowed): Closure
-    {
-        return function (string $attribute, mixed $value, Closure $fail) use ($allowed): void {
-            preg_match_all('/{{\s*[#\/^&{]?\s*([^}\s]*)\s*}?}}/', (string) $value, $matches, PREG_SET_ORDER);
-
-            foreach ($matches as [$tag, $name]) {
-                if (! in_array($name, $allowed, true)) {
-                    $fail('Unknown placeholder: '.$tag);
-
-                    return;
-                }
-            }
-        };
     }
 
     private function template(): MailTemplate
