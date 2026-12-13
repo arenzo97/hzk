@@ -56,39 +56,41 @@ it('adds roles with normalised tags, appending sort, and updates and reorders th
     expect($rota->roles()->orderBy('sort')->pluck('id')->all())->toBe([$b->id, $a->id]);
 });
 
-it('orders candidates by matches, availability, then name', function () {
+it('splits candidates into suggested and everyone else, each alphabetical', function () {
     [$section, $rota, $date] = fixture();
     $builder = app(RotaBuilder::class);
     $role = $builder->addRole($rota, 'Band', ['keys', 'vocals']);
 
-    $both = member($section, 'Zed', ['keys', 'vocals']);
-    $oneUnavailable = member($section, 'Amy', ['keys']);
-    $oneAvailable = member($section, 'Bob', ['vocals']);
-    $noneAvailable = member($section, 'Cat', ['drums']);
-    $noneUnanswered = member($section, 'Dan', []);
+    $zedBoth = member($section, 'Zed', ['keys', 'vocals']);
+    $amyKeys = member($section, 'Amy', ['keys']);
+    $bobVocals = member($section, 'Bob', ['vocals']);
+    $catDrums = member($section, 'Cat', ['drums']);
+    $anaNone = member($section, 'Ana', []);
 
-    RotaAvailability::create(['rota_date_id' => $date->id, 'user_id' => $oneUnavailable->id, 'status' => AvailabilityStatus::Unavailable]);
-    RotaAvailability::create(['rota_date_id' => $date->id, 'user_id' => $oneAvailable->id, 'status' => AvailabilityStatus::Available]);
-    RotaAvailability::create(['rota_date_id' => $date->id, 'user_id' => $noneAvailable->id, 'status' => AvailabilityStatus::Available]);
+    RotaAvailability::create(['rota_date_id' => $date->id, 'user_id' => $amyKeys->id, 'status' => AvailabilityStatus::Unavailable]);
+    RotaAvailability::create(['rota_date_id' => $date->id, 'user_id' => $catDrums->id, 'status' => AvailabilityStatus::Available]);
 
-    $rows = $builder->candidates($rota, $date, $role);
+    $groups = $builder->candidateGroups($rota, $date, $role);
 
-    expect($rows->pluck('user.id')->all())->toBe([$both->id, $oneAvailable->id, $oneUnavailable->id, $noneAvailable->id, $noneUnanswered->id])
-        ->and($rows->pluck('matches')->all())->toBe([2, 1, 1, 0, 0])
-        ->and($rows[2]['availability'])->toBe(AvailabilityStatus::Unavailable)
-        ->and($rows[4]['availability'])->toBeNull()
-        ->and($rows[0]['tags'])->toBe(['keys', 'vocals']);
+    expect($groups['suggested']->pluck('user.id')->all())->toBe([$amyKeys->id, $bobVocals->id, $zedBoth->id])
+        ->and($groups['others']->pluck('user.id')->all())->toBe([$anaNone->id, $catDrums->id])
+        ->and($groups['suggested'][0]['availability'])->toBe(AvailabilityStatus::Unavailable)
+        ->and($groups['suggested'][1]['availability'])->toBeNull()
+        ->and($groups['suggested'][2]['tags'])->toBe(['keys', 'vocals']);
 });
 
-it('has zero matches without a role and sorts by availability then name', function () {
+it('returns one alphabetical list without a role or without suggested tags', function () {
     [$section, $rota, $date] = fixture();
     $b = member($section, 'Bob');
     $a = member($section, 'Amy');
     RotaAvailability::create(['rota_date_id' => $date->id, 'user_id' => $b->id, 'status' => AvailabilityStatus::Available]);
+    $untagged = app(RotaBuilder::class)->addRole($rota, 'Plain', []);
 
-    $rows = app(RotaBuilder::class)->candidates($rota, $date, null);
+    foreach ([null, $untagged] as $role) {
+        $groups = app(RotaBuilder::class)->candidateGroups($rota, $date, $role);
 
-    expect($rows->pluck('user.id')->all())->toBe([$b->id, $a->id])->and($rows->pluck('matches')->all())->toBe([0, 0]);
+        expect($groups['suggested'])->toBeEmpty()->and($groups['others']->pluck('user.id')->all())->toBe([$a->id, $b->id]);
+    }
 });
 
 it('excludes non-members, including a manage-all holder who is not a member', function () {
@@ -98,7 +100,7 @@ it('excludes non-members, including a manage-all holder who is not a member', fu
     $admin = User::factory()->create();
     $admin->portalSections()->attach(PortalSection::factory()->create(), ['role' => PortalRole::Admin->value]);
 
-    expect(app(RotaBuilder::class)->candidates($rota, $date, null)->pluck('user.id')->all())->toBe([$in->id]);
+    expect(app(RotaBuilder::class)->candidateGroups($rota, $date, null)['others']->pluck('user.id')->all())->toBe([$in->id]);
 });
 
 it('assigns unavailable members', function () {

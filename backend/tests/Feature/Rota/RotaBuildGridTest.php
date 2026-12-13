@@ -13,6 +13,7 @@ use App\Models\RotaRole;
 use App\Models\User;
 use App\Portal\PortalTime;
 use Filament\Facades\Filament;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 
 function buildMember(PortalSection $section, PortalRole $role = PortalRole::Member, array $tags = []): User
@@ -55,19 +56,77 @@ it('does not error when the same person is assigned twice', function () {
     expect(RotaAssignment::count())->toBe(1);
 });
 
-it('orders picker options as candidates does and labels unavailable members', function () {
+it('opens the picker as a pop-up with suggested and everyone-else groups, alphabetical', function () {
     $zed = buildMember($this->section, tags: ['vocals']);
     $zed->update(['first_name' => 'Zed', 'last_name' => 'Last']);
+    $mia = buildMember($this->section, tags: ['vocals', 'keys']);
+    $mia->update(['first_name' => 'Mia', 'last_name' => 'Fit']);
     $amy = buildMember($this->section);
     $amy->update(['first_name' => 'Amy', 'last_name' => 'First']);
     $bob = buildMember($this->section);
     $bob->update(['first_name' => 'Bob', 'last_name' => 'Busy']);
     Answer::create(['rota_date_id' => $this->date->id, 'user_id' => $bob->id, 'status' => AvailabilityStatus::Unavailable]);
 
-    ($this->grid)()
+    $grid = ($this->grid)()
+        ->assertDontSeeHtml('portal-build__modal')
         ->call('openPicker', $this->date->id.':'.$this->role->id)
-        ->assertSeeInOrder(['Zed', 'Amy', 'Bob'])
-        ->assertSee('Unavailable');
+        ->assertSeeHtml('portal-build__modal')
+        ->assertSeeInOrder(['Lead', 'Suggested for Lead (vocals)', 'Mia Fit', 'Zed Last', 'Everyone else', 'Amy First', 'Bob Busy'])
+        ->assertSee('⚠ Unavailable')
+        ->assertDontSee('match');
+
+    $html = $grid->html();
+    $suggested = substr($html, strpos($html, 'Suggested for'), strpos($html, 'Everyone else') - strpos($html, 'Suggested for'));
+    expect($suggested)->not->toContain('Amy First')->not->toContain('Bob Busy');
+});
+
+it('renders the picker outside the table and shows a single list for a role without tags', function () {
+    $plain = RotaRole::factory()->for($this->rota)->create(['name' => 'Plain', 'sort' => 2, 'suggested_tags' => []]);
+    $zed = buildMember($this->section);
+    $zed->update(['first_name' => 'Zed', 'last_name' => 'Z']);
+    $amy = buildMember($this->section);
+    $amy->update(['first_name' => 'Amy', 'last_name' => 'A']);
+
+    $grid = ($this->grid)()->call('openPicker', $this->date->id.':'.$plain->id)
+        ->assertDontSee('Suggested for')
+        ->assertDontSee('Everyone else')
+        ->assertSeeInOrder(['Amy A', 'Zed Z']);
+
+    $html = $grid->html();
+    expect(strpos($html, 'portal-build__modal'))->toBeGreaterThan(strpos($html, '</table>'));
+});
+
+it('reorders role columns by id and ignores foreign ids', function () {
+    $second = RotaRole::factory()->for($this->rota)->create(['name' => 'Second', 'sort' => 2]);
+    $foreign = RotaRole::factory()->for(Rota::factory()->for($this->section, 'section'))->create(['sort' => 1]);
+
+    ($this->grid)()->call('reorderRoleColumns', [$second->id, 0, $foreign->id, $this->role->id])->assertOk();
+
+    expect($this->rota->roles()->orderBy('sort')->pluck('id')->all())->toBe([$second->id, $this->role->id])
+        ->and($foreign->fresh()->sort)->toBe(1);
+});
+
+it('refuses column reordering from non-managers and has no up/down buttons', function () {
+    $second = RotaRole::factory()->for($this->rota)->create(['name' => 'Second', 'sort' => 2]);
+    $this->rota->update(['status' => 'published']);
+    $member = buildMember($this->section);
+
+    Livewire::actingAs($member)->test(RotaBuildGrid::class, ['rotaId' => $this->rota->id])->assertForbidden();
+    expect($this->rota->roles()->orderBy('sort')->pluck('id')->all())->toBe([$this->role->id, $second->id]);
+
+    ($this->grid)()->assertDontSeeHtml('wire:click="moveRole')->assertDontSeeHtml('Move up')
+        ->call('reorderRoleColumns', [$second->id, $this->role->id]);
+    expect($this->rota->roles()->orderBy('sort')->pluck('id')->all())->toBe([$second->id, $this->role->id]);
+});
+
+it('makes role headers draggable but not the date or roleless columns', function () {
+    $person = buildMember($this->section);
+    RotaAssignment::create(['rota_date_id' => $this->date->id, 'user_id' => $person->id, 'rota_role_id' => null]);
+
+    $html = ($this->grid)()->html();
+
+    expect($html)->toContain('x-sortable-item="'.$this->role->id.'"')
+        ->and(substr_count($html, 'x-sortable-item='))->toBe(1);
 });
 
 it('refuses to change a past row without an error', function () {
@@ -89,11 +148,15 @@ it('adds, renames and removes roles', function () {
     $grid->set('roleNames.'.$drums->id, 'Kit')->set('roleTags.'.$drums->id, 'kit')->call('saveRole', $drums->id);
     expect($drums->fresh()->name)->toBe('Kit')->and($drums->fresh()->suggested_tags)->toBe(['kit']);
 
-    $grid->call('moveRole', $drums->id, -1);
-    expect($drums->fresh()->sort)->toBeLessThan($this->role->fresh()->sort);
-
     $grid->call('removeRole', $drums->id);
     expect($this->rota->roles()->count())->toBe(1);
+});
+
+it('prefills new role tags from the role name via the client and normalises server-side', function () {
+    ($this->grid)()->assertSeeHtml('$wire.newRoleTags = $event.target.value')->assertSeeHtml('wire:model="newRoleTags"');
+
+    ($this->grid)()->set('newRoleName', 'Drummer')->set('newRoleTags', 'Drummer')->call('addRole');
+    expect($this->rota->roles()->where('name', 'Drummer')->first()->suggested_tags)->toBe(['drummer']);
 });
 
 it('cannot touch a role of another rota', function () {
@@ -116,8 +179,55 @@ it('shows a people column when there are no roles and a roleless column when nee
     ($this->grid)()->assertSee('People (no role)');
 });
 
-it('polls', function () {
-    ($this->grid)()->assertSeeHtml('wire:poll.5s.visible');
+it('polls with Alpine, paused while dragging or while the picker is open', function () {
+    ($this->grid)()
+        ->assertDontSeeHtml('wire:poll')
+        ->assertSeeHtml('x-data="{ dragging: false }"')
+        ->assertSeeHtml('setInterval(')
+        ->assertSeeHtml('! dragging')
+        ->assertSeeHtml('! $wire.openCell')
+        ->assertSeeHtml('$wire.$refresh()')
+        ->assertSeeHtml('x-on:start="dragging = true"');
+});
+
+it('teleports the picker modal to the body', function () {
+    $html = ($this->grid)()->call('openPicker', $this->date->id.':'.$this->role->id)->html();
+
+    expect($html)->toContain('x-teleport="body"')
+        ->and(strpos($html, 'x-teleport="body"'))->toBeLessThan(strpos($html, 'portal-build__modal'))
+        ->and($html)->toContain('x-trap.noscroll');
+});
+
+it('resets the tags prefill state after a role is added', function () {
+    ($this->grid)()->assertSeeHtml('x-on:submit="tagsEdited = false"');
+});
+
+it('locks the open cell against client tampering', function () {
+    ($this->grid)()->set('openCell', $this->date->id.':'.$this->role->id);
+})->throws(CannotUpdateLockedPropertyException::class);
+
+it('refuses column reordering once the user is demoted', function () {
+    $second = RotaRole::factory()->for($this->rota)->create(['name' => 'Second', 'sort' => 2]);
+    $grid = ($this->grid)();
+    $this->admin->portalSections()->updateExistingPivot($this->section->id, ['role' => PortalRole::Member->value]);
+    $this->rota->update(['status' => 'published']);
+
+    $grid->call('reorderRoleColumns', [$second->id, $this->role->id])->assertForbidden();
+
+    expect($this->rota->roles()->orderBy('sort')->pluck('id')->all())->toBe([$this->role->id, $second->id]);
+});
+
+it('keeps a full valid permutation for duplicate or partial id lists', function () {
+    $b = RotaRole::factory()->for($this->rota)->create(['name' => 'B', 'sort' => 2]);
+    $grid = ($this->grid)();
+
+    $grid->call('reorderRoleColumns', [$b->id, $b->id]);
+    expect($this->rota->roles()->orderBy('sort')->pluck('id')->all())->toBe([$b->id, $this->role->id])
+        ->and($this->rota->roles()->orderBy('sort')->pluck('sort')->all())->toBe([1, 2]);
+
+    $grid->call('reorderRoleColumns', [$this->role->id]);
+    expect($this->rota->roles()->orderBy('sort')->pluck('id')->all())->toBe([$this->role->id, $b->id])
+        ->and($this->rota->roles()->orderBy('sort')->pluck('sort')->all())->toBe([1, 2]);
 });
 
 it('is closed to members and non-members', function () {

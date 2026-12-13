@@ -115,43 +115,34 @@ class RotaBuilder
     }
 
     /**
-     * Section members only, best first: more shared tags, then Available before unanswered before Unavailable, then name.
+     * Section members only. "Suggested" shares at least one tag with the role's suggested tags; both groups are
+     * alphabetical, with no ranking by matches or availability. Without suggested tags everyone is in "others".
      *
-     * @return Collection<int, array{user: User, tags: array<int, string>, matches: int, availability: ?AvailabilityStatus}>
+     * @return array{suggested: Collection<int, array{user: User, tags: array<int, string>, availability: ?AvailabilityStatus}>, others: Collection<int, array{user: User, tags: array<int, string>, availability: ?AvailabilityStatus}>}
      */
-    public function candidates(Rota $rota, RotaDate $date, ?RotaRole $role): Collection
+    public function candidateGroups(Rota $rota, RotaDate $date, ?RotaRole $role): array
     {
         $wanted = $role?->suggested_tags ?? [];
         $answers = RotaAvailability::query()->where('rota_date_id', $date->getKey())->pluck('status', 'user_id');
 
-        return $rota->section->members()->get()
-            ->map(function (User $user) use ($wanted, $answers): array {
-                $tags = array_values($user->pivot?->tags ?? []);
-
-                return [
-                    'user' => $user,
-                    'tags' => $tags,
-                    'matches' => count(array_intersect($wanted, $tags)),
-                    'availability' => $answers->get($user->getKey()),
-                ];
-            })
-            ->sort(fn (array $a, array $b): int => [-$a['matches'], $this->rank($a['availability']), mb_strtolower($a['user']->name), $a['user']->getKey()]
-                <=> [-$b['matches'], $this->rank($b['availability']), mb_strtolower($b['user']->name), $b['user']->getKey()])
+        $rows = $rota->section->members()->get()
+            ->map(fn (User $user): array => [
+                'user' => $user,
+                'tags' => array_values($user->pivot?->tags ?? []),
+                'availability' => $answers->get($user->getKey()),
+            ])
+            ->sort(fn (array $a, array $b): int => [mb_strtolower($a['user']->name), $a['user']->getKey()]
+                <=> [mb_strtolower($b['user']->name), $b['user']->getKey()])
             ->values();
+
+        [$suggested, $others] = $rows->partition(fn (array $row): bool => array_intersect($wanted, $row['tags']) !== []);
+
+        return ['suggested' => $suggested->values(), 'others' => $others->values()];
     }
 
     public function hasRolelessAssignments(Rota $rota): bool
     {
         return $rota->assignments()->whereNull('rota_role_id')->exists();
-    }
-
-    private function rank(?AvailabilityStatus $status): int
-    {
-        return match ($status) {
-            AvailabilityStatus::Available => 0,
-            null => 1,
-            AvailabilityStatus::Unavailable => 2,
-        };
     }
 
     /** @return Builder<RotaAssignment> */

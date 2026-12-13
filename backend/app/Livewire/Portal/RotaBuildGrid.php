@@ -33,6 +33,7 @@ class RotaBuildGrid extends Component
     public array $dirty = [];
 
     /** The open picker cell, "{dateId}:{roleId|none}"; held on the server so polls keep it open. */
+    #[Locked]
     public ?string $openCell = null;
 
     public string $newRoleName = '';
@@ -217,22 +218,18 @@ class RotaBuildGrid extends Component
         $this->syncRoles($rota);
     }
 
-    public function moveRole(int $roleId, int $direction): void
+    /** @param  array<int, mixed>  $roleIds Header order after a drag; ids of other rotas and the roleless column (0) are ignored. */
+    public function reorderRoleColumns(array $roleIds): void
     {
         $rota = $this->requireManager();
-        $ids = $rota->roles()->orderBy('sort')->orderBy('id')->pluck('id')->all();
-        $this->role($rota, $roleId);
+        $current = $rota->roles()->orderBy('sort')->orderBy('id')->pluck('id')->all();
+        $ordered = array_values(array_unique(array_filter(
+            array_map('intval', $roleIds),
+            fn (int $id): bool => in_array($id, $current, true),
+        )));
 
-        $from = array_search($roleId, $ids, true);
-        $to = $from + ($direction < 0 ? -1 : 1);
-
-        if ($to < 0 || $to >= count($ids)) {
-            return;
-        }
-
-        [$ids[$from], $ids[$to]] = [$ids[$to], $ids[$from]];
-        app(RotaBuilder::class)->reorderRoles($rota, $ids);
-        $this->loadRoles($rota);
+        app(RotaBuilder::class)->reorderRoles($rota, array_merge($ordered, array_values(array_diff($current, $ordered))));
+        $this->syncRoles($rota);
     }
 
     public function removeRole(int $roleId): void
@@ -261,7 +258,9 @@ class RotaBuildGrid extends Component
 
         $this->syncRoles($rota);
 
-        $candidates = collect();
+        $groups = null;
+        $pickerRole = null;
+        $pickerDate = null;
 
         if ($this->openCell !== null) {
             [$dateId, $roleKey] = explode(':', $this->openCell);
@@ -269,7 +268,9 @@ class RotaBuildGrid extends Component
             $role = $roles->firstWhere('id', (int) $roleKey);
 
             if ($date !== null && $date->date->format('Y-m-d') >= $today && ($role !== null || $roles->isEmpty())) {
-                $candidates = $builder->candidates($rota, $date, $role);
+                $groups = $builder->candidateGroups($rota, $date, $role);
+                $pickerRole = $role;
+                $pickerDate = $date;
             } else {
                 $this->openCell = null;
             }
@@ -280,7 +281,9 @@ class RotaBuildGrid extends Component
             'roles' => $roles,
             'dates' => $dates,
             'columns' => $columns,
-            'candidates' => $candidates,
+            'groups' => $groups,
+            'pickerRole' => $pickerRole,
+            'pickerDate' => $pickerDate,
             'canAddToRoleless' => $roles->isEmpty(),
             'today' => $today,
         ]);
