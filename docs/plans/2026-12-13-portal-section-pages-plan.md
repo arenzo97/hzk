@@ -137,3 +137,32 @@ The owner expected the section to **display** the selected pages, not list links
 - [ ] **Step 3: Implement it.**
 - [ ] **Step 4: Run them and check they pass, then run the full suite once.**
 - [ ] **Step 5: Commit**: `feat: show website page contents on portal sections`.
+
+### Task 4: Render every page part in the portal, with posts in a pop-up (revision 2, owner feedback)
+
+The owner doesn't want any "See the full page on the website" or "View on website" links. Cards render every part the website shows, and collection posts open in a large pop-up ("like a mini browser"). The spec section "Portal section page (revised)" is binding.
+
+**Files:**
+- Modify: `backend/app/Portal/Sections/SectionPages.php`, `backend/app/Filament/Portal/Pages/SectionPage.php`, `backend/resources/views/filament/portal/partials/page-card.blade.php`, `backend/resources/views/filament/portal/section.blade.php`, `backend/public/css/portal.css`
+- Create: a post pop-up view partial (`backend/resources/views/filament/portal/partials/post.blade.php`)
+- Test: `backend/tests/Feature/Portal/PortalPagesTest.php`, `backend/tests/Feature/Portal/SectionPagesTest.php`
+
+**Interfaces:**
+- `SectionPages::visibleFor()` also eager-loads `embed` and `facebookPage`.
+- `SectionPages::latestPosts(Page $collection, int $limit = 12): Collection<int, Page>`: the live entries of a Collection page, newest first (`published_at` desc, then `id` desc), with `banner` and `author` loaded. Same rule as `Api\Pages\EntryController::index`.
+- `SectionPages::facebookPostsFor(Page $page): array`: the feed from `App\Integrations\Facebook\FacebookPosts::for($page->facebookPage)`. Empty when there's no Facebook page or the service fails, and never throws.
+- `SectionPages::findPost(PortalSection $section, int $postId): Page`. It throws a 404 unless the post is a live entry whose parent is a visible (live, top-level, linked) Collection page of that section.
+- `SectionPage`: a Filament `Action` named `openPost` (argument `post`, the id), shown as a large modal (`->modalWidth(Width::FiveExtraLarge)` or `Screen`, slide-over off, no submit button, close only). Its content is the post's banner, title, date, author, `contentHtml()`-rewritten content and attachments. It resolves the post through `findPost()` on every call.
+- Card order: banner, content, embed, Facebook posts, attachments, featured links (Feature), posts list (Collection). Remove "See the full page on the website" and the "View on website" footer.
+
+- [ ] **Step 1: Write the failing tests.**
+  - The card shows the embed code HTML.
+  - The card shows Facebook post text from a faked `FacebookPosts` binding, and stays empty without failing when the service throws.
+  - A Collection card lists its 12 newest live posts. Drafts, future posts and posts beyond 12 aren't listed.
+  - No "View on website" or "See the full page" text appears.
+  - `openPost` on a listed post shows its title and content in the modal.
+  - `openPost` with the id of a post from an unlinked collection, a draft post, or a post from another section's page is refused (404 or no modal) and shows no content.
+- [ ] **Step 2: Run them and check they fail.**
+- [ ] **Step 3: Implement it.**
+- [ ] **Step 4: Run them and check they pass, then run the full suite once.**
+- [ ] **Step 5: Commit**: `feat: render full page contents and posts in portal sections`.

@@ -53,8 +53,16 @@ Display approaches (revision):
   - The **rich content**: the page's stored HTML, exactly as the website renders it. It comes from trusted editors, the same as the public site, and is styled with `fi-prose`.
   - **Attachments** (the page's assets) as download links.
   - **Featured links** on Feature pages: label, URL and icon, like the website.
-  - For **Collection** pages, and pages with an **embed** or **Facebook posts**, a "View on website" link (`<site_url>/<slug>`, new tab) in place of those parts.
-  - A small "View on website" link in every card's footer.
+  - **Everything is rendered in the portal, with no links out to the website** (owner, revision 2). Each card renders the same parts as the website, in the same order:
+    1. Banner.
+    2. Content.
+    3. Embed: the stored embed code, trusted admin HTML, as the website renders it.
+    4. Facebook posts: from the cached `FacebookPosts` service, the same feed as the website.
+    5. Attachments.
+    6. Featured links on Feature pages.
+    7. On Collection pages, the latest posts (live, newest first, 12 like the website's first page) as a list of title, date, excerpt and image.
+  - **Posts open in a large pop-up** over the section page (owner: "like a mini browser"). It has a title bar, a close button and scrollable content showing the post's banner, title, date, author, content and attachments. The post must belong to a visible linked Collection page of this section, otherwise the request is refused.
+  - There is no "View on website" link and no "See the full page" line.
   - Hidden pages stay attached. With no visible pages, the "This application is under construction." placeholder stays.
 - Reading goes through `App\Portal\Sections\SectionPages`, following the portal's data-ownership rule. `visibleFor()` returns the visible `Page` models, with their banner, assets and featured links eager-loaded, for the cards.
 
