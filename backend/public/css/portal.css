@@ -336,7 +336,9 @@
 .portal-answers__table td.is-yes { background: #bbf7d0; color: #14532d; }
 .portal-answers__table td.is-no { background: #fecaca; color: #7f1d1d; }
 
-.portal-build__roles { margin-bottom: 1rem; }
+.portal-build { display: flex; flex-direction: column; gap: 1.5rem; }
+.portal-build__top { display: grid; grid-template-columns: 1fr; gap: 1.5rem; align-items: start; }
+@media (min-width: 768px) { .portal-build__top { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .portal-build__role { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
 .portal-build__role input { border: 1px solid rgb(0 0 0 / 0.2); border-radius: 0.375rem; padding: 0.3rem 0.5rem; }
 .portal-build__role button { border: 1px solid rgb(0 0 0 / 0.2); border-radius: 0.375rem; padding: 0.3rem 0.6rem; cursor: pointer; }
@@ -366,7 +368,7 @@
 .portal-build__badge.is-no { color: #b45309; font-weight: 600; }
 
 
-.portal-minical { max-width: 22rem; margin-bottom: 1rem; }
+.portal-minical { max-width: 22rem; }
 .portal-minical__bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.4rem; }
 .portal-minical__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.15rem; text-align: center; font-size: 0.75rem; }
 .portal-minical__dow { font-weight: 600; opacity: 0.65; }

@@ -1,6 +1,6 @@
 <div class="portal-build" x-data="{ dragging: false, t: null, init() { this.t = setInterval(() => { if (! this.dragging && ! document.hidden && ! $wire.openCell) $wire.$refresh() }, 5000) }, destroy() { clearInterval(this.t) } }">
-    <section class="portal-build__roles">
-        <h3>Roles</h3>
+    <div class="portal-build__top">
+    <x-filament::section heading="Roles" class="portal-build__roles">
         @foreach ($roles as $role)
             <div class="portal-build__role" wire:key="role-{{ $role->id }}">
                 <input type="text" maxlength="120" wire:model="roleNames.{{ $role->id }}" aria-label="Role name">
@@ -14,10 +14,11 @@
             <input type="text" wire:model="newRoleTags" x-on:input="tagsEdited = true" placeholder="Suggested tags, comma separated" aria-label="New role tags">
             <button type="submit">Add role</button>
         </form>
-    </section>
+    </x-filament::section>
 
     @if ($dates->isNotEmpty())
-        <section class="portal-minical" aria-label="Rota status calendar" x-data="{ pick(id) { const row = document.getElementById('rota-date-' + id); if (! row) return; row.scrollIntoView({ behavior: 'smooth', block: 'center' }); row.classList.add('is-highlighted'); setTimeout(() => row.classList.remove('is-highlighted'), 2000) } }">
+        <x-filament::section heading="Calendar">
+        <div class="portal-minical" aria-label="Rota status calendar" x-data="{ pick(id) { const row = document.getElementById('rota-date-' + id); if (! row) return; row.scrollIntoView({ behavior: 'smooth', block: 'center' }); row.classList.add('is-highlighted'); setTimeout(() => row.classList.remove('is-highlighted'), 2000) } }">
             <div class="portal-minical__bar">
                 <button type="button" class="portal-month__nav" wire:click="previousMonth" aria-label="Previous month">&lsaquo;</button>
                 <strong>{{ $monthLabel }}</strong>
@@ -43,9 +44,12 @@
                     @endforeach
                 @endforeach
             </div>
-        </section>
+        </div>
+        </x-filament::section>
     @endif
+    </div>
 
+    <x-filament::section heading="Rota">
     @if ($dates->isEmpty())
         <p>No dates yet. Add some on the Calendar tab.</p>
     @else
@@ -99,6 +103,7 @@
             </table>
         </div>
     @endif
+    </x-filament::section>
 
     @if ($groups !== null)
         @teleport('body')

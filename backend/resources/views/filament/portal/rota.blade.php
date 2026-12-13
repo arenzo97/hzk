@@ -86,9 +86,7 @@
             @endif
         </x-filament::section>
     @elseif ($tab === 'build' && $manager)
-        <x-filament::section>
-            @livewire(\App\Livewire\Portal\RotaBuildGrid::class, ['rotaId' => $rota->getKey()], key('build-'.$rota->getKey()))
-        </x-filament::section>
+        @livewire(\App\Livewire\Portal\RotaBuildGrid::class, ['rotaId' => $rota->getKey()], key('build-'.$rota->getKey()))
     @else
         @if ($manager)
             <x-filament::section heading="Answers">

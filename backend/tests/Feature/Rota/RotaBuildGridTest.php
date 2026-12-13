@@ -376,3 +376,23 @@ it('shows status dots with accessible labels in the mini calendar and rows', fun
 it('shows a not-started dot for an empty date', function () {
     ($this->grid)()->assertSeeHtml('portal-dot is-empty')->assertSee('Not started');
 });
+
+function headingPos(string $html, string $name): int|false
+{
+    return preg_match('/<h\d[^>]*>\s*'.$name.'\s*<\/h\d>/', $html, $m, PREG_OFFSET_CAPTURE) ? $m[0][1] : false;
+}
+
+it('renders roles, calendar and rota as separate cards, roles and calendar sharing a row', function () {
+    $html = ($this->grid)()->html();
+
+    $roles = headingPos($html, 'Roles');
+    $calendar = headingPos($html, 'Calendar');
+    $rota = headingPos($html, 'Rota');
+
+    expect($roles)->not->toBeFalse()
+        ->and($calendar)->toBeGreaterThan($roles)
+        ->and($rota)->toBeGreaterThan($calendar)
+        ->and(substr_count($html, 'portal-build__top'))->toBe(1)
+        ->and(strpos($html, 'portal-build__top'))->toBeLessThan($roles)
+        ->and(strpos($html, '</table>'))->toBeGreaterThan($rota);
+});
