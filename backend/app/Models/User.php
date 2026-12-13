@@ -3,11 +3,13 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Enums\PortalRole;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -63,6 +65,19 @@ class User extends Authenticatable implements FilamentUser
     public function socialiteUsers(): HasMany
     {
         return $this->hasMany(SocialiteUser::class);
+    }
+
+    public function portalSections(): BelongsToMany
+    {
+        return $this->belongsToMany(PortalSection::class, 'portal_section_user')
+            ->using(PortalMembership::class)
+            ->withPivot('role', 'invited_by')
+            ->withTimestamps();
+    }
+
+    public function portalRoleIn(PortalSection $section): ?PortalRole
+    {
+        return $this->portalSections()->whereKey($section->getKey())->first()?->pivot->role;
     }
 
     public function hasPassword(): bool

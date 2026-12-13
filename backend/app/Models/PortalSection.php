@@ -1,0 +1,49 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\PortalRole;
+use Database\Factories\PortalSectionFactory;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+
+class PortalSection extends Model
+{
+    /** @use HasFactory<PortalSectionFactory> */
+    use HasFactory;
+
+    protected $fillable = ['name', 'slug', 'description', 'icon', 'sort', 'is_active'];
+
+    protected function casts(): array
+    {
+        return [
+            'sort' => 'integer',
+            'is_active' => 'boolean',
+        ];
+    }
+
+    public function members(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'portal_section_user')
+            ->using(PortalMembership::class)
+            ->withPivot('role', 'invited_by')
+            ->withTimestamps();
+    }
+
+    public function admins(): BelongsToMany
+    {
+        return $this->members()->wherePivot('role', PortalRole::Admin->value);
+    }
+
+    public function scopeActive(Builder $query): void
+    {
+        $query->where('is_active', true);
+    }
+
+    public function scopeOrdered(Builder $query): void
+    {
+        $query->orderBy('sort')->orderBy('id');
+    }
+}
