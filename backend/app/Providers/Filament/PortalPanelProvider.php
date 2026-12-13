@@ -10,7 +10,7 @@ use App\Filament\Portal\Pages\Home;
 use App\Http\Middleware\ApplyIntegrationConfig;
 use App\Http\Middleware\AuthenticatePortal;
 use App\Integrations\SignIn\SocialitePluginFactory;
-use App\Models\SiteSetting;
+use App\Portal\PortalBranding;
 use App\Portal\PortalHosts;
 use App\Portal\PortalNavigation;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -21,6 +21,7 @@ use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\View\PanelsRenderHook;
 use Filament\Support\Colors\Color;
+use Filament\Support\Enums\Width;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
@@ -37,7 +38,14 @@ class PortalPanelProvider extends PanelProvider
             ->id('portal')
             ->domain(PortalHosts::portal())
             ->path('')
-            ->brandName(fn (): string => SiteSetting::query()->oldest('id')->value('site_name') ?: config('app.name'))
+            ->brandName(fn (): string => PortalBranding::siteName())
+            ->brandLogo(fn (): ?string => PortalBranding::logoUrl())
+            ->brandLogoHeight('2.5rem')
+            ->favicon(fn (): ?string => PortalBranding::faviconUrl())
+            ->maxContentWidth(Width::SevenExtraLarge)
+            ->renderHook(PanelsRenderHook::HEAD_END, fn (): string => '<link rel="preconnect" href="https://fonts.bunny.net">'
+                .'<link rel="stylesheet" href="https://fonts.bunny.net/css?family=playfair-display:600,700">'
+                .'<link rel="stylesheet" href="'.e(asset('css/portal.css')).'">')
             ->login(Login::class)
             ->passwordReset()
             ->profile(EditProfile::class, isSimple: false)
@@ -47,9 +55,7 @@ class PortalPanelProvider extends PanelProvider
                 ? view('filament.portal.refused', ['message' => session(AuthenticatePortal::REFUSED_FLASH)])
                 : null)
             ->plugin(SocialitePluginFactory::make(mayRegister: false))
-            ->colors([
-                'primary' => Color::Amber,
-            ])
+            ->colors(fn (): array => ['primary' => Color::hex(PortalBranding::primaryColor())])
             ->discoverResources(in: app_path('Filament/Portal/Resources'), for: 'App\\Filament\\Portal\\Resources')
             ->discoverPages(in: app_path('Filament/Portal/Pages'), for: 'App\\Filament\\Portal\\Pages')
             ->pages([
