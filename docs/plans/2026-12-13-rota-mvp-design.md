@@ -243,3 +243,29 @@ Our tables hold the data, as in the main doc's "Data ownership and external syst
 - **Member picker:** opens as a **pop-up** over the page, instead of a dropdown inside the table, so it's never clipped. It's split into **"Suggested for {role} ({tags})"** and **"Everyone else"**, each **alphabetical** with no ranking. Availability is shown as a badge.
 - **Role order:** drag the role **column headers** on the build table, which replaces the up/down buttons.
 - **New roles** get their suggested tags pre-filled from the role name (editable).
+- **Mini status calendar on Build** (owner): a small month calendar above the build table with a dot on each rota date:
+  - **green:** every role has at least one person (a rota with no roles: at least one person), **or** the admin marked the date complete;
+  - **yellow:** some assignments but not complete;
+  - **grey:** nobody assigned.
+
+  Clicking a dotted date scrolls to and highlights its row. This replaces the idea of a second full calendar build view.
+- **Mark date complete** (owner): in the builder, a per-date toggle **Complete**, stored as `rota_dates.completed_at` (nullable). The date counts as green even if roles are empty. It's a draft-side editing aid and isn't part of the published snapshot.
+- **Review & publish** replaces "Publish & share" (managers only). It shows **stats**:
+  - assignments per member, with dates where someone holds two roles flagged;
+  - unfilled role slots per date;
+  - people assigned on dates they marked Unavailable;
+  - members not used;
+  - availability answers (answered / not yet).
+
+  Then the publish controls, the preview of changes and the share link. **Delete moves to a "⋯" menu in the rota page header**, with a confirmation. Unpublish stays with Publish.
+- **Announcement** (owner):
+  - A rota has an optional `announcement` (plain text, max 1000, for venue or time changes and similar). The published version is snapshotted (`rotas.published_announcement`), and the member view and share page show the **published** announcement at the top.
+  - Publish and Publish changes treat an announcement change as a pending change.
+  - When a newly published announcement differs from the previous one, **everyone in the future snapshot** gets an **email** and a **Filament database notification** (the portal bell): "Update to the {rota} rota: {announcement}", linking to the rota. This needs the `notifications` table and `->databaseNotifications()` on the portal panel.
+- **Copy roles from an existing rota** (owner): the New rota form has an optional "Copy roles from…" select listing the section's other rotas. It copies role names, suggested tags and order, but not dates, assignments or availability.
+- **Rota summary line** (owner): wherever rotas are listed (the rotas list and the section's Rotas tab), each rota shows a summary derived from its dates, plus its description beneath when there is one:
+  - all dates fall on one weekday, exactly 7 days apart: **"Every {weekday} · {first} – {last}"**;
+  - one weekday with gaps: **"{Weekday}s · {first} – {last}"**;
+  - mixed weekdays: **"{n} dates · {first} – {last}"**;
+  - one date: the date itself;
+  - no dates: **"No dates yet"**.

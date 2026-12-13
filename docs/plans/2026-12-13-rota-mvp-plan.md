@@ -291,3 +291,85 @@
   - A non-manager has no Publish or Share actions.
 - [ ] **Step 2: Run them and check they fail. Step 3: Implement it. Step 4: Run them and check they pass, then run the full suite.**
 - [ ] **Step 5: Commit**: `feat: add rota publishing, member view and share page`.
+
+---
+
+## Revision tasks (owner testing, 2026-12-13)
+
+### Task 10: Mini status calendar and "mark complete" on Build
+
+**Files:** migration adding `completed_at` to `rota_dates`. Modify `RotaBuilder` (`setComplete(RotaDate, bool)`, `dateStatus(Rota): array<int dateId, 'complete'|'partial'|'empty'>`), `RotaBuildGrid` and its view (mini calendar above the table, reusing `RotaCalendar::month()` data, plus a per-row Complete toggle), and `portal.css`. Tests in `RotaBuildGridTest`/`RotaBuilderTest`.
+
+**Rules:**
+- `complete` when `completed_at` is set, **or** every role has at least one assignment (no roles: at least one assignment).
+- `partial` when there's some assignment but the date isn't complete.
+- `empty` when there are no assignments.
+- Past dates are read-only: their toggle is refused.
+- Clicking a dotted date in the mini calendar scrolls to and highlights its row (Alpine; no server call needed).
+- `dateStatus` is computed in one query batch, with no per-date N+1.
+
+- [ ] Tests first (RED):
+  - Status rules for each case, including a rota without roles and the completed override.
+  - Toggle by a manager, refused for a non-manager and for past dates.
+  - The mini calendar shows the right dot classes.
+- [ ] Implement it. Run the focused tests, then the full suite.
+
+### Task 11: Review & publish (stats, Delete moved)
+
+**Files:** create `App\Portal\Rotas\RotaStats` (`for(Rota): array`). Modify `RotaPage` (rename the tab to "Review & publish", move Delete into a header action group "⋯", add the stats section) and `rota.blade.php`. Tests in `RotaPublishShareTest` and a new `RotaStatsTest`.
+
+**Stats (draft assignments, future dates):**
+- Per member: their assignment count, and dates where they hold more than one role.
+- Unfilled role slots per date (roles with nobody; ignored when the date is marked complete).
+- Assignments where the member marked the date Unavailable.
+- Members with no assignments.
+- Availability: answered versus not answered, per member count.
+
+Managers only.
+
+- [ ] Tests first (RED):
+  - `RotaStats` numbers for a fixture.
+  - The tab is renamed.
+  - Delete is in the header menu with a confirmation and is gone from the tab.
+  - A non-manager sees no stats and no delete.
+- [ ] Implement it. Run the focused tests, then the full suite.
+
+### Task 12: Announcement with email and portal notification
+
+**Files:**
+- Migrations:
+  - add `announcement` (text, nullable) and `published_announcement` (text, nullable) to `rotas`;
+  - Laravel's `notifications` table (`php artisan make:notifications-table`), if it's missing.
+- Modify:
+  - `PortalPanelProvider` (`->databaseNotifications()`);
+  - `RotaPublisher` (snapshot the announcement on publish and publishChanges; announcement change counts in pendingChanges);
+  - a new `RotaAnnouncementNotification` (mail plus database channels, plain values only, queued `afterCommit`, `deleteWhenMissingModels`);
+  - `RotaPage` (an announcement textarea on Review & publish, saved as a draft);
+  - the member view and share page (show `published_announcement`).
+- Tests in `RotaPublisherTest` and `RotaPublishShareTest`.
+
+**Rules:**
+- Announcements are plain text: escaped and line breaks kept.
+- On publish or publish changes, when `announcement` ≠ `published_announcement`, store it and notify **everyone in the future snapshot** once (mail plus database) with the announcement text and a link to the rota.
+- Clearing the announcement publishes the removal with no notification.
+- The member view and share page show only the published announcement.
+
+- [ ] Tests first (RED):
+  - An announcement change makes changes pending.
+  - Publish changes snapshots it and notifies the future snapshot users once via the mail and database channels; the database notification is stored in the `notifications` table.
+  - A draft announcement isn't visible to members or on the share page.
+  - Clearing it sends no notification.
+  - The text is escaped.
+  - The portal bell renders for a member.
+- [ ] Implement it. Run the focused tests, then the full suite.
+
+### Task 13: Copy roles and rota summary line
+
+**Files:** modify `RotaBuilder::createRota` (optional `copy_roles_from` rota id; it must belong to the same section, and the copy runs in the same transaction), `SectionRotasPage` (a "Copy roles from…" select in the New rota form), and the rota list partials (the summary line above the description). Create `App\Portal\Rotas\RotaSummary::for(Rota): string`. Tests in `RotaListTest`, `RotaBuilderTest` and a new `RotaSummaryTest`.
+
+- [ ] Tests first (RED):
+  - Copying roles copies names, tags and order only.
+  - A rota from another section is refused.
+  - Each summary rule: weekly, gaps, mixed, single and none, with formatted ranges.
+  - The list shows the summary and description, both escaped.
+- [ ] Implement it. Run the focused tests, then the full suite.
