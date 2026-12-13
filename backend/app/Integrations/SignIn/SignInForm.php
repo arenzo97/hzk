@@ -5,6 +5,7 @@ namespace App\Integrations\SignIn;
 use App\Integrations\Contracts\SignInIntegration;
 use App\Models\Integration;
 use App\Support\RoleCapabilities;
+use App\Support\SafeMarkdown;
 use Carbon\Carbon;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
@@ -16,7 +17,6 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Illuminate\Support\HtmlString;
-use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
 
 /**
@@ -134,10 +134,7 @@ class SignInForm
      */
     public static function markdown(string $text): Text
     {
-        $html = Str::markdown($text, [
-            'html_input' => 'escape',
-            'allow_unsafe_links' => false,
-        ]);
+        $html = SafeMarkdown::toHtml($text);
 
         return Text::make(new HtmlString(str_replace('<pre>', '<pre style="white-space: pre-wrap; overflow-wrap: anywhere;">', $html)))
             ->extraAttributes(['style' => 'overflow-wrap: anywhere;']);

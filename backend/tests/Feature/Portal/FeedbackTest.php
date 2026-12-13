@@ -5,6 +5,7 @@ use App\Filament\Portal\Pages\Support;
 use App\Filament\Resources\PortalFeedback\Pages\ListPortalFeedback;
 use App\Filament\Resources\PortalFeedback\Pages\ViewPortalFeedback;
 use App\Filament\Resources\PortalFeedback\PortalFeedbackResource;
+use App\Models\PortalFaqTopic;
 use App\Models\PortalFeedback;
 use App\Models\PortalSection;
 use App\Models\User;
@@ -99,6 +100,7 @@ describe('portal form', function () {
 
     it('shows the Support page with an empty FAQ state and links it from home', function () {
         $user = feedbackMember();
+        PortalFaqTopic::query()->delete();
 
         $this->actingAs($user)->get('http://portal.hzk.test/support')
             ->assertOk()->assertSee('Feedback')->assertSee('FAQ')->assertSee('No FAQ topics yet.');
