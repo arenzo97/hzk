@@ -270,3 +270,43 @@ it('refuses to mark a past date complete', function () {
     expect(fn () => app(RotaBuilder::class)->setComplete($past, true))->toThrow(InvalidArgumentException::class);
     expect($past->fresh()->completed_at)->toBeNull();
 });
+
+it('copies role names, tags and order only from a rota in the same section', function () {
+    [$section, $source, $date] = fixture();
+    $builder = app(RotaBuilder::class);
+    $builder->addRole($source, 'Keys', ['Piano']);
+    $keys = $source->roles()->first();
+    $builder->addRole($source, 'Drums', []);
+    RotaAssignment::query()->create(['rota_date_id' => $date->id, 'rota_role_id' => $keys->id, 'user_id' => User::factory()->create()->id]);
+
+    $copy = $builder->createRota($section, ['name' => 'New', 'copy_roles_from' => $source->id]);
+
+    expect($copy->roles->pluck('name')->all())->toBe(['Keys', 'Drums'])
+        ->and($copy->roles->first()->suggested_tags)->toBe(['piano'])
+        ->and($copy->dates()->count())->toBe(0)
+        ->and($copy->assignments()->count())->toBe(0)
+        ->and($copy->roles->first()->id)->not->toBe($keys->id);
+});
+
+it('appends typed roles after copied ones, skipping duplicate names', function () {
+    [$section, $source] = fixture();
+    $builder = app(RotaBuilder::class);
+    $builder->addRole($source, 'Keys', []);
+
+    $copy = $builder->createRota($section, [
+        'name' => 'New',
+        'copy_roles_from' => $source->id,
+        'roles' => [['name' => 'keys'], ['name' => 'Sound']],
+    ]);
+
+    expect($copy->roles->pluck('name')->all())->toBe(['Keys', 'Sound']);
+});
+
+it('refuses to copy roles from a rota in another section and creates nothing', function () {
+    [$section] = fixture();
+    $other = Rota::factory()->create();
+
+    expect(fn () => app(RotaBuilder::class)->createRota($section, ['name' => 'New', 'copy_roles_from' => $other->id]))
+        ->toThrow(InvalidArgumentException::class);
+    expect(Rota::query()->where('name', 'New')->exists())->toBeFalse();
+});

@@ -23,16 +23,32 @@ use InvalidArgumentException;
 /** Roles and assignments for a rota. Only section members can be assigned; past dates are read-only. */
 class RotaBuilder
 {
-    /** @param  array{name: string, description?: ?string, roles?: array<int, array{name: string, tags?: array<int, mixed>}>}  $data */
+    /** @param  array{name: string, description?: ?string, copy_roles_from?: int|string|null, roles?: array<int, array{name: string, tags?: array<int, mixed>}>}  $data */
     public function createRota(PortalSection $section, array $data): Rota
     {
-        return DB::transaction(function () use ($section, $data): Rota {
+        $source = filled($data['copy_roles_from'] ?? null)
+            ? $section->rotas()->find($data['copy_roles_from'])
+                ?? throw new InvalidArgumentException('Roles can only be copied from a rota in the same section.')
+            : null;
+
+        return DB::transaction(function () use ($section, $data, $source): Rota {
             $rota = $section->rotas()->create([
                 'name' => trim($data['name']),
                 'description' => filled($data['description'] ?? null) ? trim($data['description']) : null,
             ]);
 
+            $names = [];
+
+            foreach ($source?->roles ?? [] as $role) {
+                $names[mb_strtolower($role->name)] = true;
+                $this->addRole($rota, $role->name, $role->suggested_tags ?? []);
+            }
+
             foreach ($data['roles'] ?? [] as $role) {
+                if (isset($names[mb_strtolower(trim($role['name']))])) {
+                    continue;
+                }
+
                 $this->addRole($rota, $role['name'], $role['tags'] ?? []);
             }
 

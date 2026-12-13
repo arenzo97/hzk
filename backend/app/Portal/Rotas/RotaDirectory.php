@@ -16,7 +16,7 @@ class RotaDirectory
     /** @return Collection<int, Rota> */
     public function visibleTo(User $user, PortalSection $section): Collection
     {
-        $query = $section->rotas()->orderBy('name')->orderBy('id');
+        $query = $section->rotas()->with('dates')->orderBy('name')->orderBy('id');
 
         if (! app(SectionDirectory::class)->canManageRotas($user, $section)) {
             $query->where(fn ($q) => $q->where('status', 'published')->orWhere('availability_open', true));

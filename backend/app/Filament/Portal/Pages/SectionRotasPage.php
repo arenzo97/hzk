@@ -12,13 +12,16 @@ use App\Portal\Rotas\RotaDirectory;
 use App\Portal\Sections\SectionDirectory;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Panel;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Collection;
+use InvalidArgumentException;
 use Livewire\Attributes\Locked;
 
 class SectionRotasPage extends Page
@@ -89,6 +92,11 @@ class SectionRotasPage extends Page
                 ->schema([
                     TextInput::make('name')->required()->maxLength(120),
                     Textarea::make('description')->maxLength(1000),
+                    Select::make('copy_roles_from')
+                        ->label('Copy roles from…')
+                        ->helperText('Copies role names, suggested tags and order. Roles you add below come after.')
+                        ->options(fn (): array => $this->section()->rotas()->orderBy('name')->orderBy('id')->pluck('name', 'id')->all())
+                        ->placeholder('Start with no roles'),
                     Repeater::make('roles')
                         ->label('Roles')
                         ->helperText('Optional. You can add more later.')
@@ -102,7 +110,13 @@ class SectionRotasPage extends Page
                 ->action(function (array $data): void {
                     abort_unless($this->canManageRotas(), 404);
 
-                    $rota = app(RotaBuilder::class)->createRota($this->section(), $data);
+                    try {
+                        $rota = app(RotaBuilder::class)->createRota($this->section(), $data);
+                    } catch (InvalidArgumentException $e) {
+                        Notification::make()->title($e->getMessage())->danger()->send();
+
+                        return;
+                    }
 
                     $this->redirect(RotaPage::urlFor($this->section(), $rota));
                 }),

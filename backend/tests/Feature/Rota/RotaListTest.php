@@ -4,7 +4,9 @@ use App\Enums\PortalRole;
 use App\Filament\Portal\Pages\SectionRotasPage;
 use App\Models\PortalSection;
 use App\Models\Rota;
+use App\Models\RotaDate;
 use App\Models\User;
+use App\Portal\Rotas\RotaBuilder;
 use Filament\Facades\Filament;
 use Livewire\Livewire;
 
@@ -119,4 +121,41 @@ it('shows the Rotas header action and strip only when rotas are visible or manag
 
     $manager = rotaMember(PortalSection::factory()->create(['slug' => 'other']), PortalRole::Admin);
     $this->actingAs($manager)->get(ROTA_LIST_URL.'/sections/other')->assertSee('/sections/other/rotas')->assertDontSee('portal-rota-strip');
+});
+
+it('shows the summary line and description, escaped, in the list and the section strip', function () {
+    $section = PortalSection::factory()->create();
+    $rota = Rota::factory()->for($section, 'section')->published()->create(['name' => 'Band', 'description' => '<b>Bold</b> plan']);
+    RotaDate::factory()->for($rota)->create(['date' => '2026-03-01']);
+    RotaDate::factory()->for($rota)->create(['date' => '2026-03-08']);
+    $member = rotaMember($section);
+
+    foreach (['/rotas', ''] as $suffix) {
+        $page = $this->actingAs($member)->get(ROTA_LIST_URL.'/sections/'.$section->slug.$suffix);
+        $page->assertOk()->assertSee('Every Sunday', false)->assertSee('&lt;b&gt;Bold&lt;/b&gt; plan', false)->assertDontSee('<b>Bold</b>', false);
+    }
+});
+
+it('refuses a copy source from another section with a field error', function () {
+    $section = PortalSection::factory()->create();
+
+    Livewire::actingAs(rotaMember($section, PortalRole::Admin))
+        ->test(SectionRotasPage::class, ['slug' => $section->slug])
+        ->callAction('newRota', ['name' => 'Copy', 'copy_roles_from' => Rota::factory()->create()->id])
+        ->assertHasActionErrors(['copy_roles_from']);
+
+    expect(Rota::query()->where('name', 'Copy')->exists())->toBeFalse();
+});
+
+it('creates a rota copying roles from another rota', function () {
+    $section = PortalSection::factory()->create();
+    $source = Rota::factory()->for($section, 'section')->create();
+    app(RotaBuilder::class)->addRole($source, 'Keys', ['Piano']);
+
+    Livewire::actingAs(rotaMember($section, PortalRole::Admin))
+        ->test(SectionRotasPage::class, ['slug' => $section->slug])
+        ->callAction('newRota', ['name' => 'Copy', 'copy_roles_from' => $source->id])
+        ->assertHasNoActionErrors();
+
+    expect(Rota::query()->where('name', 'Copy')->firstOrFail()->roles->pluck('name')->all())->toBe(['Keys']);
 });

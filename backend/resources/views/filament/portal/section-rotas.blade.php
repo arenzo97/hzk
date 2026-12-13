@@ -16,9 +16,7 @@
                     <li>
                         <a href="{{ \App\Filament\Portal\Pages\RotaPage::urlFor($this->section(), $rota) }}">{{ $rota->name }}</a>
                         @include('filament.portal.partials.rota-badge', ['rota' => $rota])
-                        @if (filled($rota->description))
-                            <p class="portal-rota-list__description">{{ $rota->description }}</p>
-                        @endif
+                        @include('filament.portal.partials.rota-summary', ['rota' => $rota])
                     </li>
                 @endforeach
             </ul>
