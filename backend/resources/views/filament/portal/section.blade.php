@@ -24,7 +24,7 @@
             <ul class="portal-rota-list">
                 @foreach ($rotas->take(5) as $rota)
                     <li>
-                        <a href="/sections/{{ $this->sectionSlug }}/rotas/{{ $rota->id }}">{{ $rota->name }}</a>
+                        <a href="{{ \App\Filament\Portal\Pages\RotaPage::urlFor($this->section(), $rota) }}">{{ $rota->name }}</a>
                         @include('filament.portal.partials.rota-badge', ['rota' => $rota])
                     </li>
                 @endforeach

@@ -104,7 +104,7 @@ class SectionRotasPage extends Page
 
                     $rota = app(RotaBuilder::class)->createRota($this->section(), $data);
 
-                    $this->redirect('/sections/'.$this->sectionSlug.'/rotas/'.$rota->getKey());
+                    $this->redirect(RotaPage::urlFor($this->section(), $rota));
                 }),
         ];
     }

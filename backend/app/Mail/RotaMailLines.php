@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Filament\Portal\Pages\RotaPage;
 use App\Models\Rota;
 use App\Portal\PortalHosts;
 
@@ -21,6 +22,8 @@ final class RotaMailLines
 
     public static function rotaUrl(Rota $rota): string
     {
-        return rtrim(PortalHosts::homeUrl(), '/').'/sections/'.$rota->section->slug.'/rotas/'.$rota->getKey();
+        $path = parse_url(RotaPage::urlFor($rota->section, $rota), PHP_URL_PATH);
+
+        return rtrim(PortalHosts::homeUrl(), '/').$path;
     }
 }
