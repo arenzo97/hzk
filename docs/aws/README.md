@@ -7,18 +7,18 @@ This folder describes how Hezekiah runs on AWS for the MVP, and how to apply upg
 | [upgrade.md](upgrade.md) | First-time server setup, the repeatable upgrade runbook, rollback |
 | [domain-and-wildcards.md](domain-and-wildcards.md) | Microsoft 365 DNS records (apex, `www.`, `admin.`), Let's Encrypt TLS (HTTP-01), nginx |
 
-The domain is `jlwc.org.uk` (DNS at Microsoft 365).
+The domain is `<domain>` (DNS at Microsoft 365).
 
 ## Target architecture
 
 ```
-     DNS (Microsoft):  jlwc.org.uk, www., admin.  ->  Elastic IP
+     DNS (Microsoft):  <domain>, www., admin.  ->  Elastic IP
                                         |
                          EC2 t3.micro (Ubuntu 24.04, Docker Compose)
    +--------------------------------------------------------------------+
    |  web (nginx :80/:443, TLS)   <- stands in for an AWS load balancer  |
-   |    jlwc.org.uk, www., *.   -> frontend (Astro SSR, node :4321)       |
-   |    admin.jlwc.org.uk        -> backend  (Laravel/Filament, php-fpm)  |
+   |    <domain>, www., *.   -> frontend (Astro SSR, node :4321)       |
+   |    admin.<domain>        -> backend  (Laravel/Filament, php-fpm)  |
    |    web (internal only)      -> backend  (frontend's SSR API calls)   |
    |  queue (Laravel queue worker: sends queued email)  -> db           |
    |  db (PostgreSQL, not exposed)                                       |
@@ -28,7 +28,7 @@ The domain is `jlwc.org.uk` (DNS at Microsoft 365).
 This is the same host-based routing you get locally with `hzk.test` / `www.hzk.test` /
 `admin.hzk.test` (see the root README). The nginx config is one template
 (`backend/docker/nginx/templates/default.conf.template`) rendered with `APP_DOMAIN`, so
-local and AWS differ only by `APP_DOMAIN=hzk.test` vs `APP_DOMAIN=jlwc.org.uk` plus TLS.
+local and AWS differ only by `APP_DOMAIN=hzk.test` vs `APP_DOMAIN=<domain>` plus TLS.
 
 Why nginx on the box instead of an Application Load Balancer + ACM: an ALB is a fixed monthly
 cost that's larger than the instance itself at this size. When traffic or uptime needs grow,
