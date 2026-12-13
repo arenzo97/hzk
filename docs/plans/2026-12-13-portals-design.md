@@ -137,6 +137,14 @@ A new custom Shield permission, **`ViewAll:PortalSection`** (registered through 
 - Navigation and Home list all sections for holders. Sections the holder isn't a member of are marked (for example "Viewing").
 - Not granted to any role by default except `super_admin`. A user without it who isn't a member still gets a 404.
 
+#### Managing members of every section (decided by the owner, for support)
+
+A second custom Shield permission, **`ManageAllMembers:PortalSection`**, lets its holders manage the members of **every** section from the portal: invite, change role, remove, and resend invites. It helps with support.
+- `super_admin` has it automatically. Other roles get it only when granted.
+- It includes visibility: holders can open every section, as with `ViewAll:PortalSection`, and it lets them into the portal.
+- `ViewAll:PortalSection` on its own stays read-only.
+- The last-admin protection applies to holders as it does to HZK Admins in admin. Holders act with `asHzkAdmin: true`, so they may remove or demote a section's last Portal Admin.
+
 Later stages (app links, forum, rota) add their own abilities to this policy or their own policies, using the same rule: what you can do depends on your role in the section.
 
 ### Admin panel: a new "Portal" navigation group

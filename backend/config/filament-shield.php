@@ -186,6 +186,12 @@ return [
             UserResource::class => [
                 'manageSettings',
             ],
+            // Merged with the default methods: adds "ViewAll:PortalSection" (see every section) and "ManageAllMembers:PortalSection" (manage members of every section).
+            // Class-string literal: the resource doesn't exist yet.
+            'App\Filament\Resources\PortalSections\PortalSectionResource' => [
+                'viewAll',
+                'manageAllMembers',
+            ],
         ],
         'exclude' => [
             //

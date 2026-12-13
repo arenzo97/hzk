@@ -114,3 +114,11 @@ it('says so when every user has a role', function () {
         ->expectsOutput('Every user has a role.')
         ->assertSuccessful();
 });
+
+it('lets a holder of ManageAllMembers:PortalSection into the portal', function () {
+    $role = Role::create(['name' => 'member-manager']);
+    $role->givePermissionTo(Permission::create(['name' => 'ManageAllMembers:PortalSection']));
+    $user = User::factory()->create()->assignRole($role);
+
+    expect($user->canAccessPanel(Filament::getPanel('portal')))->toBeTrue();
+});

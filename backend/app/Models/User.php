@@ -62,7 +62,7 @@ class User extends Authenticatable implements FilamentUser
         // the admin panel is then controlled by Shield policies.
         return match ($panel->getId()) {
             'admin' => $this->hasHzkRole(),
-            'portal' => $this->portalSections()->active()->exists() || $this->can('ViewAll:PortalSection'),
+            'portal' => $this->portalSections()->active()->exists() || $this->can('ViewAll:PortalSection') || $this->can('ManageAllMembers:PortalSection'),
             default => false,
         };
     }
