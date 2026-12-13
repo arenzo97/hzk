@@ -235,3 +235,11 @@ Our tables hold the data, as in the main doc's "Data ownership and external syst
 - The month grid's markup and CSS (in `portal.css`), and how the date editor opens (modal or inline).
 - How the candidate picker is built, as long as the ordering and labelling rules hold.
 - Whether the Rotas strip on the section page goes above or below the page cards. Default is below.
+
+## Revisions after owner testing (2026-12-13)
+
+- **Section page tabs:** **Rotas** and **{site name}** (the website page cards). Each shows only when it has content. The default is Rotas.
+- **Availability calendar:** only answerable rota dates are clickable. Other days are greyed out, and past or closed dates show a locked style. A hint line sits above the calendar.
+- **Member picker:** opens as a **pop-up** over the page, instead of a dropdown inside the table, so it's never clipped. It's split into **"Suggested for {role} ({tags})"** and **"Everyone else"**, each **alphabetical** with no ranking. Availability is shown as a badge.
+- **Role order:** drag the role **column headers** on the build table, which replaces the up/down buttons.
+- **New roles** get their suggested tags pre-filled from the role name (editable).

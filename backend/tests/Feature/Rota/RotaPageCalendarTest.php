@@ -253,3 +253,77 @@ it('rolls December over to January', function () {
         ->call('nextMonth')->assertSet('year', 2027)->assertSet('month', 1)
         ->call('previousMonth')->assertSet('year', 2026)->assertSet('month', 12);
 });
+
+function wireClicks(string $html): int
+{
+    return substr_count($html, 'wire:click="clickDay(');
+}
+
+function availabilityHtml($test, User $viewer): string
+{
+    return Livewire::actingAs($viewer)
+        ->test(RotaMonthGrid::class, ['rotaId' => $test->rota->id, 'mode' => 'availability'])
+        ->html();
+}
+
+it('renders clickable buttons only on answerable rota dates in availability mode', function () {
+    $this->rota->update(['availability_open' => true]);
+    $today = PortalTime::today();
+    $upcoming = $today->addDays(1)->month === $today->month ? [$today->addDays(1), $today->addDays(2)] : [$today, $today];
+    $upcoming = array_values(array_unique(array_map(fn ($d) => $d->format('Y-m-d'), $upcoming)));
+    foreach ($upcoming as $d) {
+        RotaDate::create(['rota_id' => $this->rota->id, 'date' => $d]);
+    }
+    $past = $today->subDays(1);
+    if ($past->month === $today->month) {
+        RotaDate::create(['rota_id' => $this->rota->id, 'date' => $past->format('Y-m-d')]);
+    }
+
+    $html = availabilityHtml($this, pageMember($this->section));
+
+    expect(wireClicks($html))->toBe(count($upcoming));
+    foreach ($upcoming as $d) {
+        expect($html)->toContain("clickDay('{$d}')");
+    }
+    expect($html)->toContain('Tap a highlighted date to set your availability');
+});
+
+it('locks past rota dates and shows their answer without a button', function () {
+    $this->rota->update(['availability_open' => true]);
+    $member = pageMember($this->section);
+    $past = PortalTime::today()->subDays(2);
+    $date = RotaDate::create(['rota_id' => $this->rota->id, 'date' => $past->format('Y-m-d')]);
+    Answer::create(['rota_date_id' => $date->id, 'user_id' => $member->id, 'status' => AvailabilityStatus::Available]);
+
+    $html = availabilityHtml($this, $member);
+
+    expect(wireClicks($html))->toBe(0)
+        ->and($html)->toContain('Past date')->toContain('Available')->toContain('is-locked');
+});
+
+it('makes every rota date non-interactive while collection is closed', function () {
+    $this->rota->update(['status' => 'published']);
+    $member = pageMember($this->section);
+    RotaDate::create(['rota_id' => $this->rota->id, 'date' => PortalTime::today()->format('Y-m-d')]);
+
+    $html = availabilityHtml($this, $member);
+
+    expect(wireClicks($html))->toBe(0)->and($html)->toContain('Collection closed')->toContain('is-locked');
+});
+
+it('makes nothing clickable for a viewer who is not a member', function () {
+    $this->rota->update(['availability_open' => true, 'status' => 'published']);
+    RotaDate::create(['rota_id' => $this->rota->id, 'date' => PortalTime::today()->format('Y-m-d')]);
+    $viewer = User::factory()->create();
+    Permission::findOrCreate('ViewAll:PortalSection', 'web');
+    $viewer->givePermissionTo('ViewAll:PortalSection');
+
+    expect(wireClicks(availabilityHtml($this, $viewer)))->toBe(0);
+});
+
+it('leaves dates mode clickable on every non-past day', function () {
+    $html = Livewire::actingAs(pageMember($this->section, PortalRole::Admin))
+        ->test(RotaMonthGrid::class, ['rotaId' => $this->rota->id, 'mode' => 'dates'])->html();
+
+    expect(wireClicks($html))->toBeGreaterThan(20)->and($html)->not->toContain('Tap a highlighted date');
+});

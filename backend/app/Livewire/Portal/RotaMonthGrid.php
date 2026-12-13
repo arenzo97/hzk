@@ -243,6 +243,8 @@ class RotaMonthGrid extends Component implements HasActions, HasSchemas
             'monthLabel' => CarbonImmutable::create($this->year, $this->month, 1)->format('F Y'),
             'answers' => $answers,
             'manager' => $this->canManage(),
+            'canAnswer' => $this->mode === 'availability' && $rota->availability_open
+                && $rota->section->members()->whereKey($this->user()->getKey())->exists(),
         ]);
     }
 }
