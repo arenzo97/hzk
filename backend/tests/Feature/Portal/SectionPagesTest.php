@@ -8,17 +8,45 @@ use App\Portal\Sections\SectionPages;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
-it('lists published pages with title and url in sort order', function () {
+it('returns published page models in sort order', function () {
     $section = PortalSection::factory()->create();
     $second = Page::factory()->create(['title' => 'Rota', 'slug' => 'rota']);
     $first = Page::factory()->create(['title' => 'Song list', 'slug' => 'song-list']);
     $section->pages()->attach($second, ['sort' => 2]);
     $section->pages()->attach($first, ['sort' => 1]);
 
-    expect(app(SectionPages::class)->visibleFor($section)->all())->toBe([
-        ['title' => 'Song list', 'url' => 'http://hzk.test/song-list'],
-        ['title' => 'Rota', 'url' => 'http://hzk.test/rota'],
-    ]);
+    $pages = app(SectionPages::class)->visibleFor($section);
+
+    expect($pages->every(fn ($page) => $page instanceof Page))->toBeTrue()
+        ->and($pages->pluck('title')->all())->toBe(['Song list', 'Rota'])
+        ->and(app(SectionPages::class)->urlFor($pages->first()))->toBe('http://hzk.test/song-list');
+});
+
+it('eager loads banner, assets and featured links', function () {
+    $section = PortalSection::factory()->create();
+    $section->pages()->attach(Page::factory()->create());
+
+    $page = app(SectionPages::class)->visibleFor($section)->first();
+
+    expect($page->relationLoaded('banner'))->toBeTrue()
+        ->and($page->relationLoaded('assets'))->toBeTrue()
+        ->and($page->relationLoaded('featuredLinks'))->toBeTrue();
+});
+
+it('runs the same number of queries for one page or three', function () {
+    $count = function (int $pages) {
+        $section = PortalSection::factory()->create();
+        foreach (Page::factory()->count($pages)->create() as $page) {
+            $section->pages()->attach($page);
+        }
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        app(SectionPages::class)->visibleFor($section);
+
+        return count(DB::getQueryLog());
+    };
+
+    expect($count(3))->toBe($count(1));
 });
 
 it('hides unpublished pages but keeps them attached', function () {

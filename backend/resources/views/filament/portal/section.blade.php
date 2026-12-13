@@ -6,15 +6,11 @@
     @php($websitePages = $this->websitePages())
 
     @if ($websitePages->isNotEmpty())
-        <x-filament::section heading="Website pages">
-            <ul class="portal-page-links">
-                @foreach ($websitePages as $websitePage)
-                    <li>
-                        <a href="{{ $websitePage['url'] }}" target="_blank" rel="noopener noreferrer">{{ $websitePage['title'] }} <span aria-hidden="true">↗</span></a>
-                    </li>
-                @endforeach
-            </ul>
-        </x-filament::section>
+        <div class="portal-page-grid">
+            @foreach ($websitePages as $websitePage)
+                @include('filament.portal.partials.page-card', ['page' => $websitePage])
+            @endforeach
+        </div>
     @else
         <x-filament::section>
             This application is under construction.

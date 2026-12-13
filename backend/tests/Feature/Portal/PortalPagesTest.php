@@ -293,7 +293,7 @@ it('lists linked website pages on a section page in order', function () {
 
     $this->actingAs(portalMember($section))->get(PORTAL_PAGES_URL.'/sections/'.$section->slug)
         ->assertOk()
-        ->assertSeeInOrder(['Website pages', 'Song list', 'Rota'])
+        ->assertSeeInOrder(['Song list', 'Rota'])
         ->assertSee('href="http://hzk.test/song-list"', false)
         ->assertSee('target="_blank"', false)
         ->assertSee('rel="noopener noreferrer"', false)
@@ -315,4 +315,121 @@ it('still 404s a non-member on a section with linked pages', function () {
     $section->pages()->attach(\App\Models\Page::factory()->create());
 
     $this->actingAs(portalMember(PortalSection::factory()->create()))->get(PORTAL_PAGES_URL.'/sections/'.$section->slug)->assertNotFound();
+});
+
+function sectionWithPages(array ...$pages): array
+{
+    $section = PortalSection::factory()->create();
+    $models = [];
+    foreach ($pages as $i => $attributes) {
+        $models[] = $page = \App\Models\Page::factory()->create($attributes);
+        $section->pages()->attach($page, ['sort' => $i + 1]);
+    }
+
+    return [$section, $models];
+}
+
+function viewSection(PortalSection $section)
+{
+    return test()->actingAs(portalMember($section))->get(PORTAL_PAGES_URL.'/sections/'.$section->slug);
+}
+
+it('shows one card per visible page in order', function () {
+    [$section] = sectionWithPages(['title' => 'Alpha Page'], ['title' => 'Beta Page']);
+
+    viewSection($section)->assertOk()
+        ->assertSeeInOrder(['Alpha Page', 'Beta Page'])
+        ->assertDontSee('This application is under construction.');
+});
+
+it('renders page content as html', function () {
+    [$section] = sectionWithPages(['content' => '<h2>Rota heading</h2><ul><li>Item one</li></ul>']);
+
+    viewSection($section)->assertOk()
+        ->assertSee('<h2>Rota heading</h2><ul><li>Item one</li></ul>', false)
+        ->assertSee('fi-prose', false);
+});
+
+it('shows the banner image', function () {
+    [$section, [$page]] = sectionWithPages(['title' => 'With banner']);
+    $banner = \App\Models\Asset::create([
+        'title' => 'Banner',
+        'file_path' => \Illuminate\Http\UploadedFile::fake()->image('b.jpg', 20, 20)->store('assets', 'public'),
+    ]);
+    $page->update(['banner_asset_id' => $banner->id]);
+
+    viewSection($section)->assertOk()->assertSee('src="'.$banner->url.'"', false);
+});
+
+it('shows attachments as download links', function () {
+    [$section, [$page]] = sectionWithPages([]);
+    $asset = \App\Models\Asset::create([
+        'title' => 'Song sheet',
+        'original_name' => 'songs.pdf',
+        'file_path' => \Illuminate\Http\UploadedFile::fake()->create('songs.pdf', 10, 'application/pdf')->store('assets', 'public'),
+    ]);
+    $page->assets()->attach($asset);
+
+    viewSection($section)->assertOk()
+        ->assertSee('href="'.$asset->url.'"', false)
+        ->assertSee('Song sheet');
+});
+
+it('shows featured links on a feature page', function () {
+    [$section, [$page]] = sectionWithPages(['type' => \App\Enums\PageTypesEnum::FEATURE]);
+    $page->featuredLinks()->create(['name' => 'give', 'label' => 'Give online', 'url' => 'https://give.example/now', 'icon' => 'heroicon-o-heart']);
+
+    viewSection($section)->assertOk()
+        ->assertSee('Give online')
+        ->assertSee('href="https://give.example/now"', false)
+        ->assertSee('<svg', false);
+});
+
+it('points a collection page to the full page on the website', function () {
+    [$section] = sectionWithPages(['type' => \App\Enums\PageTypesEnum::COLLECTION, 'slug' => 'articles', 'title' => 'Articles']);
+
+    viewSection($section)->assertOk()
+        ->assertSee('See the full page on the website')
+        ->assertSee('href="http://hzk.test/articles"', false);
+});
+
+it('does not show the full page line on a basic page', function () {
+    [$section] = sectionWithPages([]);
+
+    viewSection($section)->assertOk()->assertDontSee('See the full page on the website');
+});
+
+it('gives every card a safe view on website link', function () {
+    [$section] = sectionWithPages(['slug' => 'about']);
+
+    viewSection($section)->assertOk()
+        ->assertSee('View on website')
+        ->assertSee('href="http://hzk.test/about" target="_blank" rel="noopener noreferrer"', false);
+});
+
+it('shows the placeholder only when no pages are visible', function () {
+    [$section] = sectionWithPages(['published' => false]);
+
+    viewSection($section)->assertOk()->assertSee('This application is under construction.');
+});
+
+it('points site-relative featured links at the website', function () {
+    [$section, [$page]] = sectionWithPages(['type' => \App\Enums\PageTypesEnum::FEATURE]);
+    $page->featuredLinks()->create(['name' => 'a', 'label' => 'Events', 'url' => '/events', 'icon' => 'heroicon-o-heart']);
+    $page->featuredLinks()->create(['name' => 'b', 'label' => 'Elsewhere', 'url' => 'https://example.org/x', 'icon' => 'heroicon-o-heart']);
+
+    viewSection($section)->assertOk()
+        ->assertSee('href="http://hzk.test/events"', false)
+        ->assertSee('href="https://example.org/x"', false);
+});
+
+it('rewrites relative hrefs in content but leaves other markup alone', function () {
+    [$section] = sectionWithPages(['content' => '<p>café — ✓ <a href="/about">A</a> <a href=\'/giving\'>G</a> <a href="//cdn.example/x">C</a> <img src="/storage/pages/a.png"></p>']);
+
+    viewSection($section)->assertOk()
+        ->assertSee('href="http://hzk.test/about"', false)
+        ->assertSee("href='http://hzk.test/giving'", false)
+        ->assertSee('href="//cdn.example/x"', false)
+        ->assertSee('src="/storage/pages/a.png"', false)
+        ->assertSee('café — ✓', false);
 });

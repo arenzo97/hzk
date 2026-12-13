@@ -34,7 +34,71 @@
     height: 100%;
 }
 
-.portal-page-links {
+.portal-page-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+    align-items: start;
+}
+
+@media (min-width: 768px) {
+    .portal-page-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 1280px) {
+    .portal-page-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+.portal-page-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    border-radius: 0.75rem;
+    background: #fff;
+    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05), 0 0 0 1px rgb(0 0 0 / 0.06);
+}
+
+.dark .portal-page-card {
+    background: var(--gray-900);
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1);
+}
+
+.portal-page-card__banner {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 7;
+    object-fit: cover;
+}
+
+.portal-page-card__body {
+    display: grid;
+    gap: 1rem;
+    padding: 1.25rem;
+    overflow-wrap: anywhere;
+}
+
+.portal-page-card__title {
+    margin: 0;
+    font-family: 'Playfair Display', serif;
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+
+.portal-page-card__content {
+    overflow-x: auto;
+}
+
+.portal-page-card__content img {
+    max-width: 100%;
+    height: auto;
+}
+
+.portal-page-card__list {
     display: grid;
     gap: 0.5rem;
     list-style: none;
@@ -42,12 +106,42 @@
     padding: 0;
 }
 
-.portal-page-links a {
+.portal-page-card a {
     color: var(--primary-600);
     font-weight: 500;
 }
 
-.portal-page-links a:hover,
-.portal-page-links a:focus-visible {
+.dark .portal-page-card a {
+    color: var(--primary-400);
+}
+
+.portal-page-card a:hover,
+.portal-page-card a:focus-visible {
     text-decoration: underline;
+}
+
+.portal-page-card__featured a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.portal-page-card__icon svg {
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+.portal-page-card__full {
+    margin: 0;
+}
+
+.portal-page-card__footer {
+    margin-top: auto;
+    padding: 0.75rem 1.25rem;
+    font-size: 0.875rem;
+    border-top: 1px solid rgb(0 0 0 / 0.06);
+}
+
+.dark .portal-page-card__footer {
+    border-top-color: rgb(255 255 255 / 0.1);
 }

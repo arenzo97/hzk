@@ -47,10 +47,15 @@ class SectionPage extends Page
         return app(SectionDirectory::class)->findForUser($user, $this->sectionSlug);
     }
 
-    /** @return Collection<int, array{title: string, url: string}> */
+    /** @return Collection<int, \App\Models\Page> */
     public function websitePages(): Collection
     {
         return app(SectionPages::class)->visibleFor($this->section());
+    }
+
+    public function websiteUrl(\App\Models\Page $page): string
+    {
+        return app(SectionPages::class)->urlFor($page);
     }
 
     public function canManageMembers(): bool
