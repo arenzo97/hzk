@@ -126,3 +126,49 @@ it('offers only live top-level pages as linkable', function () {
     expect(app(SectionPages::class)->linkableQuery()->pluck('id')->sort()->values()->all())
         ->toBe(collect([$live->id, $collection->id])->sort()->values()->all());
 });
+
+it('eager loads embed and facebook page', function () {
+    $section = PortalSection::factory()->create();
+    $section->pages()->attach(Page::factory()->create());
+
+    $page = app(SectionPages::class)->visibleFor($section)->first();
+
+    expect($page->relationLoaded('embed'))->toBeTrue()->and($page->relationLoaded('facebookPage'))->toBeTrue();
+});
+
+it('returns latest live posts newest first, limited', function () {
+    $collection = Page::factory()->collection()->create();
+    $old = Page::factory()->entryOf($collection)->create(['published_at' => now()->subDays(3)]);
+    $new = Page::factory()->entryOf($collection)->create(['published_at' => now()->subDay()]);
+    Page::factory()->entryOf($collection)->draft()->create();
+    Page::factory()->entryOf($collection)->create(['published_at' => now()->addDay()]);
+
+    $posts = app(SectionPages::class)->latestPosts($collection);
+
+    expect($posts->pluck('id')->all())->toBe([$new->id, $old->id])
+        ->and($posts->first()->relationLoaded('banner'))->toBeTrue()
+        ->and($posts->first()->relationLoaded('author'))->toBeTrue()
+        ->and(app(SectionPages::class)->latestPosts($collection, 1))->toHaveCount(1);
+});
+
+it('finds only posts of a visible linked collection of the section', function () {
+    $section = PortalSection::factory()->create();
+    $collection = Page::factory()->collection()->create();
+    $section->pages()->attach($collection);
+    $post = Page::factory()->entryOf($collection)->create();
+
+    expect(app(SectionPages::class)->findPost($section, $post->id)->id)->toBe($post->id);
+
+    $collection->update(['published' => false]);
+    expect(fn () => app(SectionPages::class)->findPost($section, $post->id))
+        ->toThrow(\Symfony\Component\HttpKernel\Exception\NotFoundHttpException::class);
+});
+
+it('returns no facebook posts without a page and never throws', function () {
+    $service = app(SectionPages::class);
+    expect($service->facebookPostsFor(Page::factory()->create()))->toBe([]);
+
+    app()->bind(\App\Integrations\Facebook\FacebookPosts::class, fn () => throw new RuntimeException('boom'));
+    $page = Page::factory()->create(['facebook_page_id' => \App\Models\FacebookPage::factory()->create()->id]);
+    expect($service->facebookPostsFor($page->load('facebookPage')))->toBe([]);
+});

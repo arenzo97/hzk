@@ -9,7 +9,10 @@ use App\Models\User;
 use App\Portal\Sections\SectionDirectory;
 use App\Portal\Sections\SectionPages;
 use Illuminate\Support\Collection;
+use App\Models\Page as WebsitePage;
+use Filament\Actions\Action;
 use Filament\Pages\Page;
+use Filament\Support\Enums\Width;
 use Livewire\Attributes\Locked;
 use Filament\Panel;
 use Illuminate\Contracts\Support\Htmlable;
@@ -53,9 +56,35 @@ class SectionPage extends Page
         return app(SectionPages::class)->visibleFor($this->section());
     }
 
-    public function websiteUrl(\App\Models\Page $page): string
+    /** @return Collection<int, WebsitePage> */
+    public function postsOf(WebsitePage $collection): Collection
     {
-        return app(SectionPages::class)->urlFor($page);
+        return app(SectionPages::class)->latestPosts($collection);
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    public function facebookPostsOf(WebsitePage $page): array
+    {
+        return app(SectionPages::class)->facebookPostsFor($page);
+    }
+
+    private function post(array $arguments): WebsitePage
+    {
+        return app(SectionPages::class)->findPost($this->section(), (int) ($arguments['post'] ?? 0));
+    }
+
+    public function openPostAction(): Action
+    {
+        return Action::make('openPost')
+            ->modalWidth(Width::FiveExtraLarge)
+            ->slideOver(false)
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Close')
+            ->mountUsing(fn (array $arguments) => $this->post($arguments))
+            ->modalHeading(fn (array $arguments) => $this->post($arguments)->title)
+            ->modalContent(fn (array $arguments) => view('filament.portal.partials.post', [
+                'post' => $this->post($arguments),
+            ]));
     }
 
     public function canManageMembers(): bool

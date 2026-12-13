@@ -131,17 +131,121 @@
     height: 1.25rem;
 }
 
-.portal-page-card__full {
+
+
+
+.portal-page-card__embed iframe {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    border: 0;
+    border-radius: 0.5rem;
+}
+
+.portal-page-card__embed iframe[src*='youtube'],
+.portal-page-card__embed iframe[src*='youtu.be'],
+.portal-page-card__embed iframe[src*='vimeo'] {
+    height: auto;
+    aspect-ratio: 16 / 9;
+}
+
+.portal-page-card__subtitle {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.portal-page-card__empty {
+    margin: 0;
+    opacity: 0.7;
+}
+
+.portal-fbpost {
+    display: grid;
+    gap: 0.25rem;
+}
+
+.portal-fbpost img,
+.portal-posts__button img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-radius: 0.5rem;
+}
+
+.portal-fbpost p {
+    margin: 0;
+    white-space: pre-line;
+}
+
+.portal-fbpost time,
+.portal-posts__text time,
+.portal-post__meta {
+    font-size: 0.8125rem;
+    opacity: 0.7;
+}
+
+.portal-posts__button {
+    display: grid;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.5rem;
+    text-align: left;
+    border-radius: 0.5rem;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08);
+    cursor: pointer;
+}
+
+.dark .portal-posts__button {
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12);
+}
+
+.portal-posts__button:hover,
+.portal-posts__button:focus-visible {
+    background: rgb(0 0 0 / 0.04);
+}
+
+.dark .portal-posts__button:hover,
+.dark .portal-posts__button:focus-visible {
+    background: rgb(255 255 255 / 0.06);
+}
+
+.portal-posts__text {
+    display: grid;
+    gap: 0.25rem;
+}
+
+.portal-post {
+    display: grid;
+    gap: 1rem;
+    overflow-wrap: anywhere;
+}
+
+.portal-post__banner {
+    display: block;
+    width: 100%;
+    max-height: 24rem;
+    object-fit: cover;
+    border-radius: 0.5rem;
+}
+
+.portal-post__meta {
+    display: flex;
+    gap: 0.75rem;
     margin: 0;
 }
 
-.portal-page-card__footer {
-    margin-top: auto;
-    padding: 0.75rem 1.25rem;
-    font-size: 0.875rem;
-    border-top: 1px solid rgb(0 0 0 / 0.06);
+.portal-post__content img {
+    max-width: 100%;
+    height: auto;
 }
 
-.dark .portal-page-card__footer {
-    border-top-color: rgb(255 255 255 / 0.1);
+.portal-post a {
+    color: var(--primary-600);
+    text-decoration: underline;
+}
+
+.dark .portal-post a {
+    color: var(--primary-400);
 }

@@ -294,9 +294,6 @@ it('lists linked website pages on a section page in order', function () {
     $this->actingAs(portalMember($section))->get(PORTAL_PAGES_URL.'/sections/'.$section->slug)
         ->assertOk()
         ->assertSeeInOrder(['Song list', 'Rota'])
-        ->assertSee('href="http://hzk.test/song-list"', false)
-        ->assertSee('target="_blank"', false)
-        ->assertSee('rel="noopener noreferrer"', false)
         ->assertDontSee('This application is under construction.');
 });
 
@@ -385,28 +382,6 @@ it('shows featured links on a feature page', function () {
         ->assertSee('<svg', false);
 });
 
-it('points a collection page to the full page on the website', function () {
-    [$section] = sectionWithPages(['type' => \App\Enums\PageTypesEnum::COLLECTION, 'slug' => 'articles', 'title' => 'Articles']);
-
-    viewSection($section)->assertOk()
-        ->assertSee('See the full page on the website')
-        ->assertSee('href="http://hzk.test/articles"', false);
-});
-
-it('does not show the full page line on a basic page', function () {
-    [$section] = sectionWithPages([]);
-
-    viewSection($section)->assertOk()->assertDontSee('See the full page on the website');
-});
-
-it('gives every card a safe view on website link', function () {
-    [$section] = sectionWithPages(['slug' => 'about']);
-
-    viewSection($section)->assertOk()
-        ->assertSee('View on website')
-        ->assertSee('href="http://hzk.test/about" target="_blank" rel="noopener noreferrer"', false);
-});
-
 it('shows the placeholder only when no pages are visible', function () {
     [$section] = sectionWithPages(['published' => false]);
 
@@ -428,8 +403,179 @@ it('rewrites relative hrefs in content but leaves other markup alone', function 
 
     viewSection($section)->assertOk()
         ->assertSee('href="http://hzk.test/about"', false)
-        ->assertSee("href='http://hzk.test/giving'", false)
+        ->assertSee('href="http://hzk.test/giving"', false)
         ->assertSee('href="//cdn.example/x"', false)
         ->assertSee('src="/storage/pages/a.png"', false)
         ->assertSee('café — ✓', false);
+});
+
+function fakeFacebook(array $posts): void
+{
+    $row = \App\Models\Integration::for(\App\Integrations\Facebook\FacebookIntegration::KEY);
+    $row->settings = ['app_id' => '111', 'config_id' => '222'];
+    $row->credentials = ['app_secret' => 'secret', 'business_token' => 'business'];
+    $row->enabled = true;
+    $row->save();
+    \Illuminate\Support\Facades\Cache::flush();
+    \Illuminate\Support\Facades\Http::swap(new \Illuminate\Http\Client\Factory);
+    \Illuminate\Support\Facades\Http::fake(['graph.facebook.com/*' => $posts === []
+        ? \Illuminate\Support\Facades\Http::response(['error' => ['message' => 'down']], 500)
+        : \Illuminate\Support\Facades\Http::response(['data' => $posts])]);
+}
+
+function collectionWithPosts(PortalSection $section = null, int $count = 2): array
+{
+    $section ??= PortalSection::factory()->create();
+    $collection = \App\Models\Page::factory()->collection()->create(['title' => 'Articles', 'slug' => 'articles']);
+    $section->pages()->attach($collection);
+    $posts = [];
+    for ($i = 1; $i <= $count; $i++) {
+        $posts[] = \App\Models\Page::factory()->entryOf($collection)->create([
+            'title' => "Post number $i",
+            'content' => "<p>Body of post $i</p>",
+            'published_at' => now()->subDays($count - $i + 1),
+        ]);
+    }
+
+    return [$section, $collection, $posts];
+}
+
+it('shows the embed code in the card', function () {
+    $embed = \App\Models\Embed::create(['title' => 'Video', 'code' => '<iframe src="https://player.example/v1" title="vid"></iframe>']);
+    [$section] = sectionWithPages(['embed_id' => $embed->id]);
+
+    viewSection($section)->assertOk()->assertSee('<iframe src="https://player.example/v1" title="vid"></iframe>', false);
+});
+
+it('shows facebook posts in the card', function () {
+    fakeFacebook([[
+        'id' => 'p1', 'message' => 'Hello from the fellowship', 'created_time' => '2026-12-01T10:00:00+0000',
+        'permalink_url' => 'https://facebook.com/p1',
+    ]]);
+    $fb = \App\Models\FacebookPage::factory()->create(['name' => 'Our Page']);
+    [$section] = sectionWithPages(['facebook_page_id' => $fb->id]);
+
+    viewSection($section)->assertOk()->assertSee('Hello from the fellowship')->assertSee('Latest from Our Page');
+});
+
+it('renders the card without facebook posts when the service fails', function () {
+    fakeFacebook([]);
+    $fb = \App\Models\FacebookPage::factory()->create();
+    [$section] = sectionWithPages(['title' => 'Still here', 'facebook_page_id' => $fb->id]);
+
+    viewSection($section)->assertOk()->assertSee('Still here')->assertDontSee('Latest from');
+
+    app()->bind(\App\Integrations\Facebook\FacebookPosts::class, fn () => throw new RuntimeException('boom'));
+    viewSection($section)->assertOk()->assertSee('Still here');
+});
+
+it('lists the 12 newest live posts of a collection', function () {
+    [$section, $collection] = collectionWithPosts(null, 0);
+    foreach (range(1, 14) as $i) {
+        \App\Models\Page::factory()->entryOf($collection)->create(['title' => "Live post $i", 'published_at' => now()->subDays(20 - $i)]);
+    }
+    \App\Models\Page::factory()->entryOf($collection)->draft()->create(['title' => 'Draft post']);
+    \App\Models\Page::factory()->entryOf($collection)->create(['title' => 'Future post', 'published_at' => now()->addDay()]);
+
+    $response = viewSection($section)->assertOk();
+    $response->assertSee('Live post 14')->assertSee('Live post 3')
+        ->assertDontSee('Live post 2<', false)
+        ->assertDontSee('Draft post')->assertDontSee('Future post');
+    expect(substr_count($response->getContent(), 'data-portal-post'))->toBe(12);
+});
+
+it('shows no website links', function () {
+    [$section] = collectionWithPosts();
+
+    viewSection($section)->assertOk()
+        ->assertDontSee('View on website')
+        ->assertDontSee('See the full page')
+        ->assertDontSee('href="http://hzk.test/articles', false);
+});
+
+it('opens a post in the modal', function () {
+    [$section, , [$post]] = collectionWithPosts(null, 1);
+    $this->actingAs(portalMember($section));
+
+    Livewire::test(\App\Filament\Portal\Pages\SectionPage::class, ['slug' => $section->slug])
+        ->mountAction('openPost', ['post' => $post->id])
+        ->assertSee('Post number 1')
+        ->assertSee('Body of post 1');
+});
+
+it('refuses to open a post it should not show', function (Closure $make) {
+    [$section] = collectionWithPosts(null, 0);
+    $post = $make($section);
+    $this->actingAs(portalMember($section));
+
+    $html = '';
+    try {
+        $html = Livewire::test(\App\Filament\Portal\Pages\SectionPage::class, ['slug' => $section->slug])
+            ->mountAction('openPost', ['post' => $post->id])->html();
+    } catch (Throwable $e) {
+        expect($e)->toBeInstanceOf(\Symfony\Component\HttpKernel\Exception\NotFoundHttpException::class);
+    }
+    expect($html)->not->toContain('Secret body');
+})->with([
+    'unlinked collection' => fn () => \App\Models\Page::factory()->entryOf(\App\Models\Page::factory()->collection()->create())->create(['content' => 'Secret body']),
+    'draft post' => fn ($section) => \App\Models\Page::factory()->entryOf($section->pages()->first() ?? tap(\App\Models\Page::factory()->collection()->create(), fn ($c) => $section->pages()->attach($c)))->draft()->create(['content' => 'Secret body']),
+    'other section' => fn () => \App\Models\Page::factory()->entryOf(tap(\App\Models\Page::factory()->collection()->create(), fn ($c) => PortalSection::factory()->create()->pages()->attach($c)))->create(['content' => 'Secret body']),
+    'basic page' => fn ($section) => tap(\App\Models\Page::factory()->create(['content' => 'Secret body']), fn ($p) => $section->pages()->attach($p)),
+]);
+
+function embedSection(string $code): PortalSection
+{
+    $embed = \App\Models\Embed::create(['title' => 'E', 'code' => $code]);
+
+    return sectionWithPages(['embed_id' => $embed->id])[0];
+}
+
+it('keeps a https iframe embed', function () {
+    viewSection(embedSection('<iframe src="https://www.youtube.com/embed/abc" title="Vid" width="560" height="315" allowfullscreen></iframe>'))
+        ->assertOk()->assertSee('<iframe src="https://www.youtube.com/embed/abc"', false)->assertSee('title="Vid"', false);
+});
+
+it('drops scripts, bad iframes and handlers from an embed', function () {
+    $code = '<script>alert(1)</script><iframe src="https://ok.example/p" onload="alert(2)"></iframe>'
+        .'<iframe src="javascript:alert(3)"></iframe><iframe src="http://plain.example/x"></iframe><iframe src="data:text/html,hi"></iframe><div>stray</div>';
+
+    $html = viewSection(embedSection($code))->assertOk()->getContent();
+
+    expect($html)->toContain('src="https://ok.example/p"')
+        ->not->toContain('alert(1)')->not->toContain('onload')->not->toContain('javascript:alert(3)')
+        ->not->toContain('plain.example')->not->toContain('data:text/html')->not->toContain('stray');
+});
+
+it('renders nothing for an embed with no safe iframe', function () {
+    viewSection(embedSection('<script>alert(1)</script>'))->assertOk()->assertDontSee('portal-page-card__embed', false)->assertDontSee('alert(1)');
+});
+
+it('sanitises page content but keeps normal formatting', function () {
+    [$section] = sectionWithPages(['content' => '<h2>Head</h2><ul><li>One</li></ul><a href="https://x.example/a">L</a><img src="https://x.example/i.png"><script>alert(1)</script><img src="x" onerror="alert(2)">']);
+
+    $html = viewSection($section)->assertOk()->getContent();
+
+    expect($html)->toContain('<h2>Head</h2>')->toContain('<ul><li>One</li></ul>')->toContain('href="https://x.example/a"')
+        ->toContain('src="https://x.example/i.png"')->not->toContain('alert(1)')->not->toContain('onerror');
+});
+
+it('sanitises post content in the modal', function () {
+    [$section, , [$post]] = collectionWithPosts(null, 1);
+    $post->update(['content' => '<h2>Post head</h2><script src="https://evil.example/x.js"></script><img src="x" onerror="alert(2)">']);
+    $this->actingAs(portalMember($section));
+
+    Livewire::test(\App\Filament\Portal\Pages\SectionPage::class, ['slug' => $section->slug])
+        ->mountAction('openPost', ['post' => $post->id])
+        ->assertSee('Post head')
+        ->assertDontSee('evil.example')
+        ->assertDontSee('onerror');
+});
+
+it('falls back to the sanitised content when the href rewrite fails', function () {
+    $page = \App\Models\Page::factory()->create(['content' => '<p>Kept text <a href="/a">A</a></p>'.str_repeat('x', 5000)]);
+    $old = ini_set('pcre.backtrack_limit', '10');
+    $html = app(\App\Portal\Sections\SectionPages::class)->contentHtml($page);
+    ini_set('pcre.backtrack_limit', $old);
+
+    expect($html)->toContain('Kept text');
 });

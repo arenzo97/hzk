@@ -70,7 +70,7 @@ Display approaches (revision):
 
 - Attach, detach and reorder in admin. A role without `Update:PortalSection` can't do any of them.
 - Only published pages can be attached.
-- The section page shows one card per visible page in order: title, content HTML, attachments, and featured links on a Feature page. A Collection page shows the "View on website" link, with the correct URL (including the homepage `/`).
+- The section page shows one card per visible page in order: title, content HTML, attachments, and featured links on a Feature page. A Collection page lists its latest posts and opens each in a pop-up, with no links to the website. Embeds are reduced to https iframes and page and post content is sanitised.
 - An unpublished page is hidden. A deleted page is removed.
 - The placeholder shows only when there are no visible pages.
 - A non-member still gets a 404.
