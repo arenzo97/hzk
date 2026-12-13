@@ -145,7 +145,7 @@ it('adds, renames and removes roles', function () {
     $drums = $this->rota->roles()->where('name', 'Drums')->first();
     expect($drums->suggested_tags)->toBe(['drums', 'percussion']);
 
-    $grid->set('roleNames.'.$drums->id, 'Kit')->set('roleTags.'.$drums->id, 'kit')->call('saveRole', $drums->id);
+    $grid->call('editRole', $drums->id)->set('roleNames.'.$drums->id, 'Kit')->set('roleTags.'.$drums->id, 'kit')->call('saveRole', $drums->id);
     expect($drums->fresh()->name)->toBe('Kit')->and($drums->fresh()->suggested_tags)->toBe(['kit']);
 
     $grid->call('removeRole', $drums->id);
@@ -316,7 +316,7 @@ it('resyncs the roles editor from the database but keeps locally edited names', 
     $other = RotaRole::factory()->for($this->rota)->create(['name' => 'Keys', 'sort' => 2, 'suggested_tags' => []]);
     $grid = ($this->grid)();
 
-    $grid->set('roleNames.'.$this->role->id, 'My edit');
+    $grid->call('editRole', $this->role->id)->set('roleNames.'.$this->role->id, 'My edit');
     $this->role->update(['name' => 'Changed elsewhere']);
     $other->update(['name' => 'Piano']);
     $added = RotaRole::factory()->for($this->rota)->create(['name' => 'Added', 'sort' => 3]);
@@ -395,4 +395,83 @@ it('renders roles, calendar and rota as separate cards, roles and calendar shari
         ->and(substr_count($html, 'portal-build__top'))->toBe(1)
         ->and(strpos($html, 'portal-build__top'))->toBeLessThan($roles)
         ->and(strpos($html, '</table>'))->toBeGreaterThan($rota);
+});
+
+it('renders roles read-only by default with edit and remove buttons', function () {
+    ($this->grid)()
+        ->assertSet('editingRoleId', null)
+        ->assertSee('Lead')
+        ->assertSee('vocals')
+        ->assertSeeHtml('Edit Lead')
+        ->assertDontSeeHtml('wire:model="roleNames.'.$this->role->id.'"')
+        ->assertDontSeeHtml('wire:model="roleTags.'.$this->role->id.'"');
+});
+
+it('opens exactly one role row for editing', function () {
+    $other = RotaRole::factory()->for($this->rota)->create(['name' => 'Keys', 'sort' => 2]);
+
+    ($this->grid)()
+        ->call('editRole', $this->role->id)
+        ->assertSet('editingRoleId', $this->role->id)
+        ->assertSeeHtml('wire:model="roleNames.'.$this->role->id.'"')
+        ->assertDontSeeHtml('wire:model="roleNames.'.$other->id.'"')
+        ->call('editRole', $other->id)
+        ->assertSet('editingRoleId', $other->id)
+        ->assertSeeHtml('wire:model="roleNames.'.$other->id.'"')
+        ->assertDontSeeHtml('wire:model="roleNames.'.$this->role->id.'"');
+});
+
+it('returns 404 when editing a foreign role', function () {
+    $other = RotaRole::factory()->for(Rota::factory()->for($this->section, 'section'))->create(['name' => 'Other']);
+
+    ($this->grid)()->call('editRole', $other->id)->assertNotFound();
+});
+
+it('returns 403 when a demoted manager edits a role', function () {
+    $grid = ($this->grid)();
+    $this->admin->portalSections()->updateExistingPivot($this->section->id, ['role' => PortalRole::Member->value]);
+    $this->rota->update(['status' => 'published']);
+
+    $grid->call('editRole', $this->role->id)->assertForbidden();
+});
+
+it('exits edit mode on save and persists normalised tags', function () {
+    ($this->grid)()
+        ->call('editRole', $this->role->id)
+        ->set('roleNames.'.$this->role->id, 'Singer')
+        ->set('roleTags.'.$this->role->id, ' Vocals, ALTO ')
+        ->call('saveRole', $this->role->id)
+        ->assertSet('editingRoleId', null);
+
+    expect($this->role->fresh()->name)->toBe('Singer')->and($this->role->fresh()->suggested_tags)->toBe(['vocals', 'alto']);
+});
+
+it('keeps edit mode open when saving a blank name', function () {
+    ($this->grid)()
+        ->call('editRole', $this->role->id)
+        ->set('roleNames.'.$this->role->id, ' ')
+        ->call('saveRole', $this->role->id)
+        ->assertSet('editingRoleId', $this->role->id);
+});
+
+it('discards changes on cancel', function () {
+    ($this->grid)()
+        ->call('editRole', $this->role->id)
+        ->set('roleNames.'.$this->role->id, 'Nope')
+        ->call('cancelEdit')
+        ->assertSet('editingRoleId', null)
+        ->assertSet('roleNames.'.$this->role->id, 'Lead')
+        ->assertSet('roleTags.'.$this->role->id, 'vocals');
+
+    expect($this->role->fresh()->name)->toBe('Lead');
+});
+
+it('shows the empty state when there are no roles', function () {
+    $this->role->delete();
+
+    ($this->grid)()->assertSee('No roles — the rota will have a single People column.');
+});
+
+it('leaves edit mode when the edited role is removed', function () {
+    ($this->grid)()->call('editRole', $this->role->id)->call('removeRole', $this->role->id)->assertSet('editingRoleId', null);
 });

@@ -42,6 +42,10 @@ class RotaBuildGrid extends Component
     #[Locked]
     public ?string $month = null;
 
+    /** The role row open for editing; only one at a time. */
+    #[Locked]
+    public ?int $editingRoleId = null;
+
     public string $newRoleName = '';
 
     public string $newRoleTags = '';
@@ -240,6 +244,29 @@ class RotaBuildGrid extends Component
         $this->loadRoles($rota);
     }
 
+    public function editRole(int $roleId): void
+    {
+        $rota = $this->requireManager();
+        $role = $this->role($rota, $roleId);
+
+        unset($this->dirty['n'.$roleId], $this->dirty['t'.$roleId]);
+        $this->roleNames[$roleId] = $role->name;
+        $this->roleTags[$roleId] = implode(', ', $role->suggested_tags ?? []);
+        $this->editingRoleId = $roleId;
+    }
+
+    public function cancelEdit(): void
+    {
+        $rota = $this->requireManager();
+
+        if ($this->editingRoleId !== null) {
+            unset($this->dirty['n'.$this->editingRoleId], $this->dirty['t'.$this->editingRoleId]);
+        }
+
+        $this->editingRoleId = null;
+        $this->syncRoles($rota);
+    }
+
     public function saveRole(int $roleId): void
     {
         $rota = $this->requireManager();
@@ -254,6 +281,11 @@ class RotaBuildGrid extends Component
 
         app(RotaBuilder::class)->updateRole($role, mb_substr($name, 0, 120), $this->splitTags($this->roleTags[$roleId] ?? ''));
         unset($this->dirty['n'.$roleId], $this->dirty['t'.$roleId]);
+
+        if ($this->editingRoleId === $roleId) {
+            $this->editingRoleId = null;
+        }
+
         $this->syncRoles($rota);
     }
 
@@ -276,6 +308,11 @@ class RotaBuildGrid extends Component
         $rota = $this->requireManager();
 
         app(RotaBuilder::class)->removeRole($this->role($rota, $roleId));
+
+        if ($this->editingRoleId === $roleId) {
+            $this->editingRoleId = null;
+        }
+
         $this->loadRoles($rota);
     }
 
@@ -296,6 +333,10 @@ class RotaBuildGrid extends Component
         }
 
         $this->syncRoles($rota);
+
+        if ($this->editingRoleId !== null && ! $roles->contains('id', $this->editingRoleId)) {
+            $this->editingRoleId = null;
+        }
 
         if ($this->month === null) {
             $upcoming = $dates->first(fn ($d) => $d->date->format('Y-m-d') >= $today) ?? $dates->last();

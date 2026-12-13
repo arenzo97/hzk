@@ -1,18 +1,48 @@
 <div class="portal-build" x-data="{ dragging: false, t: null, init() { this.t = setInterval(() => { if (! this.dragging && ! document.hidden && ! $wire.openCell) $wire.$refresh() }, 5000) }, destroy() { clearInterval(this.t) } }">
     <div class="portal-build__top">
     <x-filament::section heading="Roles" class="portal-build__roles">
-        @foreach ($roles as $role)
-            <div class="portal-build__role" wire:key="role-{{ $role->id }}">
-                <input type="text" maxlength="120" wire:model="roleNames.{{ $role->id }}" aria-label="Role name">
-                <input type="text" wire:model="roleTags.{{ $role->id }}" placeholder="Suggested tags, comma separated" aria-label="Suggested tags">
-                <button type="button" wire:click="saveRole({{ $role->id }})">Save</button>
-                <button type="button" wire:click="removeRole({{ $role->id }})" wire:confirm="Remove this role? Its assignments will be removed too.">Remove</button>
-            </div>
-        @endforeach
-        <form class="portal-build__role" wire:submit="addRole" x-data="{ tagsEdited: false }" x-on:submit="tagsEdited = false">
-            <input type="text" maxlength="120" wire:model="newRoleName" x-on:input="if (! tagsEdited) { $wire.newRoleTags = $event.target.value.trim().toLowerCase() }" placeholder="New role" aria-label="New role name">
-            <input type="text" wire:model="newRoleTags" x-on:input="tagsEdited = true" placeholder="Suggested tags, comma separated" aria-label="New role tags">
-            <button type="submit">Add role</button>
+        <ul class="portal-roles">
+            @forelse ($roles as $role)
+                <li class="portal-roles__row" wire:key="role-{{ $role->id }}">
+                    @if ($editingRoleId === $role->id)
+                        <form class="portal-roles__edit" wire:submit="saveRole({{ $role->id }})">
+                            <x-filament::input.wrapper>
+                                <x-filament::input type="text" maxlength="120" wire:model="roleNames.{{ $role->id }}" aria-label="Role name" />
+                            </x-filament::input.wrapper>
+                            <x-filament::input.wrapper>
+                                <x-filament::input type="text" wire:model="roleTags.{{ $role->id }}" placeholder="Suggested tags, comma separated" aria-label="Suggested tags" />
+                            </x-filament::input.wrapper>
+                            <div class="portal-roles__actions">
+                                <x-filament::button type="submit" size="sm">Save</x-filament::button>
+                                <x-filament::link tag="button" type="button" color="gray" size="sm" wire:click="cancelEdit">Cancel</x-filament::link>
+                            </div>
+                        </form>
+                    @else
+                        <div class="portal-roles__summary">
+                            <span class="portal-roles__name">{{ $role->name }}</span>
+                            @foreach ($role->suggested_tags ?? [] as $tag)
+                                <x-filament::badge size="sm" color="gray">{{ $tag }}</x-filament::badge>
+                            @endforeach
+                        </div>
+                        <div class="portal-roles__actions">
+                            <x-filament::icon-button icon="heroicon-m-pencil-square" label="Edit {{ $role->name }}" wire:click="editRole({{ $role->id }})" />
+                            <x-filament::icon-button icon="heroicon-m-trash" color="danger" label="Remove {{ $role->name }}" wire:click="removeRole({{ $role->id }})" wire:confirm="Remove this role? Its assignments will be removed too." />
+                        </div>
+                    @endif
+                </li>
+            @empty
+                <li class="portal-roles__empty">No roles — the rota will have a single People column.</li>
+            @endforelse
+        </ul>
+        <form class="portal-roles__add" wire:submit="addRole" x-data="{ tagsEdited: false }" x-on:submit="tagsEdited = false">
+            <p class="portal-roles__label">Add a role</p>
+            <x-filament::input.wrapper>
+                <x-filament::input type="text" maxlength="120" wire:model="newRoleName" x-on:input="if (! tagsEdited) { $wire.newRoleTags = $event.target.value.trim().toLowerCase() }" placeholder="Role name" aria-label="New role name" />
+            </x-filament::input.wrapper>
+            <x-filament::input.wrapper>
+                <x-filament::input type="text" wire:model="newRoleTags" x-on:input="tagsEdited = true" placeholder="Suggested tags, comma separated" aria-label="New role tags" />
+            </x-filament::input.wrapper>
+            <div><x-filament::button type="submit" size="sm">Add role</x-filament::button></div>
         </form>
     </x-filament::section>
 

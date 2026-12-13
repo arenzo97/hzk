@@ -339,9 +339,18 @@
 .portal-build { display: flex; flex-direction: column; gap: 1.5rem; }
 .portal-build__top { display: grid; grid-template-columns: 1fr; gap: 1.5rem; align-items: start; }
 @media (min-width: 768px) { .portal-build__top { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.portal-build__role { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
-.portal-build__role input { border: 1px solid rgb(0 0 0 / 0.2); border-radius: 0.375rem; padding: 0.3rem 0.5rem; }
-.portal-build__role button { border: 1px solid rgb(0 0 0 / 0.2); border-radius: 0.375rem; padding: 0.3rem 0.6rem; cursor: pointer; }
+.portal-roles { list-style: none; margin: 0; padding: 0; }
+.portal-roles__row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.5rem 0; border-bottom: 1px solid rgb(0 0 0 / 0.1); }
+.portal-roles__summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; min-width: 0; }
+.portal-roles__name { font-weight: 600; }
+.portal-roles__actions { display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; }
+.portal-roles__edit { display: flex; flex-direction: column; gap: 0.5rem; width: 100%; }
+.portal-roles__empty { padding: 0.5rem 0; color: rgb(0 0 0 / 0.55); font-size: 0.875rem; }
+.portal-roles__add { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid rgb(0 0 0 / 0.15); }
+.portal-roles__label { margin: 0; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: rgb(0 0 0 / 0.6); }
+.dark .portal-roles__row { border-bottom-color: rgb(255 255 255 / 0.1); }
+.dark .portal-roles__add { border-top-color: rgb(255 255 255 / 0.15); }
+.dark .portal-roles__empty, .dark .portal-roles__label { color: rgb(255 255 255 / 0.6); }
 .portal-build__scroll { overflow-x: auto; }
 .portal-build__table { border-collapse: collapse; width: 100%; font-size: 0.875rem; }
 .portal-build__table th, .portal-build__table td { border: 1px solid rgb(0 0 0 / 0.12); padding: 0.4rem 0.6rem; text-align: left; vertical-align: top; min-width: 9rem; }
@@ -387,8 +396,8 @@
 
 .dark .portal-minical__day button:hover { background: rgb(255 255 255 / 0.1); }
 .dark .portal-build__complete { border-color: rgb(255 255 255 / 0.2); }
+.dark .portal-build__table th, .dark .portal-build__table td { border-color: rgb(255 255 255 / 0.15); }
 .dark .portal-build__table tr.is-highlighted th, .dark .portal-build__table tr.is-highlighted td { background: rgb(250 204 21 / 0.25); }
-.dark .portal-build__table th, .dark .portal-build__table td, .dark .portal-build__role input, .dark .portal-build__role button { border-color: rgb(255 255 255 / 0.15); }
 .dark .portal-build__role input { background: transparent; color: inherit; }
 .dark .portal-build__add { color: rgb(255 255 255 / 0.7); }
 .dark .portal-build__panel { background: #1f2937; color: #f3f4f6; }
