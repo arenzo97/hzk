@@ -107,6 +107,15 @@ class SectionMembersPage extends Page implements HasActions, HasSchemas, HasTabl
                         $members->changeRole($this->section(), $record, PortalRole::from($data['role']), auth()->user(), $this->asHzkAdmin());
                         Notification::make()->success()->title('Role updated')->send();
                     })),
+                Action::make('editTags')
+                    ->label('Edit tags')
+                    ->icon('heroicon-o-tag')
+                    ->schema([SectionMemberFields::tagsInput()])
+                    ->fillForm(fn (User $record): array => ['tags' => $record->pivot?->tags ?? []])
+                    ->action(fn (User $record, array $data) => $this->attempt(function () use ($members, $record, $data): void {
+                        $members->setTags($this->section(), $record, $data['tags'] ?? []);
+                        Notification::make()->success()->title('Tags updated')->send();
+                    })),
                 Action::make('resendInvite')
                     ->label('Resend invite')
                     ->icon('heroicon-o-envelope')

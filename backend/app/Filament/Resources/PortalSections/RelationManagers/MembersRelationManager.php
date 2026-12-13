@@ -73,6 +73,16 @@ class MembersRelationManager extends RelationManager
                         $members->changeRole($this->getOwnerRecord(), $record, PortalRole::from($data['role']), auth()->user(), asHzkAdmin: true);
                         Notification::make()->success()->title('Role updated')->send();
                     }),
+                Action::make('editTags')
+                    ->label('Edit tags')
+                    ->icon('heroicon-o-tag')
+                    ->authorize(fn (): bool => self::canManage())
+                    ->schema([SectionMemberFields::tagsInput()])
+                    ->fillForm(fn (User $record): array => ['tags' => $record->pivot?->tags ?? []])
+                    ->action(function (User $record, array $data) use ($members): void {
+                        $members->setTags($this->getOwnerRecord(), $record, $data['tags'] ?? []);
+                        Notification::make()->success()->title('Tags updated')->send();
+                    }),
                 Action::make('resendInvite')
                     ->label('Resend invite')
                     ->icon('heroicon-o-envelope')

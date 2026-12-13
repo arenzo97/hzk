@@ -1,0 +1,108 @@
+<?php
+
+use App\Enums\PortalRole;
+use App\Filament\Portal\Pages\SectionMembersPage;
+use App\Filament\Resources\PortalSections\Pages\EditPortalSection;
+use App\Filament\Resources\PortalSections\RelationManagers\MembersRelationManager;
+use App\Models\PortalSection;
+use App\Models\User;
+use App\Portal\Sections\SectionMembers;
+use Filament\Facades\Filament;
+use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+
+function tagsMember(PortalSection $section, PortalRole $role = PortalRole::Member): User
+{
+    $user = User::factory()->create();
+    $section->members()->attach($user, ['role' => $role->value]);
+
+    return $user;
+}
+
+function tagsOf(PortalSection $section, User $user): array
+{
+    return $section->members()->whereKey($user->id)->first()->pivot->tags;
+}
+
+it('normalises tags on setTags and stores them', function () {
+    $section = PortalSection::factory()->create();
+    $member = tagsMember($section);
+
+    $result = app(SectionMembers::class)->setTags($section, $member, [' Keys', 'keys', 'Vocals ', '']);
+
+    expect($result)->toBe(['keys', 'vocals']);
+    expect(tagsOf($section, $member))->toBe(['keys', 'vocals']);
+});
+
+it('lets a portal admin edit tags and shows them in the table', function () {
+    Filament::setCurrentPanel('portal');
+    $section = PortalSection::factory()->create();
+    $admin = tagsMember($section, PortalRole::Admin);
+    $member = tagsMember($section);
+    $this->actingAs($admin);
+
+    Livewire::test(SectionMembersPage::class, ['slug' => $section->slug])
+        ->callTableAction('editTags', $member, data: ['tags' => ['Keys', 'keys', 'Vocals']])
+        ->assertHasNoTableActionErrors()
+        ->assertSee('vocals');
+
+    expect(tagsOf($section, $member))->toBe(['keys', 'vocals']);
+});
+
+it('refuses an ordinary member the members page and so the tags action', function () {
+    Filament::setCurrentPanel('portal');
+    $section = PortalSection::factory()->create();
+    $ordinary = tagsMember($section);
+    $other = tagsMember($section);
+    $this->actingAs($ordinary);
+
+    $refused = null;
+    try {
+        Livewire::test(SectionMembersPage::class, ['slug' => $section->slug])
+            ->callTableAction('editTags', $other, data: ['tags' => ['keys']]);
+    } catch (Throwable $e) {
+        $refused = $e;
+    }
+
+    expect($refused)->not->toBeNull();
+    expect(tagsOf($section, $other))->toBe([]);
+});
+
+it('lets an admin with Update edit tags and shows them in admin', function () {
+    Filament::setCurrentPanel('admin');
+    $role = Role::firstOrCreate(['name' => 'tags-editor', 'guard_name' => 'web']);
+    $role->givePermissionTo(Permission::firstOrCreate(['name' => 'Update:PortalSection', 'guard_name' => 'web']));
+    $role->givePermissionTo(Permission::firstOrCreate(['name' => 'ViewAny:PortalSection', 'guard_name' => 'web']));
+    $role->givePermissionTo(Permission::firstOrCreate(['name' => 'View:PortalSection', 'guard_name' => 'web']));
+    $this->actingAs(User::factory()->create()->assignRole($role));
+    $section = PortalSection::factory()->create();
+    $member = tagsMember($section);
+
+    Livewire::test(MembersRelationManager::class, ['ownerRecord' => $section, 'pageClass' => EditPortalSection::class])
+        ->callTableAction('editTags', $member, data: ['tags' => ['Drums ']])
+        ->assertHasNoTableActionErrors()
+        ->assertSee('drums');
+
+    expect(tagsOf($section, $member))->toBe(['drums']);
+});
+
+it('hides the tags action in admin without Update', function () {
+    Filament::setCurrentPanel('admin');
+    $role = Role::firstOrCreate(['name' => 'tags-viewer', 'guard_name' => 'web']);
+    $role->givePermissionTo(Permission::firstOrCreate(['name' => 'View:PortalSection', 'guard_name' => 'web']));
+    $this->actingAs(User::factory()->create()->assignRole($role));
+    $section = PortalSection::factory()->create();
+    $member = tagsMember($section);
+
+    $refused = null;
+    try {
+        Livewire::test(MembersRelationManager::class, ['ownerRecord' => $section, 'pageClass' => EditPortalSection::class])
+            ->callTableAction('editTags', $member, data: ['tags' => ['x']]);
+    } catch (Throwable $e) {
+        $refused = $e;
+    }
+
+    expect($refused)->not->toBeNull();
+    expect(tagsOf($section, $member))->toBe([]);
+});
