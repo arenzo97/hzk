@@ -6,6 +6,7 @@ namespace App\Filament\Portal\Pages;
 
 use App\Models\PortalSection;
 use App\Models\User;
+use App\Portal\Rotas\RotaDirectory;
 use App\Portal\Sections\SectionDirectory;
 use App\Portal\Sections\SectionPages;
 use Illuminate\Support\Collection;
@@ -96,6 +97,11 @@ class SectionPage extends Page
                 ->icon('heroicon-o-users')
                 ->url(fn (): string => $this->membersUrl())
                 ->visible(fn (): bool => $this->canManageMembers()),
+            Action::make('rotas')
+                ->label('Rotas')
+                ->icon('heroicon-o-calendar-days')
+                ->url(fn (): string => $this->rotasUrl())
+                ->visible(fn (): bool => $this->canManageRotas() || $this->visibleRotas()->isNotEmpty()),
         ];
     }
 
@@ -110,5 +116,27 @@ class SectionPage extends Page
     public function membersUrl(): string
     {
         return SectionMembersPage::getUrl(['slug' => $this->sectionSlug]);
+    }
+
+    public function canManageRotas(): bool
+    {
+        /** @var User $user */
+        $user = auth()->user();
+
+        return app(SectionDirectory::class)->canManageRotas($user, $this->section());
+    }
+
+    /** @return Collection<int, \App\Models\Rota> */
+    public function visibleRotas(): Collection
+    {
+        /** @var User $user */
+        $user = auth()->user();
+
+        return app(RotaDirectory::class)->visibleTo($user, $this->section());
+    }
+
+    public function rotasUrl(): string
+    {
+        return SectionRotasPage::getUrl(['slug' => $this->sectionSlug]);
     }
 }

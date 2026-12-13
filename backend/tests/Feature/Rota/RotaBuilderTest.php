@@ -182,3 +182,25 @@ it('reports no roleless assignments when there are none', function () {
 
     expect(app(RotaBuilder::class)->hasRolelessAssignments($rota))->toBeFalse();
 });
+
+it('creates a rota with normalised roles in a section', function () {
+    $section = PortalSection::factory()->create();
+
+    $rota = app(RotaBuilder::class)->createRota($section, [
+        'name' => '  Sunday band ',
+        'description' => 'Weekly',
+        'roles' => [['name' => 'Keys', 'tags' => ['Piano ', 'piano']], ['name' => 'Vocals', 'tags' => []]],
+    ]);
+
+    expect($rota->portal_section_id)->toBe($section->id)
+        ->and($rota->name)->toBe('Sunday band')
+        ->and($rota->isPublished())->toBeFalse()
+        ->and($rota->roles->pluck('name')->all())->toBe(['Keys', 'Vocals'])
+        ->and($rota->roles->first()->suggested_tags)->toBe(['piano']);
+});
+
+it('creates a rota without roles or description', function () {
+    $rota = app(RotaBuilder::class)->createRota(PortalSection::factory()->create(), ['name' => 'Rota']);
+
+    expect($rota->roles)->toHaveCount(0)->and($rota->description)->toBeNull();
+});

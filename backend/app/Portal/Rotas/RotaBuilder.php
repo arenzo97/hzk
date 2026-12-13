@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Portal\Rotas;
 
 use App\Enums\AvailabilityStatus;
+use App\Models\PortalSection;
 use App\Models\Rota;
 use App\Models\RotaAssignment;
 use App\Models\RotaAvailability;
@@ -22,6 +23,23 @@ use InvalidArgumentException;
 /** Roles and assignments for a rota. Only section members can be assigned; past dates are read-only. */
 class RotaBuilder
 {
+    /** @param  array{name: string, description?: ?string, roles?: array<int, array{name: string, tags?: array<int, mixed>}>}  $data */
+    public function createRota(PortalSection $section, array $data): Rota
+    {
+        return DB::transaction(function () use ($section, $data): Rota {
+            $rota = $section->rotas()->create([
+                'name' => trim($data['name']),
+                'description' => filled($data['description'] ?? null) ? trim($data['description']) : null,
+            ]);
+
+            foreach ($data['roles'] ?? [] as $role) {
+                $this->addRole($rota, $role['name'], $role['tags'] ?? []);
+            }
+
+            return $rota;
+        });
+    }
+
     /** @param  array<int, mixed>  $suggestedTags */
     public function addRole(Rota $rota, string $name, array $suggestedTags): RotaRole
     {

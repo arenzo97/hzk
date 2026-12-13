@@ -16,4 +16,20 @@
             This application is under construction.
         </x-filament::section>
     @endif
+
+    @php($rotas = $this->visibleRotas())
+
+    @if ($rotas->isNotEmpty())
+        <x-filament::section heading="Rotas" class="portal-rota-strip">
+            <ul class="portal-rota-list">
+                @foreach ($rotas->take(5) as $rota)
+                    <li>
+                        <a href="/sections/{{ $this->sectionSlug }}/rotas/{{ $rota->id }}">{{ $rota->name }}</a>
+                        @include('filament.portal.partials.rota-badge', ['rota' => $rota])
+                    </li>
+                @endforeach
+            </ul>
+            <x-filament::link :href="$this->rotasUrl()">All rotas</x-filament::link>
+        </x-filament::section>
+    @endif
 </x-filament-panels::page>
