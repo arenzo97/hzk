@@ -8,19 +8,12 @@ use App\Filament\Pages\Auth\PasswordLogin;
 use App\Http\Controllers\Integrations\FacebookConnectController;
 use App\Http\Controllers\Integrations\LinkAccountController;
 use App\Http\Middleware\ApplyIntegrationConfig;
-use App\Integrations\Contracts\SignInIntegration;
-use App\Integrations\IntegrationRegistry;
-use App\Integrations\SignIn\SignInAccounts;
-use App\Integrations\SignIn\SignInGate;
+use App\Integrations\SignIn\SocialitePluginFactory;
 use App\Models\SiteSetting;
-use App\Models\SocialiteUser;
-use App\Models\User;
 use App\Portal\PortalHosts;
 use App\Support\AdminFavicon;
 use Filament\Http\Middleware\Authenticate;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
-use DutchCodingCompany\FilamentSocialite\FilamentSocialitePlugin;
-use DutchCodingCompany\FilamentSocialite\Provider;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
@@ -37,7 +30,6 @@ use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
-use Laravel\Socialite\Contracts\User as OAuthUser;
 
 class AdminPanelProvider extends PanelProvider
 {
@@ -90,7 +82,7 @@ class AdminPanelProvider extends PanelProvider
             ->plugins([
                 FilamentShieldPlugin::make()
                   ->navigationGroup('Settings'),
-                $this->socialitePlugin(),
+                SocialitePluginFactory::make(mayRegister: true),
             ])
             // Guest routes, inside the panel middleware like the login route.
             ->routes(function (): void {
@@ -114,32 +106,5 @@ class AdminPanelProvider extends PanelProvider
                 Route::get('integrations/facebook/connect/callback', [FacebookConnectController::class, 'callback'])
                     ->name('integrations.facebook.callback');
             });
-    }
-
-    private function socialitePlugin(): FilamentSocialitePlugin
-    {
-        $providers = array_map(
-            fn (SignInIntegration $integration) => Provider::make($integration->key())
-                ->label($integration->label())
-                ->icon($integration->icon())
-                ->scopes($integration->scopes())
-                ->visible(fn (): bool => app(IntegrationRegistry::class)->usable($integration->key())),
-            array_values(app(IntegrationRegistry::class)->signIn()),
-        );
-
-        return FilamentSocialitePlugin::make()
-            ->slug('auth')
-            // The buttons stand alone on the SSO-first login page, with no form above them.
-            ->showDivider(false)
-            ->providers($providers)
-            ->socialiteUserModelClass(SocialiteUser::class)
-            // A cancelled consent or refused token exchange returns to the login form instead of a 500.
-            ->handleOauthClientErrors()
-            ->authorizeUserUsing(fn (FilamentSocialitePlugin $plugin, OAuthUser $oauthUser) => app(SignInGate::class)
-                ->check(request()->route('provider'), $oauthUser)
-                ->isAllowed())
-            ->resolveUserUsing(fn (string $provider, OAuthUser $oauthUser) => app(SignInAccounts::class)->resolve($provider, $oauthUser))
-            ->registration(fn (string $provider, OAuthUser $oauthUser, ?User $user) => app(SignInAccounts::class)->mayRegister($provider, $oauthUser, $user))
-            ->createUserUsing(fn (string $provider, OAuthUser $oauthUser) => app(SignInAccounts::class)->create($provider, $oauthUser));
     }
 }

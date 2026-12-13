@@ -221,7 +221,7 @@ class IntegrationView extends Page
 
             Section::make('Redirect URIs')
                 ->key('redirectUris')
-                ->description('Both must be registered as Web redirect URIs in the provider\'s app registration.')
+                ->description('All must be registered as Web redirect URIs in the provider\'s app registration.')
                 ->schema([
                     TextEntry::make('redirect_sign_in')
                         ->label('Sign-in')
@@ -231,6 +231,11 @@ class IntegrationView extends Page
                     TextEntry::make('redirect_link')
                         ->label('Profile linking')
                         ->state(fn (): string => route('filament.admin.integrations.link.callback', ['provider' => $this->integration]))
+                        ->copyable(),
+
+                    TextEntry::make('redirect_portal')
+                        ->label('Portal sign-in')
+                        ->state(fn (): string => route('socialite.filament.portal.oauth.callback', ['provider' => $this->integration]))
                         ->copyable(),
                 ]),
 

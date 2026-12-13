@@ -129,7 +129,9 @@ it('shows five steps and the redirect uris', function () {
         ->assertFormSet([
             'redirect_sign_in' => route('socialite.filament.admin.oauth.callback', ['provider' => 'microsoft']),
             'redirect_link' => route('filament.admin.integrations.link.callback', ['provider' => 'microsoft']),
+            'redirect_portal' => route('socialite.filament.portal.oauth.callback', ['provider' => 'microsoft']),
         ])
+        ->assertFormFieldExists('redirect_portal', fn (TextInput $field): bool => $field->isReadOnly() && $field->isCopyable())
         ->assertFormFieldExists('redirect_sign_in', fn (TextInput $field): bool => $field->isReadOnly() && $field->isCopyable())
         ->assertFormFieldExists('redirect_link', fn (TextInput $field): bool => $field->isReadOnly() && $field->isCopyable())
         ->assertFormSet(['turn_on' => true])

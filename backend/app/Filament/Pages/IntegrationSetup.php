@@ -75,6 +75,7 @@ class IntegrationSetup extends Page
         $this->form->fill([
             'redirect_sign_in' => route('socialite.filament.admin.oauth.callback', ['provider' => $integration]),
             'redirect_link' => route('filament.admin.integrations.link.callback', ['provider' => $integration]),
+            'redirect_portal' => route('socialite.filament.portal.oauth.callback', ['provider' => $integration]),
             'credentials' => [
                 'client_id' => $credentials['client_id'] ?? null,
                 // Never sent back to the browser: blank keeps the stored secret.
@@ -108,7 +109,7 @@ class IntegrationSetup extends Page
                 Wizard::make([
                     Step::make('Register the app')
                         ->schema([
-                            SignInForm::markdown($definition->instructions()['register'] ?? 'Register an app for '.$definition->label().', then add both redirect URIs below as Web redirect URIs.'),
+                            SignInForm::markdown($definition->instructions()['register'] ?? 'Register an app for '.$definition->label().', then add all the redirect URIs below as Web redirect URIs.'),
 
                             TextInput::make('redirect_sign_in')
                                 ->label('Sign-in redirect URI')
@@ -118,6 +119,12 @@ class IntegrationSetup extends Page
 
                             TextInput::make('redirect_link')
                                 ->label('Profile linking redirect URI')
+                                ->readOnly()
+                                ->dehydrated(false)
+                                ->copyable(),
+
+                            TextInput::make('redirect_portal')
+                                ->label('Portal sign-in redirect URI')
                                 ->readOnly()
                                 ->dehydrated(false)
                                 ->copyable(),

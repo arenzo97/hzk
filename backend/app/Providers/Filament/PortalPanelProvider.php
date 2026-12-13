@@ -6,6 +6,7 @@ use App\Filament\Pages\Auth\EditProfile;
 use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\Auth\PasswordLogin;
 use App\Http\Middleware\ApplyIntegrationConfig;
+use App\Integrations\SignIn\SocialitePluginFactory;
 use App\Models\SiteSetting;
 use App\Portal\PortalHosts;
 use Filament\Http\Middleware\Authenticate;
@@ -36,6 +37,7 @@ class PortalPanelProvider extends PanelProvider
             ->login(Login::class)
             ->profile(EditProfile::class, isSimple: false)
             ->topNavigation()
+            ->plugin(SocialitePluginFactory::make(mayRegister: false))
             ->colors([
                 'primary' => Color::Amber,
             ])
