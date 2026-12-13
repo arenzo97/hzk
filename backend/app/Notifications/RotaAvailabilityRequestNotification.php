@@ -16,6 +16,8 @@ class RotaAvailabilityRequestNotification extends Notification implements Should
 
     public int $tries = 3;
 
+    public bool $deleteWhenMissingModels = true;
+
     public function __construct(public Rota $rota)
     {
         $this->afterCommit();

@@ -13,7 +13,7 @@
         @if (count($tabs) > 1)
             <nav class="portal-rota-tabs" role="tablist">
                 @foreach ($tabs as $key => $label)
-                    <button type="button" role="tab" wire:click="selectTab('{{ $key }}')" @class(['portal-rota-tabs__tab', 'is-active' => $tab === $key])>{{ $label }}</button>
+                    <button type="button" role="tab" aria-selected="{{ $tab === $key ? 'true' : 'false' }}" wire:click="selectTab('{{ $key }}')" @class(['portal-rota-tabs__tab', 'is-active' => $tab === $key])>{{ $label }}</button>
                 @endforeach
             </nav>
         @endif

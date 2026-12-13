@@ -238,7 +238,7 @@ Our tables hold the data, as in the main doc's "Data ownership and external syst
 
 ## Revisions after owner testing (2026-12-13)
 
-- **Section page tabs:** **Rotas** and **{site name}** (the website page cards). Each shows only when it has content. The default is Rotas.
+- **Section page tabs:** **{site name}** (the website page cards) first, then **Rotas**. Each shows only when it has content. The default is the website tab.
 - **Availability calendar:** only answerable rota dates are clickable. Other days are greyed out, and past or closed dates show a locked style. A hint line sits above the calendar.
 - **Member picker:** opens as a **pop-up** over the page, instead of a dropdown inside the table, so it's never clipped. It's split into **"Suggested for {role} ({tags})"** and **"Everyone else"**, each **alphabetical** with no ranking. Availability is shown as a badge.
 - **Role order:** drag the role **column headers** on the build table, which replaces the up/down buttons.

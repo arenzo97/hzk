@@ -34,7 +34,7 @@ class RotaAnnouncementMail extends BrandedTemplateMailable
 
     public static function defaultSubject(): string
     {
-        return 'A note about the {{ rota_name }} rota';
+        return 'A note about the {{{ rota_name }}} rota';
     }
 
     public static function defaultBody(): string

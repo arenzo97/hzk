@@ -24,7 +24,7 @@ class RotaWithdrawnMail extends BrandedTemplateMailable
 
     public static function defaultSubject(): string
     {
-        return 'The {{ rota_name }} rota has been withdrawn';
+        return 'The {{{ rota_name }}} rota has been withdrawn';
     }
 
     public static function defaultBody(): string

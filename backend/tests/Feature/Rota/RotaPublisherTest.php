@@ -5,6 +5,10 @@ namespace Tests\Feature\Rota\RotaPublisherTest;
 use App\Enums\PortalRole;
 use App\Enums\RotaStatus;
 use App\Mail\RotaAnnouncementMail;
+use App\Mail\RotaAvailabilityRequestMail;
+use App\Mail\RotaChangedMail;
+use App\Mail\RotaPublishedMail;
+use App\Mail\RotaWithdrawnMail;
 use App\Models\PortalSection;
 use App\Models\PublicShare;
 use App\Models\Rota;
@@ -463,4 +467,88 @@ it('leaves no empty announcement block in the first-publish email without an ann
 
         return true;
     });
+});
+
+it('renders plain-text subjects for a rota with an ampersand in its name, while bodies stay escaped', function () {
+    [$section, $rota] = pfixture();
+    $rota->update(['name' => 'Tea & Coffee']);
+    $rota = $rota->fresh();
+    $ann = pmember($section, 'Ann');
+
+    $mails = [
+        new RotaChangedMail($ann, $rota, ['a'], []),
+        new RotaWithdrawnMail($ann, $rota->name),
+        new RotaAnnouncementMail($ann, $rota, 'Hi'),
+        new RotaAvailabilityRequestMail($ann, $rota),
+        new RotaPublishedMail($ann, $rota, ['a']),
+    ];
+
+    foreach ($mails as $mail) {
+        $mail->build();
+        expect($mail->subject)->toContain('Tea & Coffee')->not->toContain('&amp;');
+        expect($mail->render())->toContain('Tea &amp; Coffee');
+    }
+});
+
+it('deletes queued notifications whose rota has gone', function () {
+    [, $rota] = pfixture();
+
+    foreach ([new RotaPublishedNotification($rota, []), new RotaChangedNotification($rota, [], []), new RotaAvailabilityRequestNotification($rota)] as $n) {
+        expect($n->deleteWhenMissingModels)->toBeTrue();
+    }
+});
+
+it('keeps past snapshot rows when changes are published after a role is removed', function () {
+    [$section, $rota, $future, $past] = pfixture();
+    $role = RotaRole::factory()->for($rota)->create(['name' => 'Keys']);
+    $ann = pmember($section, 'Ann');
+    put($future, $ann, $role);
+    put($past, $ann, $role);
+    $publisher = app(RotaPublisher::class);
+    $publisher->publish($rota);
+
+    app(RotaBuilder::class)->removeRole($role);
+    $publisher->publishChanges($rota->fresh());
+
+    expect($rota->publishedAssignments()->where('user_id', $ann->id)->whereDate('date', '2026-02-01')->count())->toBe(1)
+        ->and($rota->publishedAssignments()->whereDate('date', '2026-02-15')->count())->toBe(0);
+});
+
+it('sends a person affected by both assignment and announcement changes one email carrying the announcement', function () {
+    [$section, $rota, $future] = pfixture();
+    $ann = pmember($section, 'Ann');
+    $bob = pmember($section, 'Bob');
+    $cat = pmember($section, 'Cat');
+    put($future, $ann);
+    put($future, $bob);
+    $publisher = app(RotaPublisher::class);
+    $publisher->publish($rota);
+    Notification::fake();
+
+    RotaAssignment::query()->where('user_id', $bob->id)->delete();
+    put($future, $cat);
+    $publisher->setAnnouncement($rota, "Bring <b>charts</b>\nThanks");
+    $publisher->publishChanges($rota->fresh());
+
+    Notification::assertSentToTimes($bob, RotaChangedNotification::class, 1);
+    Notification::assertSentToTimes($cat, RotaChangedNotification::class, 1);
+    Notification::assertSentTo($cat, RotaChangedNotification::class, function ($n) use ($cat) {
+        $html = (string) $n->toMail($cat)->render();
+        expect($html)->toContain('Bring &lt;b&gt;charts&lt;/b&gt;')->toContain('<br')->not->toContain('<b>charts');
+
+        return true;
+    });
+    Notification::assertSentTo($ann, RotaAnnouncementNotification::class, fn ($n) => $n->via($ann) === ['mail', 'database']);
+    Notification::assertSentTo($cat, RotaAnnouncementNotification::class, fn ($n) => $n->via($cat) === ['database']);
+    Notification::assertNotSentTo($bob, RotaAnnouncementNotification::class);
+    Notification::assertNotSentTo($ann, RotaChangedNotification::class);
+});
+
+it('escapes the rota name in the bell title', function () {
+    [$section, $rota] = pfixture();
+    $rota->update(['name' => '<i>Tea</i> & Co']);
+    $ann = pmember($section, 'Ann');
+    $data = (new RotaAnnouncementNotification($rota->fresh(), 'Hi', 'https://x.test'))->toDatabase($ann);
+
+    expect($data['title'])->not->toContain('<i>')->toContain('&lt;i&gt;Tea');
 });

@@ -8,13 +8,15 @@ use App\Models\User;
 /** "Your rota dates have changed": lists what was added and removed for this person. */
 class RotaChangedMail extends BrandedTemplateMailable
 {
-    public const PLACEHOLDERS = ['first_name', 'rota_name', 'section_name', 'details', 'share_line', 'rota_url', 'site_name'];
+    public const PLACEHOLDERS = ['first_name', 'rota_name', 'section_name', 'details', 'announcement', 'share_line', 'rota_url', 'site_name'];
 
     public string $first_name;
 
     public string $rota_name;
 
     public string $details;
+
+    public string $announcement;
 
     public string $share_line;
 
@@ -26,12 +28,13 @@ class RotaChangedMail extends BrandedTemplateMailable
 
     /** @param  list<string>  $added
      *  @param  list<string>  $removed */
-    public function __construct(User $user, Rota $rota, array $added, array $removed, ?string $shareUrl = null)
+    public function __construct(User $user, Rota $rota, array $added, array $removed, ?string $shareUrl = null, ?string $announcement = null)
     {
         $this->first_name = (string) $user->first_name;
         $this->rota_name = $rota->name;
         $this->details = ($added ? '<p>You have been added to:</p>'.RotaMailLines::html($added) : '')
             .($removed ? '<p>You have been removed from:</p>'.RotaMailLines::html($removed) : '');
+        $this->announcement = $announcement === null ? '' : '<p>'.nl2br(e($announcement)).'</p>';
         $this->share_line = RotaMailLines::shareLine($shareUrl);
         $this->section_name = $rota->section->name;
         $this->rota_url = RotaMailLines::rotaUrl($rota);
@@ -40,11 +43,11 @@ class RotaChangedMail extends BrandedTemplateMailable
 
     public static function defaultSubject(): string
     {
-        return 'Changes to the {{ rota_name }} rota';
+        return 'Changes to the {{{ rota_name }}} rota';
     }
 
     public static function defaultBody(): string
     {
-        return '<p>Hi {{ first_name }},</p><p>The {{ rota_name }} rota has changed.</p>{{{ details }}}<p>See the rota at {{ rota_url }}</p>{{{ share_line }}}';
+        return '<p>Hi {{ first_name }},</p><p>The {{ rota_name }} rota has changed.</p>{{{ details }}}{{{ announcement }}}<p>See the rota at {{ rota_url }}</p>{{{ share_line }}}';
     }
 }

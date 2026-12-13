@@ -97,9 +97,10 @@ class RotaPublisher
             $rota->update(['changes_published_at' => now(), 'published_announcement' => $this->clean($rota->announcement)]);
         });
 
-        $this->announce($rota, changed: $changes->announcementChanged, withMail: true);
-
         $users = collect([...$changes->added, ...$changes->removed])->pluck('user')->unique('id');
+        $announcement = $changes->announcementChanged ? $this->clean($rota->published_announcement) : null;
+
+        $this->announce($rota, changed: $changes->announcementChanged, withMail: true, mailExcept: $users->pluck('id')->all());
 
         foreach ($users as $user) {
             $mine = fn (array $list): array => collect($list)
@@ -107,7 +108,7 @@ class RotaPublisher
                 ->map(fn (array $c): string => $this->line($c['date'], $c['label'], $c['role_name']))
                 ->values()->all();
 
-            $this->notify($user, new RotaChangedNotification($rota, $mine($changes->added), $mine($changes->removed), $this->shareUrl($rota)));
+            $this->notify($user, new RotaChangedNotification($rota, $mine($changes->added), $mine($changes->removed), $this->shareUrl($rota), $announcement));
         }
 
         return $changes;
@@ -157,8 +158,12 @@ class RotaPublisher
         $rota->update(['availability_open' => false]);
     }
 
-    /** Tells everyone on the future snapshot, once, when a non-empty announcement has just been published. */
-    private function announce(Rota $rota, bool $changed, bool $withMail): void
+    /**
+     * Tells everyone on the future snapshot, once, when a non-empty announcement has just been published.
+     *
+     * @param  list<int>  $mailExcept  people who already get the text in another email, so only the bell is used
+     */
+    private function announce(Rota $rota, bool $changed, bool $withMail, array $mailExcept = []): void
     {
         $text = $this->clean($rota->published_announcement);
 
@@ -168,8 +173,8 @@ class RotaPublisher
 
         $url = RotaMailLines::rotaUrl($rota);
 
-        $this->futureSnapshot($rota)->pluck('user')->unique('id')->each(function (User $user) use ($rota, $text, $url, $withMail): void {
-            $user->notify(new RotaAnnouncementNotification($rota, $text, $url, mail: $withMail));
+        $this->futureSnapshot($rota)->pluck('user')->unique('id')->each(function (User $user) use ($rota, $text, $url, $withMail, $mailExcept): void {
+            $user->notify(new RotaAnnouncementNotification($rota, $text, $url, mail: $withMail && ! in_array($user->id, $mailExcept, true)));
         });
     }
 
@@ -194,14 +199,17 @@ class RotaPublisher
         );
     }
 
-    /** Replaces the snapshot with the current assignments, past and future, copying date and role data. */
+    /** Replaces the future snapshot with the current assignments; existing past rows are kept as published. The first snapshot takes everything. */
     private function snapshot(Rota $rota): void
     {
-        $rota->publishedAssignments()->delete();
+        $today = PortalTime::today()->format('Y-m-d');
+        $keepPast = $rota->publishedAssignments()->whereDate('date', '<', $today)->exists();
+
+        $rota->publishedAssignments()->whereDate('date', '>=', $today)->delete();
 
         $now = now();
         $rows = RotaAssignment::query()
-            ->whereHas('date', fn ($q) => $q->where('rota_id', $rota->getKey()))
+            ->whereHas('date', fn ($q) => $q->where('rota_id', $rota->getKey())->when($keepPast, fn ($q) => $q->whereDate('date', '>=', $today)))
             ->with(['date', 'role'])
             ->get()
             ->map(fn (RotaAssignment $a): array => [

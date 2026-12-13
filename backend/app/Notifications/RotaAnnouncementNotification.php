@@ -46,7 +46,7 @@ class RotaAnnouncementNotification extends Notification implements ShouldQueue
     public function toDatabase(object $notifiable): array
     {
         return FilamentNotification::make()
-            ->title('Rota announcement: '.$this->rota->name)
+            ->title('Rota announcement: '.e($this->rota->name))
             ->body(nl2br(e($this->announcement)))
             ->actions([Action::make('view')->label('View rota')->url($this->url)])
             ->getDatabaseMessage();

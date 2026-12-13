@@ -28,7 +28,7 @@ class RotaAvailabilityRequestMail extends BrandedTemplateMailable
 
     public static function defaultSubject(): string
     {
-        return 'Give your availability for {{ rota_name }}';
+        return 'Give your availability for {{{ rota_name }}}';
     }
 
     public static function defaultBody(): string

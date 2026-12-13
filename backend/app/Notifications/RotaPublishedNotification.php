@@ -16,6 +16,8 @@ class RotaPublishedNotification extends Notification implements ShouldQueue
 
     public int $tries = 3;
 
+    public bool $deleteWhenMissingModels = true;
+
     /** @param  list<string>  $lines */
     public function __construct(public Rota $rota, public array $lines, public ?string $shareUrl = null, public ?string $announcement = null)
     {
