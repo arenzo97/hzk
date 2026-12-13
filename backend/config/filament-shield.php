@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 use App\Filament\Resources\PageResource;
+use App\Filament\Resources\PortalSections\PortalSectionResource;
 use App\Filament\Resources\Users\UserResource;
 use BezhanSalleh\FilamentShield\Resources\Roles\RoleResource;
 use Filament\Pages\Dashboard;
@@ -187,8 +188,7 @@ return [
                 'manageSettings',
             ],
             // Merged with the default methods: adds "ViewAll:PortalSection" (see every section) and "ManageAllMembers:PortalSection" (manage members of every section).
-            // Class-string literal: the resource doesn't exist yet.
-            'App\Filament\Resources\PortalSections\PortalSectionResource' => [
+            PortalSectionResource::class => [
                 'viewAll',
                 'manageAllMembers',
             ],
