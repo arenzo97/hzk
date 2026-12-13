@@ -169,11 +169,24 @@
     gap: 0.25rem;
 }
 
-.portal-fbpost img,
 .portal-posts__button img {
     display: block;
     width: 100%;
     aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-radius: 0.5rem;
+}
+
+.portal-fbposts {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+    gap: 1rem;
+    align-items: start;
+}
+
+.portal-fbpost img {
+    display: block;
+    width: 100%;
+    max-height: 12rem;
     object-fit: cover;
     border-radius: 0.5rem;
 }
