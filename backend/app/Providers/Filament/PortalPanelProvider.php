@@ -6,17 +6,20 @@ use App\Filament\Pages\Auth\EditProfile;
 use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\Auth\PasswordLogin;
 use App\Filament\Portal\Pages\Auth\AcceptInvite;
+use App\Filament\Portal\Pages\Home;
 use App\Http\Middleware\ApplyIntegrationConfig;
+use App\Http\Middleware\AuthenticatePortal;
 use App\Integrations\SignIn\SocialitePluginFactory;
 use App\Models\SiteSetting;
 use App\Portal\PortalHosts;
-use Filament\Http\Middleware\Authenticate;
+use App\Portal\PortalNavigation;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
-use Filament\Pages\Dashboard;
+use Filament\Navigation\NavigationBuilder;
 use Filament\Panel;
 use Filament\PanelProvider;
+use Filament\View\PanelsRenderHook;
 use Filament\Support\Colors\Color;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -39,6 +42,10 @@ class PortalPanelProvider extends PanelProvider
             ->passwordReset()
             ->profile(EditProfile::class, isSimple: false)
             ->topNavigation()
+            ->navigation(fn (NavigationBuilder $builder): NavigationBuilder => PortalNavigation::build($builder))
+            ->renderHook(PanelsRenderHook::AUTH_LOGIN_FORM_BEFORE, fn (): ?\Illuminate\Contracts\View\View => session()->has(AuthenticatePortal::REFUSED_FLASH)
+                ? view('filament.portal.refused', ['message' => session(AuthenticatePortal::REFUSED_FLASH)])
+                : null)
             ->plugin(SocialitePluginFactory::make(mayRegister: false))
             ->colors([
                 'primary' => Color::Amber,
@@ -46,7 +53,7 @@ class PortalPanelProvider extends PanelProvider
             ->discoverResources(in: app_path('Filament/Portal/Resources'), for: 'App\\Filament\\Portal\\Resources')
             ->discoverPages(in: app_path('Filament/Portal/Pages'), for: 'App\\Filament\\Portal\\Pages')
             ->pages([
-                Dashboard::class,
+                Home::class,
             ])
             ->middleware([
                 EncryptCookies::class,
@@ -70,7 +77,7 @@ class PortalPanelProvider extends PanelProvider
                     ->name(AcceptInvite::ROUTE);
             })
             ->authMiddleware([
-                Authenticate::class,
+                AuthenticatePortal::class,
             ]);
     }
 }

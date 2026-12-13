@@ -3,15 +3,12 @@
 namespace App\Filament\Resources\PortalSections\RelationManagers;
 
 use App\Enums\PortalRole;
+use App\Filament\Support\SectionMemberFields;
 use App\Models\User;
-use App\Portal\Sections\InviteResult;
 use App\Portal\Sections\SectionMembers;
 use Filament\Actions\Action;
-use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
-use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -27,11 +24,6 @@ class MembersRelationManager extends RelationManager
         return false;
     }
 
-    private static function roleOptions(): array
-    {
-        return ['member' => 'Member', 'admin' => 'Portal Admin'];
-    }
-
     private static function canManage(): bool
     {
         return auth()->user()?->can('Update:PortalSection') ?? false;
@@ -43,32 +35,14 @@ class MembersRelationManager extends RelationManager
 
         return $table
             ->recordTitleAttribute('name')
-            ->columns([
-                TextColumn::make('name')->label('Name'),
-                TextColumn::make('email'),
-                TextColumn::make('pivot.role')
-                    ->label('Role')
-                    ->formatStateUsing(fn ($state): string => ($state instanceof PortalRole ? $state : PortalRole::from($state))->value === 'admin' ? 'Portal Admin' : 'Member'),
-                TextColumn::make('status')
-                    ->state(fn (User $record): string => $members->isPending($record) ? 'Invited' : 'Active')
-                    ->badge()
-                    ->color(fn (string $state): string => $state === 'Invited' ? 'warning' : 'success'),
-                TextColumn::make('pivot.created_at')
-                    ->label('Joined')
-                    ->dateTime(),
-            ])
+            ->columns(SectionMemberFields::columns($members))
             ->headerActions([
                 Action::make('invite')
                     ->label('Invite or add')
                     ->icon('heroicon-o-user-plus')
                     ->visible(fn (): bool => self::canManage())
                     ->authorize(fn (): bool => self::canManage())
-                    ->schema([
-                        TextInput::make('email')->email()->required(),
-                        TextInput::make('first_name')->helperText('Needed only for someone new.'),
-                        TextInput::make('last_name'),
-                        Select::make('role')->options(self::roleOptions())->default('member')->required(),
-                    ])
+                    ->schema(SectionMemberFields::inviteSchema())
                     ->action(function (array $data) use ($members): void {
                         try {
                             $result = $members->invite(
@@ -85,11 +59,7 @@ class MembersRelationManager extends RelationManager
                             return;
                         }
 
-                        match ($result) {
-                            InviteResult::Invited => Notification::make()->success()->title('Invite sent')->send(),
-                            InviteResult::Added => Notification::make()->success()->title('Added to the section; they have been emailed')->send(),
-                            InviteResult::AlreadyMember => Notification::make()->warning()->title('Already a member of this section')->send(),
-                        };
+                        SectionMemberFields::notifyInvite($result);
                     }),
             ])
             ->recordActions([
@@ -97,9 +67,7 @@ class MembersRelationManager extends RelationManager
                     ->label('Change role')
                     ->icon('heroicon-o-arrows-right-left')
                     ->authorize(fn (): bool => self::canManage())
-                    ->schema([
-                        Select::make('role')->options(self::roleOptions())->required(),
-                    ])
+                    ->schema([SectionMemberFields::roleSelect()])
                     ->fillForm(fn (User $record): array => ['role' => $record->portalRoleIn($this->getOwnerRecord())?->value])
                     ->action(function (User $record, array $data) use ($members): void {
                         $members->changeRole($this->getOwnerRecord(), $record, PortalRole::from($data['role']), auth()->user(), asHzkAdmin: true);

@@ -43,7 +43,7 @@ it('refuses the portal to a member of an inactive section only', function () {
 
     $this->actingAs($user);
 
-    $this->get('http://portal.hzk.test/')->assertForbidden();
+    $this->get('http://portal.hzk.test/')->assertRedirect();
 });
 
 it('lets a user with any role into admin but not the portal without membership', function () {
@@ -52,7 +52,7 @@ it('lets a user with any role into admin but not the portal without membership',
     $this->actingAs($user);
 
     $this->get('http://admin.hzk.test/')->assertSuccessful();
-    $this->get('http://portal.hzk.test/')->assertForbidden();
+    $this->get('http://portal.hzk.test/')->assertRedirect();
 });
 
 it('treats panel_user as a role for admin access', function () {
