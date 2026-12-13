@@ -7,6 +7,7 @@ namespace App\Portal;
 use App\Enums\PortalRole;
 use App\Filament\Portal\Pages\Home;
 use App\Filament\Portal\Pages\SectionPage;
+use App\Filament\Portal\Pages\Support;
 use App\Models\PortalSection;
 use App\Models\User;
 use App\Portal\Sections\SectionDirectory;
@@ -38,6 +39,11 @@ class PortalNavigation
                     ->badge($badge = self::badge($user, $section), $badge === 'Admin' ? 'primary' : 'gray');
             }
         }
+
+        $items[] = NavigationItem::make('Support')
+            ->icon('heroicon-o-lifebuoy')
+            ->url(fn (): string => Support::getUrl())
+            ->isActiveWhen(fn (): bool => request()->is('support'));
 
         return $builder->items($items);
     }

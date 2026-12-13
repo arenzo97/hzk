@@ -9,5 +9,10 @@
                 </x-filament::section>
             </a>
         @endforeach
+        <a href="{{ \App\Filament\Portal\Pages\Support::getUrl() }}">
+            <x-filament::section icon="heroicon-o-lifebuoy" heading="Support">
+                Send feedback or find answers.
+            </x-filament::section>
+        </a>
     </div>
 </x-filament-panels::page>
