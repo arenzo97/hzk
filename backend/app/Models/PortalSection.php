@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PortalSection extends Model
 {
@@ -28,7 +29,7 @@ class PortalSection extends Model
     {
         return $this->belongsToMany(User::class, 'portal_section_user')
             ->using(PortalMembership::class)
-            ->withPivot('role', 'invited_by')
+            ->withPivot('role', 'invited_by', 'tags')
             ->withTimestamps();
     }
 
@@ -39,6 +40,11 @@ class PortalSection extends Model
             ->withTimestamps()
             ->orderByPivot('sort')
             ->orderByPivot('id');
+    }
+
+    public function rotas(): HasMany
+    {
+        return $this->hasMany(Rota::class);
     }
 
     public function admins(): BelongsToMany

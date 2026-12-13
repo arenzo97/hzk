@@ -12,4 +12,10 @@ return [
     */
     'site_url' => env('SITE_URL', 'http://localhost'),
 
+    /*
+    | The timezone "today" and "past" are judged in for rotas. Empty or unset
+    | means the app timezone, which PortalTime resolves at call time.
+    */
+    'timezone' => env('PORTAL_TIMEZONE'),
+
 ];

@@ -15,6 +15,7 @@ class PortalMembership extends Pivot
     {
         return [
             'role' => PortalRole::class,
+            'tags' => 'array',
         ];
     }
 }

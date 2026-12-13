@@ -1,0 +1,32 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class RotaPublishedAssignment extends Model
+{
+    protected $fillable = [
+        'rota_id', 'user_id', 'rota_date_id', 'rota_role_id',
+        'date', 'label', 'notes', 'role_name', 'role_sort',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'date' => 'date',
+            'role_sort' => 'integer',
+        ];
+    }
+
+    public function rota(): BelongsTo
+    {
+        return $this->belongsTo(Rota::class);
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+}
