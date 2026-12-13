@@ -1,12 +1,12 @@
 # Domain, DNS and TLS (Microsoft 365 DNS)
 
-Goal: `www.jlwc.org.uk` serves the Astro site, `jlwc.org.uk` redirects to it, and
-`admin.jlwc.org.uk` serves Filament, and `portal.jlwc.org.uk` serves the members' portal.
+Goal: `www.<domain>` serves the Astro site, `<domain>` redirects to it, and
+`admin.<domain>` serves Filament, and `portal.<domain>` serves the members' portal.
 
-DNS for `jlwc.org.uk` is hosted by **Microsoft 365** (nameservers `ns1–4.bdm.microsoftonline.com`)
-and also carries the church's email records. It stays there: **no Route 53, no nameserver change,
+DNS for `<domain>` is hosted by **Microsoft 365** (nameservers `ns1–4.bdm.microsoftonline.com`)
+and also carries your organisation's email records. It stays there: **no Route 53, no nameserver change,
 no IAM role.** Records are edited in the Microsoft 365 admin centre: **Settings > Domains >
-jlwc.org.uk > DNS records**.
+<domain> > DNS records**.
 
 ## 1. Elastic IP
 
@@ -15,9 +15,9 @@ survives stop/start. (If the instance isn't in the Associate list yet, wait unti
 **Running**.)
 
 > **Release order:** an Elastic IP that's released goes back to AWS and can be handed to anyone.
-> If a DNS record still points at it, their server answers for `jlwc.org.uk`. So always
+> If a DNS record still points at it, their server answers for `<domain>`. So always
 > **change or delete the DNS record first, then release the IP.** The same applies to the old
-> site's IP 3.9.189.87 and to the `jlwc.org.uk` S3 bucket behind the current `www` record.
+> site's IP <old-ip> and to the `<domain>` S3 bucket behind the current `www` record.
 
 ## 2. DNS records (Microsoft 365)
 
@@ -26,8 +26,8 @@ Leave the MX, SPF/TXT, autodiscover and verification records alone; email depend
 
 | Name | Type | Today | Change to |
 |---|---|---|---|
-| `@` | A | 3.9.189.87 (old site) | new Elastic IP |
-| `www` | CNAME | `jlwc.org.uk.s3-website.eu-west-2.amazonaws.com` (returns 403) | `jlwc.org.uk` |
+| `@` | A | <old-ip> (old site) | new Elastic IP |
+| `www` | CNAME | `<domain>.s3-website.eu-west-2.amazonaws.com` (returns 403) | `<domain>` |
 | `admin` | A | (doesn't exist) | new Elastic IP |
 | `portal` | A | (doesn't exist) | new Elastic IP |
 
@@ -41,10 +41,10 @@ and only these four names are needed. Add another name as its own record if one 
 Check (works without `dig`, using the system resolver):
 
 ```bash
-resolvectl query jlwc.org.uk
-resolvectl query www.jlwc.org.uk
-resolvectl query admin.jlwc.org.uk
-resolvectl query portal.jlwc.org.uk
+resolvectl query example.org
+resolvectl query www.example.org
+resolvectl query admin.example.org
+resolvectl query portal.example.org
 ```
 
 All four should end at the new Elastic IP.
@@ -61,7 +61,7 @@ server. That's why it can only be issued **after** DNS points here, and why it c
   ```bash
   sudo mkdir -p /var/www/certbot
   dc stop web
-  sudo docker run --rm -p 80:80 -v /etc/letsencrypt:/etc/letsencrypt certbot/certbot certonly --standalone -d jlwc.org.uk -d www.jlwc.org.uk -d admin.jlwc.org.uk -d portal.jlwc.org.uk --agree-tos -m <email> --non-interactive
+  sudo docker run --rm -p 80:80 -v /etc/letsencrypt:/etc/letsencrypt certbot/certbot certonly --standalone -d example.org -d www.example.org -d admin.example.org -d portal.example.org --agree-tos -m <email> --non-interactive
   ```
 
   A certificate issued before the portal existed must be re-issued with the new name, using
@@ -69,11 +69,11 @@ server. That's why it can only be issued **after** DNS points here, and why it c
 
   ```bash
   dc stop web
-  sudo docker run --rm -p 80:80 -v /etc/letsencrypt:/etc/letsencrypt certbot/certbot certonly --standalone --expand -d jlwc.org.uk -d www.jlwc.org.uk -d admin.jlwc.org.uk -d portal.jlwc.org.uk --non-interactive
+  sudo docker run --rm -p 80:80 -v /etc/letsencrypt:/etc/letsencrypt certbot/certbot certonly --standalone --expand -d example.org -d www.example.org -d admin.example.org -d portal.example.org --non-interactive
   dc up -d web
   ```
 
-  The cert lands in `/etc/letsencrypt/live/jlwc.org.uk/`, which is the path the TLS nginx
+  The cert lands in `/etc/letsencrypt/live/<domain>/`, which is the path the TLS nginx
   template expects (it uses `${APP_DOMAIN}`).
 
 * **Renewal** (webroot, nginx keeps running). Certificates last 90 days; this runs twice a day and
@@ -96,7 +96,7 @@ The TLS config is `backend/docker/nginx/templates-prod/default.conf.template`, m
 
 * redirects port 80 to HTTPS, except `/.well-known/acme-challenge/` (renewals) and the internal
   `web` host (the frontend's server-side API calls stay plain HTTP inside Docker);
-* serves `admin.jlwc.org.uk` and `portal.jlwc.org.uk` (the host prefix is `PORTAL_HOST_PREFIX`, default `portal`) from Laravel (`fastcgi_params` passes `HTTPS=on`, so Laravel builds
+* serves `admin.<domain>` and `portal.<domain>` (the host prefix is `PORTAL_HOST_PREFIX`, default `portal`) from Laravel (`fastcgi_params` passes `HTTPS=on`, so Laravel builds
   `https://` URLs);
 * redirects the apex to `www.` and proxies `www.` to the Astro frontend;
 * sends HSTS without `includeSubDomains` (the old site sent none, so nothing to match).
@@ -109,20 +109,21 @@ Until the certificate exists, start with `NGINX_TEMPLATES=templates` (HTTP only)
 `/opt/app/.env` (read by compose):
 
 ```env
-APP_DOMAIN=jlwc.org.uk
+APP_DOMAIN=example.org
 ```
 
 `backend/.env`:
 
 ```env
-APP_URL=https://admin.jlwc.org.uk
+APP_URL=https://admin.example.org
 SESSION_SECURE_COOKIE=true
 SESSION_DOMAIN=null
 ```
 
 Keep `SESSION_DOMAIN` null: host-only cookies keep the admin and portal sessions separate. The
 portal URL is derived from `APP_DOMAIN` by `docker-compose.prod.yml`, so no extra setting is
-needed unless you change `PORTAL_HOST_PREFIX`.
+needed unless you change `PORTAL_HOST_PREFIX`. `SITE_URL` (`https://www.<domain>`) is derived the
+same way and is used for the links to website pages shown in portal sections.
 
 The frontend needs no domain setting in production: the built Astro server doesn't check the
 Host header, and it talks to Laravel via `API_URL=http://web/api` inside Docker.
@@ -130,10 +131,10 @@ Host header, and it talks to Laravel via `API_URL=http://web/api` inside Docker.
 ## Checks after go-live
 
 ```bash
-for h in jlwc.org.uk www.jlwc.org.uk admin.jlwc.org.uk portal.jlwc.org.uk; do curl -sI "https://$h/" | head -1; done
-curl -s -o /dev/null -w '%{http_code}\n' https://admin.jlwc.org.uk/up
-curl -sI http://jlwc.org.uk/ | grep -i location
-echo | openssl s_client -connect jlwc.org.uk:443 -servername jlwc.org.uk 2>/dev/null | openssl x509 -noout -enddate -ext subjectAltName
+for h in example.org www.example.org admin.example.org portal.example.org; do curl -sI "https://$h/" | head -1; done
+curl -s -o /dev/null -w '%{http_code}\n' https://admin.example.org/up
+curl -sI http://example.org/ | grep -i location
+echo | openssl s_client -connect example.org:443 -servername example.org 2>/dev/null | openssl x509 -noout -enddate -ext subjectAltName
 ```
 
 Expect `200` (or `301` for the apex), `200` for `/up`, a `location: https://` redirect, and a

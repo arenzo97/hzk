@@ -25,6 +25,8 @@
         <env name="PORTAL_URL" value="http://portal.hzk.test" force="true"/>
         <server name="APP_URL" value="http://admin.hzk.test" force="true"/>
         <server name="PORTAL_URL" value="http://portal.hzk.test" force="true"/>
+        <env name="SITE_URL" value="http://hzk.test" force="true"/>
+        <server name="SITE_URL" value="http://hzk.test" force="true"/>
         <env name="ASSETS_PUBLIC_URL" value="http://localhost/documents" force="true"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>

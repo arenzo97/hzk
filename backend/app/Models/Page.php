@@ -150,6 +150,13 @@ class Page extends Model
         return [...parent::attributesToArray(), 'facebook_page' => $this->facebookPageSummary()];
     }
 
+    public function portalSections(): BelongsToMany
+    {
+        return $this->belongsToMany(PortalSection::class, 'portal_section_page')
+            ->withPivot('sort')
+            ->withTimestamps();
+    }
+
     public function featuredLinks(): HasMany
     {
         return $this->hasMany(FeaturedLink::class, 'page_id')

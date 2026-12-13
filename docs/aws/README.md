@@ -7,18 +7,20 @@ This folder describes how Hezekiah runs on AWS for the MVP, and how to apply upg
 | [upgrade.md](upgrade.md) | First-time server setup, the repeatable upgrade runbook, rollback |
 | [domain-and-wildcards.md](domain-and-wildcards.md) | Microsoft 365 DNS records (apex, `www.`, `admin.`), Let's Encrypt TLS (HTTP-01), nginx |
 
-The domain is `jlwc.org.uk` (DNS at Microsoft 365).
+The domain is `<domain>` (DNS at Microsoft 365).
+
+Commands use `example.org` as the domain: replace it with your own (written `<domain>` in prose). `<repo-url>`, `<app-name>`, `<email>` and `<elastic-ip>` are placeholders too.
 
 ## Target architecture
 
 ```
-     DNS (Microsoft):  jlwc.org.uk, www., admin.  ->  Elastic IP
+     DNS (Microsoft):  <domain>, www., admin.  ->  Elastic IP
                                         |
                          EC2 t3.micro (Ubuntu 24.04, Docker Compose)
    +--------------------------------------------------------------------+
    |  web (nginx :80/:443, TLS)   <- stands in for an AWS load balancer  |
-   |    jlwc.org.uk, www., *.   -> frontend (Astro SSR, node :4321)       |
-   |    admin.jlwc.org.uk        -> backend  (Laravel/Filament, php-fpm)  |
+   |    <domain>, www., *.   -> frontend (Astro SSR, node :4321)       |
+   |    admin.<domain>        -> backend  (Laravel/Filament, php-fpm)  |
    |    web (internal only)      -> backend  (frontend's SSR API calls)   |
    |  queue (Laravel queue worker: sends queued email)  -> db           |
    |  db (PostgreSQL, not exposed)                                       |
@@ -28,7 +30,7 @@ The domain is `jlwc.org.uk` (DNS at Microsoft 365).
 This is the same host-based routing you get locally with `hzk.test` / `www.hzk.test` /
 `admin.hzk.test` (see the root README). The nginx config is one template
 (`backend/docker/nginx/templates/default.conf.template`) rendered with `APP_DOMAIN`, so
-local and AWS differ only by `APP_DOMAIN=hzk.test` vs `APP_DOMAIN=jlwc.org.uk` plus TLS.
+local and AWS differ only by `APP_DOMAIN=hzk.test` vs `APP_DOMAIN=<domain>` plus TLS.
 
 Why nginx on the box instead of an Application Load Balancer + ACM: an ALB is a fixed monthly
 cost that's larger than the instance itself at this size. When traffic or uptime needs grow,
@@ -75,8 +77,8 @@ Infrastructure (one-off, see [upgrade.md § First-time setup](upgrade.md#first-t
 - [ ] EC2 `t3.micro` (eu-west-2), Ubuntu 24.04 LTS x86_64, 20 GiB gp3, 2 GiB swap
 - [ ] Elastic IP attached
 - [ ] Security group: 80 and 443 open; 22 only from your IP (or use SSM Session Manager and close 22)
-- [ ] DNS (Microsoft): A records for apex, `www` and `admin` -> Elastic IP; MX/TXT left alone ([domain doc](domain-and-wildcards.md))
-- [ ] Let's Encrypt cert (HTTP-01) for apex + `www.` + `admin.`, auto-renewing via webroot
+- [ ] DNS (Microsoft): A records for apex, `www`, `admin` and `portal` -> Elastic IP; MX/TXT left alone ([domain doc](domain-and-wildcards.md))
+- [ ] Let's Encrypt cert (HTTP-01) for apex + `www.` + `admin.` + `portal.`, auto-renewing via webroot
 - [ ] Old site's short links re-entered in Filament > Redirects (list in [old-site/redirects.csv](old-site/redirects.csv), skip the `/` row)
 - [ ] Daily `pg_dump` to S3 and/or EBS snapshots via Data Lifecycle Manager
 - [ ] Old site audit done: [old-site/AUDIT.md](old-site/AUDIT.md)
