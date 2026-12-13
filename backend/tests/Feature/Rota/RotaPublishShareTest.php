@@ -2,6 +2,7 @@
 
 use App\Enums\PortalRole;
 use App\Filament\Portal\Pages\RotaPage;
+use App\Filament\Portal\Pages\SectionRotasPage;
 use App\Models\PortalSection;
 use App\Models\Rota;
 use App\Models\RotaAssignment;
@@ -112,6 +113,25 @@ it('creates, regenerates and revokes the share link', function () {
     psPage()->callAction('revokeShare');
     expect(app(PublicShares::class)->activeFor($this->rota))->toBeNull();
     $this->get(PS_HOST.'/share/'.$second->token)->assertNotFound();
+});
+
+it('renames the tab and moves delete into the header menu with confirmation', function () {
+    psPage()->assertSee('Review &amp; publish', false)->assertDontSee('Publish &amp; share', false);
+
+    $page = Livewire::actingAs($this->admin)
+        ->test(RotaPage::class, ['slug' => $this->section->slug, 'rota' => (string) $this->rota->id]);
+    $page->set('tab', 'build')->assertActionVisible('delete');
+    $page->callAction('delete')->assertRedirect(SectionRotasPage::getUrl(['slug' => $this->section->slug]));
+    expect(Rota::query()->whereKey($this->rota->id)->exists())->toBeFalse();
+});
+
+it('gives a non-manager no delete', function () {
+    app(RotaPublisher::class)->publish($this->rota);
+    $component = Livewire::actingAs($this->player)
+        ->test(RotaPage::class, ['slug' => $this->section->slug, 'rota' => (string) $this->rota->id]);
+    $component->assertActionHidden('delete');
+    $component->call('mountAction', 'delete')->call('callMountedAction');
+    expect(Rota::query()->whereKey($this->rota->id)->exists())->toBeTrue();
 });
 
 it('gives a non-manager no publish or share actions', function () {

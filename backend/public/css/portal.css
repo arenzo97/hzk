@@ -455,3 +455,11 @@
 .dark .portal-tag-input__badge { background: rgb(255 255 255 / 0.1); color: rgb(255 255 255 / 0.85); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.15); }
 .dark .portal-tag-input__menu { background: #1f2937; box-shadow: 0 4px 16px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.1); color: #fff; }
 .dark .portal-tag-input__menu li:hover, .dark .portal-tag-input__menu li.is-active { background: rgb(255 255 255 / 0.12); }
+
+.portal-rota-stats { display: grid; gap: 1rem; }
+.portal-rota-stats p, .portal-rota-stats ul { margin: 0.25rem 0 0; }
+.portal-rota-stats ul { padding-left: 1.25rem; list-style: disc; }
+.portal-rota-stats__table { width: 100%; border-collapse: collapse; font-size: 0.875rem; margin-top: 0.25rem; }
+.portal-rota-stats__table td { padding: 0.25rem 0.5rem; border-bottom: 1px solid #e5e7eb; }
+.portal-rota-stats__table td:nth-child(2) { text-align: right; font-variant-numeric: tabular-nums; }
+.dark .portal-rota-stats__table td { border-bottom-color: #374151; }

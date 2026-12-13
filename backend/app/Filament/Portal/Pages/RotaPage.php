@@ -11,9 +11,11 @@ use App\Portal\PortalHosts;
 use App\Portal\Rotas\RotaChanges;
 use App\Portal\Rotas\RotaDirectory;
 use App\Portal\Rotas\RotaPublisher;
+use App\Portal\Rotas\RotaStats;
 use App\Portal\Sections\SectionDirectory;
 use App\Portal\Shares\PublicShares;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Panel;
@@ -101,7 +103,7 @@ class RotaPage extends Page
         if ($this->canManageRotas()) {
             return ['calendar' => 'Calendar', 'availability' => 'Availability', 'build' => 'Build']
                 + ($published ? ['rota' => 'Rota'] : [])
-                + ['publish' => 'Publish & share'];
+                + ['publish' => 'Review & publish'];
         }
 
         $rota = $published ? ['rota' => 'Rota'] : [];
@@ -128,6 +130,11 @@ class RotaPage extends Page
         $share = app(PublicShares::class)->activeFor($this->rota());
 
         return $share ? rtrim(PortalHosts::homeUrl(), '/').'/share/'.$share->token : null;
+    }
+
+    public function stats(): array
+    {
+        return app(RotaStats::class)->for($this->rota());
     }
 
     public function pendingChanges(): RotaChanges
@@ -159,6 +166,21 @@ class RotaPage extends Page
     protected function getHeaderActions(): array
     {
         return [
+            ActionGroup::make([
+                Action::make('delete')
+                    ->label('Delete')
+                    ->icon('heroicon-o-trash')
+                    ->color('danger')
+                    ->visible(fn (): bool => $this->canManageRotas())
+                    ->authorize(fn (): bool => $this->canManageRotas())
+                    ->requiresConfirmation()
+                    ->modalDescription('This permanently deletes the rota, its dates and its share links.')
+                    ->action(function (): void {
+                        $rota = $this->guard();
+                        app(RotaPublisher::class)->delete($rota);
+                        $this->redirect($this->backUrl());
+                    }),
+            ])->icon('heroicon-m-ellipsis-vertical')->label('More')->iconButton()->visible(fn (): bool => $this->canManageRotas()),
             $this->managerAction('publish')
                 ->label('Publish')
                 ->icon('heroicon-o-megaphone')
@@ -189,16 +211,6 @@ class RotaPage extends Page
                 ->action(function (): void {
                     app(RotaPublisher::class)->unpublish($this->guard());
                     Notification::make()->title('Rota unpublished')->success()->send();
-                }),
-            $this->managerAction('delete')
-                ->label('Delete')
-                ->color('danger')
-                ->requiresConfirmation()
-                ->modalDescription('This permanently deletes the rota, its dates and its share links.')
-                ->action(function (): void {
-                    $rota = $this->guard();
-                    app(RotaPublisher::class)->delete($rota);
-                    $this->redirect($this->backUrl());
                 }),
             $this->managerAction('createShare')
                 ->label('Create share link')
