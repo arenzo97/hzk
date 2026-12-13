@@ -185,3 +185,40 @@ it('404s the share page for drafts, inactive sections and unknown tokens', funct
     $this->get(PS_HOST.'/share/'.$share->token)->assertNotFound();
     $this->get(PS_HOST.'/share/nope')->assertNotFound();
 });
+
+it('saves the announcement draft from the publish tab, managers only', function () {
+    psPage()->set('announcementDraft', 'Soundcheck at 9')->call('saveAnnouncement');
+    expect($this->rota->fresh()->announcement)->toBe('Soundcheck at 9');
+
+    Livewire::actingAs($this->player)
+        ->test(RotaPage::class, ['slug' => $this->section->slug, 'rota' => (string) $this->rota->id])
+        ->set('announcementDraft', 'Hacked')->call('saveAnnouncement');
+    expect($this->rota->fresh()->announcement)->toBe('Soundcheck at 9');
+
+    psPage()->set('announcementDraft', str_repeat('a', 1001))->call('saveAnnouncement')->assertHasErrors('announcementDraft');
+});
+
+it('shows only the published announcement to members and on the share page, escaped', function () {
+    psAssign($this->rota, $this->role, $this->player, $this->future);
+    app(RotaPublisher::class)->setAnnouncement($this->rota, '<i>Draft one</i>');
+    app(RotaPublisher::class)->publish($this->rota->fresh());
+    app(RotaPublisher::class)->setAnnouncement($this->rota, 'Secret draft');
+    $share = app(PublicShares::class)->create($this->rota, $this->admin);
+
+    $this->actingAs($this->player)->get(PS_HOST.'/sections/'.$this->section->slug.'/rotas/'.$this->rota->id)
+        ->assertOk()->assertSee('&lt;i&gt;Draft one&lt;/i&gt;', false)->assertDontSee('Secret draft');
+    $this->get(PS_HOST.'/share/'.$share->token)
+        ->assertOk()->assertSee('&lt;i&gt;Draft one&lt;/i&gt;', false)->assertDontSee('Secret draft');
+});
+
+it('lists an announcement change in the review preview', function () {
+    psAssign($this->rota, $this->role, $this->player, $this->future);
+    app(RotaPublisher::class)->publish($this->rota);
+    app(RotaPublisher::class)->setAnnouncement($this->rota, 'New');
+
+    psPage()->assertSee('Announcement updated');
+});
+
+it('renders the notification bell for a member', function () {
+    $this->actingAs($this->player)->get(PS_HOST.'/')->assertOk()->assertSee('fi-topbar-database-notifications-btn', false);
+});

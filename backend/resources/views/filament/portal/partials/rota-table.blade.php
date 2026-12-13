@@ -1,3 +1,7 @@
+@php($announcement = $announcement ?? null)
+@if ($announcement)
+    <div class="portal-rota-announcement">{!! nl2br(e($announcement)) !!}</div>
+@endif
 @php($table = $table ?? null)
 @php($me = $me ?? null)
 @if ($table->rows->isEmpty())

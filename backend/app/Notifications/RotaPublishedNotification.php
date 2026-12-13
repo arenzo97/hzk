@@ -17,7 +17,7 @@ class RotaPublishedNotification extends Notification implements ShouldQueue
     public int $tries = 3;
 
     /** @param  list<string>  $lines */
-    public function __construct(public Rota $rota, public array $lines, public ?string $shareUrl = null)
+    public function __construct(public Rota $rota, public array $lines, public ?string $shareUrl = null, public ?string $announcement = null)
     {
         $this->afterCommit();
     }
@@ -36,6 +36,6 @@ class RotaPublishedNotification extends Notification implements ShouldQueue
 
     public function toMail(User $notifiable): RotaPublishedMail
     {
-        return (new RotaPublishedMail($notifiable, $this->rota, $this->lines, $this->shareUrl))->to($notifiable->email);
+        return (new RotaPublishedMail($notifiable, $this->rota, $this->lines, $this->shareUrl, $this->announcement))->to($notifiable->email);
     }
 }

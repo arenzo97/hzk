@@ -18,7 +18,7 @@ class Rota extends Model
 
     protected $fillable = [
         'portal_section_id', 'name', 'description', 'status', 'availability_open',
-        'availability_requested_at', 'published_at', 'changes_published_at',
+        'availability_requested_at', 'published_at', 'changes_published_at', 'announcement', 'published_announcement',
     ];
 
     protected function casts(): array

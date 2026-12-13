@@ -24,6 +24,11 @@
     @elseif ($tab === 'rota' && $rota->isPublished())
         @php($table = \App\Portal\Rotas\PublishedRotaTable::for($rota))
         @php($mine = $table->mine(auth()->id()))
+        @if ($rota->published_announcement)
+            <x-filament::section heading="Announcement">
+                <div class="portal-rota-announcement">{!! nl2br(e($rota->published_announcement)) !!}</div>
+            </x-filament::section>
+        @endif
         <x-filament::section heading="Your dates">
             @if ($mine->isEmpty())
                 <p>You are not on the rota for any upcoming date.</p>
@@ -47,6 +52,13 @@
     @elseif ($tab === 'publish' && $manager)
         @php($changes = $this->pendingChanges())
         @php($shareUrl = $this->shareUrl())
+        <x-filament::section heading="Announcement" description="Plain text, up to 1000 characters. Published with the rota; everyone on it is told when it changes.">
+            <form wire:submit="saveAnnouncement" class="portal-announcement-form">
+                <textarea wire:model="announcementDraft" rows="4" maxlength="1000" class="portal-announcement-input" aria-label="Announcement"></textarea>
+                @error('announcementDraft')<p class="portal-announcement-error">{{ $message }}</p>@enderror
+                <x-filament::button type="submit" size="sm">Save announcement</x-filament::button>
+            </form>
+        </x-filament::section>
         <x-filament::section heading="Status">
             @if ($rota->isPublished())
                 <p>Published {{ $rota->published_at?->diffForHumans() }}@if ($rota->changes_published_at), changes published {{ $rota->changes_published_at->diffForHumans() }}@endif.</p>
@@ -61,6 +73,9 @@
                     @if ($changes->removed !== [])
                         <strong>Will be removed</strong>
                         <ul>@foreach ($changes->removed as $c)<li>{{ $c['user']->name }} - {{ $c['date']->format('D j M Y') }}@if ($c['role_name']) ({{ $c['role_name'] }})@endif</li>@endforeach</ul>
+                    @endif
+                    @if ($changes->announcementChanged)
+                        <p>Announcement updated.</p>
                     @endif
                     @if ($changes->detailsChanged)
                         <p>Dates, labels, notes or roles have also changed.</p>

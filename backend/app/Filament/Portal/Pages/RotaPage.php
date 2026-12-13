@@ -38,6 +38,8 @@ class RotaPage extends Page
     #[Url(as: 'tab')]
     public string $tab = '';
 
+    public string $announcementDraft = '';
+
     public static function getRoutePath(Panel $panel): string
     {
         return '/sections/{slug}/rotas/{rota}';
@@ -55,6 +57,7 @@ class RotaPage extends Page
         $this->sectionSlug = $slug;
         $this->rotaId = (int) $rota;
         $this->rota();
+        $this->announcementDraft = $this->canManageRotas() ? (string) $this->rota()->announcement : '';
 
         if (! array_key_exists($this->tab, $this->tabs())) {
             $this->tab = array_key_first($this->tabs());
@@ -123,6 +126,17 @@ class RotaPage extends Page
         if (array_key_exists($tab, $this->tabs())) {
             $this->tab = $tab;
         }
+    }
+
+    public function saveAnnouncement(): void
+    {
+        $this->guard();
+        $this->validate(['announcementDraft' => ['nullable', 'string', 'max:1000']]);
+
+        app(RotaPublisher::class)->setAnnouncement($this->rota(), $this->announcementDraft);
+        $this->announcementDraft = (string) $this->rota()->announcement;
+
+        Notification::make()->title('Announcement saved')->success()->send();
     }
 
     public function shareUrl(): ?string

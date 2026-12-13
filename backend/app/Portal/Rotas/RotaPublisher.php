@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Portal\Rotas;
 
 use App\Enums\RotaStatus;
+use App\Mail\RotaMailLines;
 use App\Models\PublicShare;
 use App\Models\Rota;
 use App\Models\RotaAssignment;
 use App\Models\RotaPublishedAssignment;
 use App\Models\User;
+use App\Notifications\RotaAnnouncementNotification;
 use App\Notifications\RotaAvailabilityRequestNotification;
 use App\Notifications\RotaChangedNotification;
 use App\Notifications\RotaPublishedNotification;
@@ -31,12 +33,20 @@ class RotaPublisher
 
         DB::transaction(function () use ($rota): void {
             $this->snapshot($rota);
-            $rota->update(['status' => RotaStatus::Published, 'published_at' => now(), 'changes_published_at' => null]);
+            $rota->update(['status' => RotaStatus::Published, 'published_at' => now(), 'changes_published_at' => null, 'published_announcement' => $this->clean($rota->announcement)]);
         });
 
         $this->futureSnapshot($rota)->groupBy('user_id')->each(function (Collection $rows) use ($rota): void {
-            $this->notify($rows->first()->user, new RotaPublishedNotification($rota, $rows->map(fn ($r) => $this->line($r->date, $r->label, $r->role_name))->all(), $this->shareUrl($rota)));
+            $this->notify($rows->first()->user, new RotaPublishedNotification($rota, $rows->map(fn ($r) => $this->line($r->date, $r->label, $r->role_name))->all(), $this->shareUrl($rota), $this->clean($rota->published_announcement)));
         });
+
+        $this->announce($rota, changed: true, withMail: false);
+    }
+
+    /** Saves the draft announcement; blank clears it. Nothing reaches members until publish. */
+    public function setAnnouncement(Rota $rota, ?string $text): void
+    {
+        $rota->update(['announcement' => $this->clean($text)]);
     }
 
     public function pendingChanges(Rota $rota): RotaChanges
@@ -75,7 +85,7 @@ class RotaPublisher
                 || (string) $a->role?->name !== (string) $s->role_name;
         });
 
-        return new RotaChanges($added, $removed, $detailsChanged);
+        return new RotaChanges($added, $removed, $detailsChanged, $this->clean($rota->announcement) !== $this->clean($rota->published_announcement));
     }
 
     public function publishChanges(Rota $rota): RotaChanges
@@ -84,8 +94,10 @@ class RotaPublisher
 
         DB::transaction(function () use ($rota): void {
             $this->snapshot($rota);
-            $rota->update(['changes_published_at' => now()]);
+            $rota->update(['changes_published_at' => now(), 'published_announcement' => $this->clean($rota->announcement)]);
         });
+
+        $this->announce($rota, changed: $changes->announcementChanged, withMail: true);
 
         $users = collect([...$changes->added, ...$changes->removed])->pluck('user')->unique('id');
 
@@ -143,6 +155,29 @@ class RotaPublisher
     public function closeAvailability(Rota $rota): void
     {
         $rota->update(['availability_open' => false]);
+    }
+
+    /** Tells everyone on the future snapshot, once, when a non-empty announcement has just been published. */
+    private function announce(Rota $rota, bool $changed, bool $withMail): void
+    {
+        $text = $this->clean($rota->published_announcement);
+
+        if (! $changed || $text === null) {
+            return;
+        }
+
+        $url = RotaMailLines::rotaUrl($rota);
+
+        $this->futureSnapshot($rota)->pluck('user')->unique('id')->each(function (User $user) use ($rota, $text, $url, $withMail): void {
+            $user->notify(new RotaAnnouncementNotification($rota, $text, $url, mail: $withMail));
+        });
+    }
+
+    private function clean(?string $text): ?string
+    {
+        $text = trim((string) $text);
+
+        return $text === '' ? null : $text;
     }
 
     private function shareUrl(Rota $rota): ?string

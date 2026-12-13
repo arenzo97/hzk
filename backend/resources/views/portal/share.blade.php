@@ -11,7 +11,7 @@
     <main class="portal-share__main">
         <h1>{{ $rota->name }}</h1>
         @if ($rota->description)<p>{{ $rota->description }}</p>@endif
-        @include('filament.portal.partials.rota-table', ['table' => $table, 'me' => null])
+        @include('filament.portal.partials.rota-table', ['table' => $table, 'me' => null, 'announcement' => $rota->published_announcement])
     </main>
 </body>
 </html>

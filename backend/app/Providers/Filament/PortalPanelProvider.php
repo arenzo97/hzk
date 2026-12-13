@@ -52,6 +52,8 @@ class PortalPanelProvider extends PanelProvider
             ->passwordReset()
             ->profile(EditProfile::class, isSimple: false)
             ->topNavigation()
+            ->databaseNotifications()
+            ->databaseNotificationsPolling('30s')
             ->navigation(fn (NavigationBuilder $builder): NavigationBuilder => PortalNavigation::build($builder))
             ->renderHook(PanelsRenderHook::AUTH_LOGIN_FORM_BEFORE, fn (): ?\Illuminate\Contracts\View\View => session()->has(AuthenticatePortal::REFUSED_FLASH)
                 ? view('filament.portal.refused', ['message' => session(AuthenticatePortal::REFUSED_FLASH)])

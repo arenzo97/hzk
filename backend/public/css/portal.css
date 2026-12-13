@@ -463,3 +463,8 @@
 .portal-rota-stats__table td { padding: 0.25rem 0.5rem; border-bottom: 1px solid #e5e7eb; }
 .portal-rota-stats__table td:nth-child(2) { text-align: right; font-variant-numeric: tabular-nums; }
 .dark .portal-rota-stats__table td { border-bottom-color: #374151; }
+
+.portal-rota-announcement { white-space: normal; overflow-wrap: anywhere; }
+.portal-announcement-form { display: grid; gap: 0.5rem; justify-items: start; }
+.portal-announcement-input { width: 100%; padding: 0.5rem; border: 1px solid rgb(0 0 0 / 0.2); border-radius: 0.5rem; background: transparent; color: inherit; font: inherit; }
+.portal-announcement-error { color: #b91c1c; font-size: 0.875rem; }
