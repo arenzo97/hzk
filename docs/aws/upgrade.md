@@ -27,12 +27,10 @@ sudo apt update && sudo apt -y upgrade
 sudo apt -y install ca-certificates curl git unattended-upgrades
 sudo dpkg-reconfigure -plow unattended-upgrades
 
-# 2 GiB swap: builds (composer / npm / astro) need it on small instances
 sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
 sudo mkswap /swapfile && sudo swapon /swapfile
 echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 
-# Docker Engine + compose plugin (official repo)
 sudo install -m 0755 -d /etc/apt/keyrings
 sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
 echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo $VERSION_CODENAME) stable" \
@@ -43,6 +41,8 @@ docker compose version
 ```
 
 Notes on the commands above:
+- The `fallocate`/`mkswap`/`swapon` lines create a 2 GiB swap file: builds (composer / npm / astro) need it on small instances
+- From `sudo install -m 0755 -d /etc/apt/keyrings` on: installs Docker Engine and the compose plugin from Docker's official apt repo
 - `sudo dpkg-reconfigure -plow unattended-upgrades`: automatic OS security updates
 - `sudo usermod -aG docker ubuntu`: log out/in afterwards
 - `docker compose version`: needs >= 2.24 for the !reset / !override tags below
@@ -53,7 +53,7 @@ The repo is public, so the server clones over HTTPS with no key. Production runs
 
 ```bash
 sudo mkdir -p /opt/app && sudo chown ubuntu: /opt/app
-git clone https://github.com/arenzo97/hzk.git /opt/app
+git clone <repo-url> /opt/app
 cd /opt/app
 git log --oneline -1
 ```
@@ -76,11 +76,11 @@ ENV
 chmod 600 /opt/app/.env
 ```
 
-`backend/.env` (Laravel). Start from the example and set the production values:
+`backend/.env` (Laravel). Start from the example and set the production values (`<app-name>` is the name shown in emails and page titles; keep the double quotes):
 
 ```bash
 cp backend/.env.example backend/.env && chmod 600 backend/.env
-sed -i -e 's/^APP_NAME=.*/APP_NAME="Project Hezekiah"/' -e 's/^APP_ENV=.*/APP_ENV=production/' -e 's/^APP_DEBUG=.*/APP_DEBUG=false/' -e 's|^APP_URL=.*|APP_URL=https://admin.example.org|' -e 's/^LOG_LEVEL=.*/LOG_LEVEL=warning/' -e 's/^DB_CONNECTION=.*/DB_CONNECTION=pgsql/' backend/.env
+sed -i -e 's/^APP_NAME=.*/APP_NAME="<app-name>"/' -e 's/^APP_ENV=.*/APP_ENV=production/' -e 's/^APP_DEBUG=.*/APP_DEBUG=false/' -e 's|^APP_URL=.*|APP_URL=https://admin.example.org|' -e 's/^LOG_LEVEL=.*/LOG_LEVEL=warning/' -e 's/^DB_CONNECTION=.*/DB_CONNECTION=pgsql/' backend/.env
 printf 'SESSION_SECURE_COOKIE=true\nDB_HOST=db\nDB_PORT=5432\nDB_DATABASE=church\nDB_USERNAME=postgres\n' >> backend/.env
 grep -E '^(APP_|DB_|SESSION_SECURE|LOG_LEVEL)' backend/.env
 ```

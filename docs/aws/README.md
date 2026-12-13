@@ -9,6 +9,8 @@ This folder describes how Hezekiah runs on AWS for the MVP, and how to apply upg
 
 The domain is `<domain>` (DNS at Microsoft 365).
 
+Commands use `example.org` as the domain: replace it with your own (written `<domain>` in prose). `<repo-url>`, `<app-name>`, `<email>` and `<elastic-ip>` are placeholders too.
+
 ## Target architecture
 
 ```
@@ -75,8 +77,8 @@ Infrastructure (one-off, see [upgrade.md § First-time setup](upgrade.md#first-t
 - [ ] EC2 `t3.micro` (eu-west-2), Ubuntu 24.04 LTS x86_64, 20 GiB gp3, 2 GiB swap
 - [ ] Elastic IP attached
 - [ ] Security group: 80 and 443 open; 22 only from your IP (or use SSM Session Manager and close 22)
-- [ ] DNS (Microsoft): A records for apex, `www` and `admin` -> Elastic IP; MX/TXT left alone ([domain doc](domain-and-wildcards.md))
-- [ ] Let's Encrypt cert (HTTP-01) for apex + `www.` + `admin.`, auto-renewing via webroot
+- [ ] DNS (Microsoft): A records for apex, `www`, `admin` and `portal` -> Elastic IP; MX/TXT left alone ([domain doc](domain-and-wildcards.md))
+- [ ] Let's Encrypt cert (HTTP-01) for apex + `www.` + `admin.` + `portal.`, auto-renewing via webroot
 - [ ] Old site's short links re-entered in Filament > Redirects (list in [old-site/redirects.csv](old-site/redirects.csv), skip the `/` row)
 - [ ] Daily `pg_dump` to S3 and/or EBS snapshots via Data Lifecycle Manager
 - [ ] Old site audit done: [old-site/AUDIT.md](old-site/AUDIT.md)
