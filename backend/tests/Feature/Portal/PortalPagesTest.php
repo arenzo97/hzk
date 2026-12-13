@@ -458,6 +458,29 @@ it('shows facebook posts in the card', function () {
     viewSection($section)->assertOk()->assertSee('Hello from the fellowship')->assertSee('Latest from Our Page');
 });
 
+it('links a facebook post to its permalink in a new tab', function () {
+    fakeFacebook([[
+        'id' => 'p1', 'message' => 'Hello from the fellowship', 'created_time' => '2026-12-01T10:00:00+0000',
+        'permalink_url' => 'https://facebook.com/p1',
+    ]]);
+    $fb = \App\Models\FacebookPage::factory()->create();
+    [$section] = sectionWithPages(['facebook_page_id' => $fb->id]);
+
+    viewSection($section)->assertOk()
+        ->assertSee('href="https://facebook.com/p1" target="_blank" rel="noopener noreferrer"', false);
+});
+
+it('renders no link for a facebook post whose url is not https', function () {
+    fakeFacebook([[
+        'id' => 'p1', 'message' => 'Hello from the fellowship', 'created_time' => '2026-12-01T10:00:00+0000',
+        'permalink_url' => 'http://facebook.com/p1',
+    ]]);
+    $fb = \App\Models\FacebookPage::factory()->create();
+    [$section] = sectionWithPages(['facebook_page_id' => $fb->id]);
+
+    viewSection($section)->assertOk()->assertSee('Hello from the fellowship')->assertDontSee('facebook.com/p1');
+});
+
 it('renders the card without facebook posts when the service fails', function () {
     fakeFacebook([]);
     $fb = \App\Models\FacebookPage::factory()->create();

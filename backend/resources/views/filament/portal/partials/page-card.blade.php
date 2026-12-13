@@ -35,6 +35,9 @@
                             @if ($post['message'])
                                 <p>{{ \Illuminate\Support\Str::limit(trim($post['message']), 280) }}</p>
                             @endif
+                            @if (str_starts_with(strtolower((string) $post['url']), 'https://'))
+                                <a href="{{ $post['url'] }}" target="_blank" rel="noopener noreferrer">View on Facebook</a>
+                            @endif
                         </li>
                     @endforeach
                 </ul>
