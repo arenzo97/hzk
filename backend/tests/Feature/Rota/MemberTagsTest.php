@@ -4,9 +4,13 @@ use App\Enums\PortalRole;
 use App\Filament\Portal\Pages\SectionMembersPage;
 use App\Filament\Resources\PortalSections\Pages\EditPortalSection;
 use App\Filament\Resources\PortalSections\RelationManagers\MembersRelationManager;
+use App\Filament\Support\SectionMemberFields;
 use App\Models\PortalSection;
+use App\Models\Rota;
+use App\Models\RotaRole;
 use App\Models\User;
 use App\Portal\Sections\SectionMembers;
+use App\Portal\Tags;
 use Filament\Facades\Filament;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
@@ -105,4 +109,41 @@ it('hides the tags action in admin without Update', function () {
 
     expect($refused)->not->toBeNull();
     expect(tagsOf($section, $member))->toBe([]);
+});
+
+it('suggests the distinct sorted union of member tags and role tags for that section only', function () {
+    $section = PortalSection::factory()->create();
+    $other = PortalSection::factory()->create();
+    $a = tagsMember($section);
+    $b = tagsMember($section);
+    $section->members()->updateExistingPivot($a->id, ['tags' => ['Keys', 'vocals']]);
+    $section->members()->updateExistingPivot($b->id, ['tags' => ['keys', 'sound']]);
+    $outsider = tagsMember($other);
+    $other->members()->updateExistingPivot($outsider->id, ['tags' => ['secret']]);
+    RotaRole::factory()->for(Rota::factory()->for($section, 'section'))->create(['suggested_tags' => ['drums', 'Vocals']]);
+    RotaRole::factory()->for(Rota::factory()->for($other, 'section'))->create(['suggested_tags' => ['hidden']]);
+
+    expect(Tags::suggestionsFor($section))->toBe(['drums', 'keys', 'sound', 'vocals']);
+});
+
+it('offers section suggestions on the portal Edit tags field', function () {
+    Filament::setCurrentPanel('portal');
+    $section = PortalSection::factory()->create();
+    $admin = tagsMember($section, PortalRole::Admin);
+    $member = tagsMember($section);
+    $section->members()->updateExistingPivot($member->id, ['tags' => ['keys']]);
+    $this->actingAs($admin);
+
+    Livewire::test(SectionMembersPage::class, ['slug' => $section->slug])
+        ->mountTableAction('editTags', $member)
+        ->assertSeeHtml('keys');
+    expect(SectionMemberFields::tagsInput($section)->getSuggestions())->toBe(['keys']);
+});
+
+it('sorts suggestions as plain strings', function () {
+    $section = PortalSection::factory()->create();
+    $member = tagsMember($section);
+    $section->members()->updateExistingPivot($member->id, ['tags' => ['9', '10', 'b', 'a']]);
+
+    expect(Tags::suggestionsFor($section))->toBe(['10', '9', 'a', 'b']);
 });

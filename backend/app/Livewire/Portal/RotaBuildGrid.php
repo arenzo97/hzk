@@ -12,6 +12,7 @@ use App\Portal\Rotas\RotaBuilder;
 use App\Portal\Rotas\RotaCalendar;
 use App\Portal\Rotas\RotaDirectory;
 use App\Portal\Sections\SectionDirectory;
+use App\Portal\Tags;
 use Carbon\CarbonImmutable;
 use Filament\Notifications\Notification;
 use Illuminate\Contracts\View\View;
@@ -28,7 +29,7 @@ class RotaBuildGrid extends Component
     /** @var array<int, string> */
     public array $roleNames = [];
 
-    /** @var array<int, string> */
+    /** @var array<int, list<string>> */
     public array $roleTags = [];
 
     /** @var array<string, true> Role fields edited locally and not yet saved: "n<id>" (name), "t<id>" (tags). */
@@ -48,7 +49,8 @@ class RotaBuildGrid extends Component
 
     public string $newRoleName = '';
 
-    public string $newRoleTags = '';
+    /** @var list<string> */
+    public array $newRoleTags = [];
 
     public function mount(int $rotaId): void
     {
@@ -97,7 +99,7 @@ class RotaBuildGrid extends Component
 
         foreach ($roles as $role) {
             $names[$role->id] = isset($this->dirty['n'.$role->id]) ? ($this->roleNames[$role->id] ?? $role->name) : $role->name;
-            $tags[$role->id] = isset($this->dirty['t'.$role->id]) ? ($this->roleTags[$role->id] ?? '') : implode(', ', $role->suggested_tags ?? []);
+            $tags[$role->id] = isset($this->dirty['t'.$role->id]) ? ($this->roleTags[$role->id] ?? []) : array_values($role->suggested_tags ?? []);
         }
 
         $this->roleNames = $names;
@@ -116,14 +118,8 @@ class RotaBuildGrid extends Component
 
         foreach ($rota->roles()->orderBy('sort')->orderBy('id')->get() as $role) {
             $this->roleNames[$role->id] = $role->name;
-            $this->roleTags[$role->id] = implode(', ', $role->suggested_tags ?? []);
+            $this->roleTags[$role->id] = array_values($role->suggested_tags ?? []);
         }
-    }
-
-    /** @return list<string> */
-    private function splitTags(string $tags): array
-    {
-        return explode(',', $tags);
     }
 
     private function role(Rota $rota, int $id): RotaRole
@@ -238,9 +234,9 @@ class RotaBuildGrid extends Component
             return;
         }
 
-        app(RotaBuilder::class)->addRole($rota, mb_substr($this->newRoleName, 0, 120), $this->splitTags($this->newRoleTags));
+        app(RotaBuilder::class)->addRole($rota, mb_substr($this->newRoleName, 0, 120), $this->newRoleTags);
         $this->newRoleName = '';
-        $this->newRoleTags = '';
+        $this->newRoleTags = [];
         $this->loadRoles($rota);
     }
 
@@ -251,7 +247,7 @@ class RotaBuildGrid extends Component
 
         unset($this->dirty['n'.$roleId], $this->dirty['t'.$roleId]);
         $this->roleNames[$roleId] = $role->name;
-        $this->roleTags[$roleId] = implode(', ', $role->suggested_tags ?? []);
+        $this->roleTags[$roleId] = array_values($role->suggested_tags ?? []);
         $this->editingRoleId = $roleId;
     }
 
@@ -279,7 +275,7 @@ class RotaBuildGrid extends Component
             return;
         }
 
-        app(RotaBuilder::class)->updateRole($role, mb_substr($name, 0, 120), $this->splitTags($this->roleTags[$roleId] ?? ''));
+        app(RotaBuilder::class)->updateRole($role, mb_substr($name, 0, 120), (array) ($this->roleTags[$roleId] ?? []));
         unset($this->dirty['n'.$roleId], $this->dirty['t'.$roleId]);
 
         if ($this->editingRoleId === $roleId) {
@@ -366,6 +362,7 @@ class RotaBuildGrid extends Component
 
         return view('livewire.portal.rota-build-grid', [
             'rota' => $rota,
+            'suggestions' => Tags::suggestionsFor($rota->section),
             'roles' => $roles,
             'dates' => $dates,
             'columns' => $columns,

@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Filament\Support;
 
 use App\Enums\PortalRole;
+use App\Models\PortalSection;
 use App\Models\User;
 use App\Portal\Sections\InviteResult;
 use App\Portal\Sections\SectionMembers;
+use App\Portal\Tags;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\TextInput;
@@ -31,9 +33,9 @@ class SectionMemberFields
         return Select::make('role')->options(self::roleOptions())->required();
     }
 
-    public static function tagsInput(): TagsInput
+    public static function tagsInput(PortalSection $section): TagsInput
     {
-        return TagsInput::make('tags')->nestedRecursiveRules(['max:30'])->rule('max:20')->helperText('For example: keys, vocals, sound. Shown in lowercase.');
+        return TagsInput::make('tags')->suggestions(fn (): array => Tags::suggestionsFor($section))->nestedRecursiveRules(['max:30'])->rule('max:20')->helperText('For example: keys, vocals, sound. Shown in lowercase.');
     }
 
     /** @return array<int, mixed> */

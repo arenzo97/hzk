@@ -141,11 +141,11 @@ it('refuses to change a past row without an error', function () {
 it('adds, renames and removes roles', function () {
     $grid = ($this->grid)();
 
-    $grid->set('newRoleName', 'Drums')->set('newRoleTags', 'Drums, percussion')->call('addRole');
+    $grid->set('newRoleName', 'Drums')->set('newRoleTags', ['Drums', 'percussion'])->call('addRole');
     $drums = $this->rota->roles()->where('name', 'Drums')->first();
     expect($drums->suggested_tags)->toBe(['drums', 'percussion']);
 
-    $grid->call('editRole', $drums->id)->set('roleNames.'.$drums->id, 'Kit')->set('roleTags.'.$drums->id, 'kit')->call('saveRole', $drums->id);
+    $grid->call('editRole', $drums->id)->set('roleNames.'.$drums->id, 'Kit')->set('roleTags.'.$drums->id, ['kit'])->call('saveRole', $drums->id);
     expect($drums->fresh()->name)->toBe('Kit')->and($drums->fresh()->suggested_tags)->toBe(['kit']);
 
     $grid->call('removeRole', $drums->id);
@@ -153,9 +153,9 @@ it('adds, renames and removes roles', function () {
 });
 
 it('prefills new role tags from the role name via the client and normalises server-side', function () {
-    ($this->grid)()->assertSeeHtml('$wire.newRoleTags = $event.target.value')->assertSeeHtml('wire:model="newRoleTags"');
+    ($this->grid)()->assertSeeHtml('$wire.newRoleTags = v === ')->assertSeeHtml('wire:model="newRoleTags"')->assertSeeHtml('portal-tag-input');
 
-    ($this->grid)()->set('newRoleName', 'Drummer')->set('newRoleTags', 'Drummer')->call('addRole');
+    ($this->grid)()->set('newRoleName', 'Drummer')->set('newRoleTags', ['Drummer'])->call('addRole');
     expect($this->rota->roles()->where('name', 'Drummer')->first()->suggested_tags)->toBe(['drummer']);
 });
 
@@ -439,7 +439,7 @@ it('exits edit mode on save and persists normalised tags', function () {
     ($this->grid)()
         ->call('editRole', $this->role->id)
         ->set('roleNames.'.$this->role->id, 'Singer')
-        ->set('roleTags.'.$this->role->id, ' Vocals, ALTO ')
+        ->set('roleTags.'.$this->role->id, [' Vocals', 'ALTO '])
         ->call('saveRole', $this->role->id)
         ->assertSet('editingRoleId', null);
 
@@ -461,7 +461,7 @@ it('discards changes on cancel', function () {
         ->call('cancelEdit')
         ->assertSet('editingRoleId', null)
         ->assertSet('roleNames.'.$this->role->id, 'Lead')
-        ->assertSet('roleTags.'.$this->role->id, 'vocals');
+        ->assertSet('roleTags.'.$this->role->id, ['vocals']);
 
     expect($this->role->fresh()->name)->toBe('Lead');
 });
@@ -474,4 +474,20 @@ it('shows the empty state when there are no roles', function () {
 
 it('leaves edit mode when the edited role is removed', function () {
     ($this->grid)()->call('editRole', $this->role->id)->call('removeRole', $this->role->id)->assertSet('editingRoleId', null);
+});
+
+it('renders the edit row tags as a tag input offering section suggestions', function () {
+    ($this->grid)()
+        ->call('editRole', $this->role->id)
+        ->assertSeeHtml('wire:model="roleTags.'.$this->role->id.'"')
+        ->assertSeeHtml('portal-tag-input');
+});
+
+it('renders the tag input as an accessible combobox tied to its listbox', function () {
+    $html = ($this->grid)()->html();
+
+    expect($html)->toContain('role="combobox"')
+        ->and($html)->toContain('aria-autocomplete="list"');
+    preg_match('/aria-controls="([^"]+)"/', $html, $m);
+    expect($m[1] ?? null)->not->toBeNull()->and($html)->toContain('id="'.$m[1].'"');
 });

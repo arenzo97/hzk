@@ -77,7 +77,7 @@ class MembersRelationManager extends RelationManager
                     ->label('Edit tags')
                     ->icon('heroicon-o-tag')
                     ->authorize(fn (): bool => self::canManage())
-                    ->schema([SectionMemberFields::tagsInput()])
+                    ->schema([SectionMemberFields::tagsInput($this->getOwnerRecord())])
                     ->fillForm(fn (User $record): array => ['tags' => $record->pivot?->tags ?? []])
                     ->action(function (User $record, array $data) use ($members): void {
                         $members->setTags($this->getOwnerRecord(), $record, $data['tags'] ?? []);
