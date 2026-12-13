@@ -91,7 +91,7 @@ class RotaPage extends Page
     public function tabs(): array
     {
         if ($this->canManageRotas()) {
-            return ['calendar' => 'Calendar', 'availability' => 'Availability'];
+            return ['calendar' => 'Calendar', 'availability' => 'Availability', 'build' => 'Build'];
         }
 
         return ['availability' => 'Availability'];

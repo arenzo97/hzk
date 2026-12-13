@@ -334,3 +334,38 @@
 .portal-answers__table th, .portal-answers__table td { border: 1px solid rgb(0 0 0 / 0.12); padding: 0.4rem 0.6rem; text-align: left; white-space: nowrap; }
 .portal-answers__table td.is-yes { background: #bbf7d0; color: #14532d; }
 .portal-answers__table td.is-no { background: #fecaca; color: #7f1d1d; }
+
+.portal-build__roles { margin-bottom: 1rem; }
+.portal-build__role { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
+.portal-build__role input { border: 1px solid rgb(0 0 0 / 0.2); border-radius: 0.375rem; padding: 0.3rem 0.5rem; }
+.portal-build__role button { border: 1px solid rgb(0 0 0 / 0.2); border-radius: 0.375rem; padding: 0.3rem 0.6rem; cursor: pointer; }
+.portal-build__scroll { overflow-x: auto; }
+.portal-build__table { border-collapse: collapse; width: 100%; font-size: 0.875rem; }
+.portal-build__table th, .portal-build__table td { border: 1px solid rgb(0 0 0 / 0.12); padding: 0.4rem 0.6rem; text-align: left; vertical-align: top; min-width: 9rem; }
+.portal-build__table tr.is-past { opacity: 0.55; }
+.portal-build__people { list-style: none; margin: 0 0 0.3rem; padding: 0; }
+.portal-build__people button { border: 0; background: transparent; cursor: pointer; margin-left: 0.25rem; }
+.portal-build__picker { position: relative; }
+.portal-build__add { border: 0; background: transparent; cursor: pointer; color: rgb(0 0 0 / 0.6); padding: 0; }
+.portal-build__close { position: absolute; top: 0.2rem; right: 0.4rem; border: 0; background: transparent; cursor: pointer; }
+.portal-build__picker > ul { list-style: none; margin: 0.3rem 0 0; padding: 0.3rem; max-height: 16rem; overflow-y: auto; min-width: 16rem; background: #fff; border: 1px solid rgb(0 0 0 / 0.2); border-radius: 0.5rem; position: absolute; z-index: 10; }
+.portal-build__picker > input { margin-top: 0.3rem; width: 100%; }
+.portal-build__picker li button { display: flex; gap: 0.3rem; flex-wrap: wrap; align-items: center; width: 100%; text-align: left; border: 0; background: transparent; padding: 0.3rem; cursor: pointer; }
+.portal-build__picker li button:hover { background: rgb(0 0 0 / 0.05); }
+.portal-build__chip { background: rgb(0 0 0 / 0.08); border-radius: 999px; padding: 0 0.45rem; font-size: 0.75rem; }
+.portal-build__match { font-size: 0.75rem; font-weight: 600; }
+.portal-build__badge { font-size: 0.75rem; color: rgb(0 0 0 / 0.55); }
+.portal-build__badge.is-yes { color: #15803d; }
+.portal-build__badge.is-no { color: #b45309; font-weight: 600; }
+
+.dark .portal-build__table th, .dark .portal-build__table td, .dark .portal-build__role input, .dark .portal-build__role button { border-color: rgb(255 255 255 / 0.15); }
+.dark .portal-build__role input { background: transparent; color: inherit; }
+.dark .portal-build__add { color: rgb(255 255 255 / 0.7); }
+.dark .portal-build__picker > ul { background: #1f2937; border-color: rgb(255 255 255 / 0.2); color: #f3f4f6; }
+.dark .portal-build__picker > input { background: #111827; color: #f3f4f6; border: 1px solid rgb(255 255 255 / 0.2); }
+.dark .portal-build__picker li button { color: inherit; }
+.dark .portal-build__picker li button:hover { background: rgb(255 255 255 / 0.08); }
+.dark .portal-build__chip { background: rgb(255 255 255 / 0.12); }
+.dark .portal-build__badge { color: rgb(255 255 255 / 0.65); }
+.dark .portal-build__badge.is-yes { color: #4ade80; }
+.dark .portal-build__badge.is-no { color: #fbbf24; }

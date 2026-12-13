@@ -1,0 +1,288 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Livewire\Portal;
+
+use App\Models\Rota;
+use App\Models\RotaRole;
+use App\Models\User;
+use App\Portal\PortalTime;
+use App\Portal\Rotas\RotaBuilder;
+use App\Portal\Rotas\RotaDirectory;
+use App\Portal\Sections\SectionDirectory;
+use Filament\Notifications\Notification;
+use Illuminate\Contracts\View\View;
+use InvalidArgumentException;
+use Livewire\Attributes\Locked;
+use Livewire\Component;
+
+/** Managers' build grid: dates x roles with assignments, plus the roles editor. */
+class RotaBuildGrid extends Component
+{
+    #[Locked]
+    public int $rotaId = 0;
+
+    /** @var array<int, string> */
+    public array $roleNames = [];
+
+    /** @var array<int, string> */
+    public array $roleTags = [];
+
+    /** @var array<string, true> Role fields edited locally and not yet saved: "n<id>" (name), "t<id>" (tags). */
+    public array $dirty = [];
+
+    /** The open picker cell, "{dateId}:{roleId|none}"; held on the server so polls keep it open. */
+    public ?string $openCell = null;
+
+    public string $newRoleName = '';
+
+    public string $newRoleTags = '';
+
+    public function mount(int $rotaId): void
+    {
+        $this->rotaId = $rotaId;
+        $rota = $this->requireManager();
+        $this->loadRoles($rota);
+    }
+
+    private function user(): User
+    {
+        /** @var User $user */
+        $user = auth()->user();
+
+        return $user;
+    }
+
+    /** Re-resolved on every call through the user's visible sections; only managers get through. */
+    private function requireManager(): Rota
+    {
+        $rota = Rota::query()->with('section')->find($this->rotaId);
+        abort_if($rota === null, 404);
+
+        $section = app(SectionDirectory::class)->findForUser($this->user(), $rota->section->slug);
+        abort_unless(app(RotaDirectory::class)->visibleTo($this->user(), $section)->contains('id', $rota->getKey()), 404);
+        abort_unless(app(SectionDirectory::class)->canManageRotas($this->user(), $section), 403);
+
+        return $rota;
+    }
+
+    public function updatedRoleNames(mixed $value, string $key): void
+    {
+        $this->dirty['n'.$key] = true;
+    }
+
+    public function updatedRoleTags(mixed $value, string $key): void
+    {
+        $this->dirty['t'.$key] = true;
+    }
+
+    /** Refresh from the database, keeping fields edited locally; adds new roles and drops removed ones. */
+    private function syncRoles(Rota $rota): void
+    {
+        $roles = $rota->roles()->orderBy('sort')->orderBy('id')->get();
+        $names = [];
+        $tags = [];
+
+        foreach ($roles as $role) {
+            $names[$role->id] = isset($this->dirty['n'.$role->id]) ? ($this->roleNames[$role->id] ?? $role->name) : $role->name;
+            $tags[$role->id] = isset($this->dirty['t'.$role->id]) ? ($this->roleTags[$role->id] ?? '') : implode(', ', $role->suggested_tags ?? []);
+        }
+
+        $this->roleNames = $names;
+        $this->roleTags = $tags;
+        $this->dirty = array_intersect_key($this->dirty, array_flip(array_merge(
+            $roles->map(fn ($r) => 'n'.$r->id)->all(),
+            $roles->map(fn ($r) => 't'.$r->id)->all(),
+        )));
+    }
+
+    private function loadRoles(Rota $rota): void
+    {
+        $this->dirty = [];
+        $this->roleNames = [];
+        $this->roleTags = [];
+
+        foreach ($rota->roles()->orderBy('sort')->orderBy('id')->get() as $role) {
+            $this->roleNames[$role->id] = $role->name;
+            $this->roleTags[$role->id] = implode(', ', $role->suggested_tags ?? []);
+        }
+    }
+
+    /** @return list<string> */
+    private function splitTags(string $tags): array
+    {
+        return explode(',', $tags);
+    }
+
+    private function role(Rota $rota, int $id): RotaRole
+    {
+        return $rota->roles()->whereKey($id)->first() ?? abort(404);
+    }
+
+    private function refuse(string $message): void
+    {
+        Notification::make()->danger()->title($message)->send();
+    }
+
+    public function assign(int $dateId, ?int $roleId, int $userId): void
+    {
+        $rota = $this->requireManager();
+
+        try {
+            $date = $rota->dates()->whereKey($dateId)->first() ?? abort(404);
+            $role = $roleId ? $this->role($rota, $roleId) : null;
+            $user = $rota->section->members()->whereKey($userId)->first()
+                ?? throw new InvalidArgumentException('Only members of the section can be assigned.');
+
+            app(RotaBuilder::class)->assign($date, $user, $role);
+            $this->openCell = null;
+        } catch (InvalidArgumentException $e) {
+            $this->refuse($e->getMessage());
+        }
+    }
+
+    public function unassign(int $dateId, ?int $roleId, int $userId): void
+    {
+        $rota = $this->requireManager();
+
+        try {
+            $date = $rota->dates()->whereKey($dateId)->first() ?? abort(404);
+            $role = $roleId ? $this->role($rota, $roleId) : null;
+
+            app(RotaBuilder::class)->unassign($date, User::query()->find($userId) ?? abort(404), $role);
+        } catch (InvalidArgumentException $e) {
+            $this->refuse($e->getMessage());
+        }
+    }
+
+    public function openPicker(string $cell): void
+    {
+        $rota = $this->requireManager();
+        $this->openCell = null;
+
+        if (preg_match('/^(\d+):(\d+|none)$/', $cell, $m) !== 1) {
+            return;
+        }
+
+        $date = $rota->dates()->whereKey((int) $m[1])->first();
+
+        if ($date === null || $date->date->format('Y-m-d') < PortalTime::today()->format('Y-m-d')) {
+            return;
+        }
+
+        if ($m[2] === 'none' ? $rota->roles()->exists() : ! $rota->roles()->whereKey((int) $m[2])->exists()) {
+            return;
+        }
+
+        $this->openCell = $cell;
+    }
+
+    public function closePicker(): void
+    {
+        $this->requireManager();
+        $this->openCell = null;
+    }
+
+    public function addRole(): void
+    {
+        $rota = $this->requireManager();
+
+        if (trim($this->newRoleName) === '') {
+            $this->refuse('Give the role a name.');
+
+            return;
+        }
+
+        app(RotaBuilder::class)->addRole($rota, mb_substr($this->newRoleName, 0, 120), $this->splitTags($this->newRoleTags));
+        $this->newRoleName = '';
+        $this->newRoleTags = '';
+        $this->loadRoles($rota);
+    }
+
+    public function saveRole(int $roleId): void
+    {
+        $rota = $this->requireManager();
+        $role = $this->role($rota, $roleId);
+        $name = trim($this->roleNames[$roleId] ?? '');
+
+        if ($name === '') {
+            $this->refuse('Give the role a name.');
+
+            return;
+        }
+
+        app(RotaBuilder::class)->updateRole($role, mb_substr($name, 0, 120), $this->splitTags($this->roleTags[$roleId] ?? ''));
+        unset($this->dirty['n'.$roleId], $this->dirty['t'.$roleId]);
+        $this->syncRoles($rota);
+    }
+
+    public function moveRole(int $roleId, int $direction): void
+    {
+        $rota = $this->requireManager();
+        $ids = $rota->roles()->orderBy('sort')->orderBy('id')->pluck('id')->all();
+        $this->role($rota, $roleId);
+
+        $from = array_search($roleId, $ids, true);
+        $to = $from + ($direction < 0 ? -1 : 1);
+
+        if ($to < 0 || $to >= count($ids)) {
+            return;
+        }
+
+        [$ids[$from], $ids[$to]] = [$ids[$to], $ids[$from]];
+        app(RotaBuilder::class)->reorderRoles($rota, $ids);
+        $this->loadRoles($rota);
+    }
+
+    public function removeRole(int $roleId): void
+    {
+        $rota = $this->requireManager();
+
+        app(RotaBuilder::class)->removeRole($this->role($rota, $roleId));
+        $this->loadRoles($rota);
+    }
+
+    public function render(): View
+    {
+        $rota = $this->requireManager();
+        $builder = app(RotaBuilder::class);
+        $roles = $rota->roles()->orderBy('sort')->orderBy('id')->get();
+        $dates = $rota->dates()->with('assignments.user')->get();
+        $today = PortalTime::today()->format('Y-m-d');
+
+        $columns = $roles->map(fn (RotaRole $r) => ['role' => $r, 'key' => $r->id, 'label' => $r->name])->all();
+
+        if ($roles->isEmpty()) {
+            $columns = [['role' => null, 'key' => 0, 'label' => 'People']];
+        } elseif ($builder->hasRolelessAssignments($rota)) {
+            $columns[] = ['role' => null, 'key' => 0, 'label' => 'People (no role)'];
+        }
+
+        $this->syncRoles($rota);
+
+        $candidates = collect();
+
+        if ($this->openCell !== null) {
+            [$dateId, $roleKey] = explode(':', $this->openCell);
+            $date = $dates->firstWhere('id', (int) $dateId);
+            $role = $roles->firstWhere('id', (int) $roleKey);
+
+            if ($date !== null && $date->date->format('Y-m-d') >= $today && ($role !== null || $roles->isEmpty())) {
+                $candidates = $builder->candidates($rota, $date, $role);
+            } else {
+                $this->openCell = null;
+            }
+        }
+
+        return view('livewire.portal.rota-build-grid', [
+            'rota' => $rota,
+            'roles' => $roles,
+            'dates' => $dates,
+            'columns' => $columns,
+            'candidates' => $candidates,
+            'canAddToRoleless' => $roles->isEmpty(),
+            'today' => $today,
+        ]);
+    }
+}

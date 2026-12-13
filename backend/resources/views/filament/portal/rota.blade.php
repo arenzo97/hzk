@@ -21,6 +21,10 @@
         <x-filament::section>
             @livewire(\App\Livewire\Portal\RotaMonthGrid::class, ['rotaId' => $rota->getKey(), 'mode' => 'dates'], key('grid-dates-'.$rota->getKey()))
         </x-filament::section>
+    @elseif ($tab === 'build' && $manager)
+        <x-filament::section>
+            @livewire(\App\Livewire\Portal\RotaBuildGrid::class, ['rotaId' => $rota->getKey()], key('build-'.$rota->getKey()))
+        </x-filament::section>
     @else
         @if ($manager)
             <x-filament::section heading="Answers">
