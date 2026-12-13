@@ -46,7 +46,7 @@ Ben         │ ✓ available│ ✓ assigned   │ ✓ available
   - **Portal Admins** set them, and HZK Admins can set them in admin.
   - A role can name the tags it suggests ("Keys" → `keys`). The picker shows matching members first, but anyone can still be picked.
 - **"Can't make it" is out of the MVP (owner, 2026-12-13).** No swaps, drop-outs or requests in the first version. Portal Admins fix the rota themselves.
-- **Notifications (owner):** email, if the member has an address, plus a shareable link to the rota. Sent **automatically when the rota is published** (owner).
+- **Notifications (owner):** email, if the member has an address, plus a shareable link to the rota. Sent **automatically when the rota is published** (owner). After publishing, edits stay unpublished until the admin presses **Publish changes**. Then **only the people affected** are emailed: someone added gets their new dates, and someone removed is told they're off (owner).
 - **Two admins editing at once (owner):** **polling first, Reverb later.** The rota grid refreshes every few seconds via Livewire polling, and the last change to a cell wins. Websockets (Laravel Reverb) can come later if near-instant sync matters.
 - **Draft and published (from the owner's public-share answer):** a rota is a draft until published. The public link shows **all available information** of the published rota (dates, roles, names, notes) and updates live after later edits.
 - **Shareable view (owner):** each rota has a read-only shareable view, barebones for now, available once published, via a revocable link.
