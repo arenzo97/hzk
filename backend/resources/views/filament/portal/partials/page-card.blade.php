@@ -25,7 +25,7 @@
         @if ($facebookPosts !== [])
             <section class="portal-page-card__facebook">
                 <h3 class="portal-page-card__subtitle">{{ filled($page->facebook_heading) ? trim($page->facebook_heading) : 'Latest from '.$page->facebookPage->displayLabel() }}</h3>
-                <ul class="portal-page-card__list">
+                <ul class="portal-page-card__list portal-fbposts">
                     @foreach ($facebookPosts as $post)
                         <li class="portal-fbpost">
                             @if ($post['image'])

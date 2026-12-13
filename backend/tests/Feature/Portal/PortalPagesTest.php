@@ -455,7 +455,8 @@ it('shows facebook posts in the card', function () {
     $fb = \App\Models\FacebookPage::factory()->create(['name' => 'Our Page']);
     [$section] = sectionWithPages(['facebook_page_id' => $fb->id]);
 
-    viewSection($section)->assertOk()->assertSee('Hello from the fellowship')->assertSee('Latest from Our Page');
+    viewSection($section)->assertOk()->assertSee('Hello from the fellowship')->assertSee('Latest from Our Page')
+        ->assertSee('portal-page-card__list portal-fbposts', false);
 });
 
 it('links a facebook post to its permalink in a new tab', function () {
