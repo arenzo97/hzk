@@ -7,7 +7,7 @@ Sections are mostly empty in release 1 ("This application is under construction.
 ## Goals
 
 - HZK Admins pick published website pages for a section and set their order.
-- Members see those pages listed on the section page, each opening on the public site.
+- Members see those pages' **contents shown in the portal**: one card per page, stacked on the section page in the admin's order. (Revised 2026-12-13: the first version only listed links, and the owner expected the contents displayed.)
 - Links never go stale: a renamed slug follows, an unpublished page disappears, and a deleted page is removed.
 
 ## Non-goals and anti-goals
@@ -25,6 +25,14 @@ Sections are mostly empty in release 1 ("This application is under construction.
 | B | Free links (label and URL) | Flexible, but breaks silently when slugs change. Overlaps with app links. |
 | C | Both in one list | Most flexible, but blurs into app links before they're designed. |
 
+Display approaches (revision):
+
+| | Approach | Trade-off |
+|---|---|---|
+| **A (chosen)** | Draw each page as a card in the portal: title, banner image, rich content, attachments, and featured links on Feature pages | Feels native and works on phones. Parts the website builds specially (collection post lists, Facebook posts, embeds) get a "View on website" link for now. |
+| B | Embed the real website page in a frame | Identical look, but brings the site's header, nav and footer, has awkward frame heights, and is clunky on phones. |
+| C | Rich text only | Smallest build, but attachments and links are lost. |
+
 ## Design
 
 - **Data:** pivot table `portal_section_page`:
@@ -39,22 +47,27 @@ Sections are mostly empty in release 1 ("This application is under construction.
   - Detach.
   - Drag to reorder.
   - Gated by `Update:PortalSection`, like Members.
-- **Portal section page:**
-  - When the section has at least one linked page that is still published, show a **Website pages** list, ordered by `sort`. Each item shows the page title and opens `<site_url>/<slug>` in a new tab (`rel="noopener"`) with an external-link marker.
-  - Unpublished pages are hidden but stay attached.
-  - With no visible pages, the "This application is under construction." placeholder stays.
-- Reading goes through a small service, `App\Portal\Sections\SectionPages::visibleFor(PortalSection)`, following the portal's data-ownership rule.
+- **Portal section page (revised):** one card per visible page (live and top-level), in pivot `sort` order. **Layout (owner):** cards stack in one column on mobile and form a grid on desktop (2 columns from the `md` breakpoint, 3 from `xl`), following the sort order left to right. Each card shows:
+  - The **title** as the card heading.
+  - The **banner image**, if the page has one.
+  - The **rich content**: the page's stored HTML, exactly as the website renders it. It comes from trusted editors, the same as the public site, and is styled with `fi-prose`.
+  - **Attachments** (the page's assets) as download links.
+  - **Featured links** on Feature pages: label, URL and icon, like the website.
+  - For **Collection** pages, and pages with an **embed** or **Facebook posts**, a "View on website" link (`<site_url>/<slug>`, new tab) in place of those parts.
+  - A small "View on website" link in every card's footer.
+  - Hidden pages stay attached. With no visible pages, the "This application is under construction." placeholder stays.
+- Reading goes through `App\Portal\Sections\SectionPages`, following the portal's data-ownership rule. `visibleFor()` returns the visible `Page` models, with their banner, assets and featured links eager-loaded, for the cards.
 
 ## Tests
 
 - Attach, detach and reorder in admin. A role without `Update:PortalSection` can't do any of them.
 - Only published pages can be attached.
-- The section page lists visible pages in order, with the correct URLs (including the homepage `/`) and a new-tab target.
+- The section page shows one card per visible page in order: title, content HTML, attachments, and featured links on a Feature page. A Collection page shows the "View on website" link, with the correct URL (including the homepage `/`).
 - An unpublished page is hidden. A deleted page is removed.
 - The placeholder shows only when there are no visible pages.
 - A non-member still gets a 404.
 
 ## Left to the builder
 
-- The exact markup and styling of the list (use the `portal.css` card or list styles).
+- The exact markup and styling of the cards (use the `portal.css` card styles).
 - The relation-manager column layout.

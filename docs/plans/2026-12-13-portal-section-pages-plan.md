@@ -99,3 +99,41 @@
 - [ ] **Step 3: Implement it.**
 - [ ] **Step 4: Run them and check they pass, then run the full suite once.**
 - [ ] **Step 5: Commit**: `feat: show linked website pages on portal sections`.
+
+### Task 3: Show page contents as cards (revision, owner feedback)
+
+The owner expected the section to **display** the selected pages, not list links. The spec section "Portal section page (revised)" is binding. This task replaces Task 2's link list on the portal side only. The admin relation manager is unchanged.
+
+**Files:**
+- Modify: `backend/app/Portal/Sections/SectionPages.php`, `backend/app/Filament/Portal/Pages/SectionPage.php`, `backend/resources/views/filament/portal/section.blade.php`, `backend/public/css/portal.css`
+- Create (if it keeps the view small): `backend/resources/views/filament/portal/partials/page-card.blade.php`
+- Test: `backend/tests/Feature/Portal/PortalPagesTest.php`, `backend/tests/Feature/Portal/SectionPagesTest.php`
+
+**Interfaces:**
+- Consumes: `PortalSection::pages()`, `SectionPages::urlFor()`, `SectionPages::linkableQuery()` rules (live and top-level).
+- Produces:
+  - `SectionPages::visibleFor(PortalSection $section): Collection<int, Page>` now returns the **Page models** (live, top-level, in pivot sort then pivot id order), with `banner`, `assets` and `featuredLinks` eager-loaded. Update its callers and tests.
+  - Each card has:
+    - Title.
+    - Banner image (when set).
+    - `content` HTML rendered unescaped (trusted editor HTML, as the website does) inside a `fi-prose` wrapper.
+    - Attachments as download links (use the same public asset URL the API uses).
+    - Featured links on Feature pages (label, URL, icon SVG via the existing `icon_svg`).
+    - On Collection pages, or pages with an embed or Facebook page, the line "See the full page on the website" linking to `urlFor()`.
+    - A footer link "View on website ↗" (`target="_blank" rel="noopener noreferrer"`).
+  - Layout: one column on mobile, a 2-column grid from `md`, 3 from `xl` (plain CSS in `portal.css`, media queries, no build step).
+
+- [ ] **Step 1: Write the failing tests.**
+  - A member sees one card per visible page in order.
+  - Each card shows the content HTML (an `<h2>` and a `<ul>` from the page content render as HTML, not escaped).
+  - An attachment's download link and filename are shown.
+  - A Feature page shows its featured link labels and URLs.
+  - A Collection page shows "See the full page on the website" with the correct URL.
+  - Each card has a "View on website" link with `target="_blank"` and `rel="noopener noreferrer"`.
+  - The placeholder shows only when no pages are visible.
+  - A non-member still gets 404.
+  - `visibleFor` returns Page models with the relations loaded (no N+1: assert the query count stays constant with 1 vs 3 pages, or `relationLoaded`).
+- [ ] **Step 2: Run them and check they fail.**
+- [ ] **Step 3: Implement it.**
+- [ ] **Step 4: Run them and check they pass, then run the full suite once.**
+- [ ] **Step 5: Commit**: `feat: show website page contents on portal sections`.
