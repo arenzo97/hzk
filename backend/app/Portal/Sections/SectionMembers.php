@@ -9,6 +9,7 @@ use App\Models\PortalSection;
 use App\Models\User;
 use App\Notifications\PortalAddedNotification;
 use App\Notifications\PortalInviteNotification;
+use App\Portal\Rotas\RotaCleanup;
 use App\Portal\Tags;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
@@ -67,7 +68,11 @@ class SectionMembers
     {
         $this->guardLastAdmin($section, $member, $actor, $asHzkAdmin);
 
-        $section->members()->detach($member->getKey());
+        DB::transaction(function () use ($section, $member): void {
+            $section->members()->detach($member->getKey());
+
+            app(RotaCleanup::class)->memberLeft($section, $member);
+        });
     }
 
     /**
