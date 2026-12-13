@@ -1,4 +1,4 @@
-<div class="portal-build" x-data="{ dragging: false }" x-init="setInterval(() => { if (! dragging && ! document.hidden && ! $wire.openCell) $wire.$refresh() }, 5000)">
+<div class="portal-build" x-data="{ dragging: false, t: null, init() { this.t = setInterval(() => { if (! this.dragging && ! document.hidden && ! $wire.openCell) $wire.$refresh() }, 5000) }, destroy() { clearInterval(this.t) } }">
     <section class="portal-build__roles">
         <h3>Roles</h3>
         @foreach ($roles as $role)
@@ -15,6 +15,36 @@
             <button type="submit">Add role</button>
         </form>
     </section>
+
+    @if ($dates->isNotEmpty())
+        <section class="portal-minical" aria-label="Rota status calendar" x-data="{ pick(id) { const row = document.getElementById('rota-date-' + id); if (! row) return; row.scrollIntoView({ behavior: 'smooth', block: 'center' }); row.classList.add('is-highlighted'); setTimeout(() => row.classList.remove('is-highlighted'), 2000) } }">
+            <div class="portal-minical__bar">
+                <button type="button" class="portal-month__nav" wire:click="previousMonth" aria-label="Previous month">&lsaquo;</button>
+                <strong>{{ $monthLabel }}</strong>
+                <button type="button" class="portal-month__nav" wire:click="nextMonth" aria-label="Next month">&rsaquo;</button>
+            </div>
+            <div class="portal-minical__grid">
+                @foreach (['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as $name)
+                    <div class="portal-minical__dow">{{ $name }}</div>
+                @endforeach
+                @foreach ($weeks as $week)
+                    @foreach ($week as $day)
+                        @php($rotaDate = $day['rotaDate'])
+                        <div @class(['portal-minical__day', 'is-out' => ! $day['inMonth'], 'is-today' => $day['isToday'], 'is-past' => $day['isPast']]) wire:key="mini-{{ $day['date']->format('Y-m-d') }}">
+                            @if ($rotaDate !== null)
+                                <button type="button" x-on:click="pick({{ $rotaDate->id }})">
+                                    {{ $day['date']->day }}
+                                    @include('livewire.portal.partials.rota-status-dot', ['status' => $statuses[$rotaDate->id] ?? 'empty'])
+                                </button>
+                            @else
+                                <span>{{ $day['date']->day }}</span>
+                            @endif
+                        </div>
+                    @endforeach
+                @endforeach
+            </div>
+        </section>
+    @endif
 
     @if ($dates->isEmpty())
         <p>No dates yet. Add some on the Calendar tab.</p>
@@ -36,8 +66,14 @@
                 <tbody>
                     @foreach ($dates as $date)
                         @php($past = $date->date->format('Y-m-d') < $today)
-                        <tr wire:key="date-{{ $date->id }}" @class(['is-past' => $past])>
-                            <th scope="row">{{ $date->date->format('D j M Y') }}@if (filled($date->label)) <small>{{ $date->label }}</small>@endif</th>
+                        <tr wire:key="date-{{ $date->id }}" id="rota-date-{{ $date->id }}" @class(['is-past' => $past])>
+                            <th scope="row">
+                                @include('livewire.portal.partials.rota-status-dot', ['status' => $statuses[$date->id] ?? 'empty'])
+                                {{ $date->date->format('D j M Y') }}@if (filled($date->label)) <small>{{ $date->label }}</small>@endif
+                                @unless ($past)
+                                    <button type="button" class="portal-build__complete" wire:click="toggleComplete({{ $date->id }})">{{ $date->completed_at ? 'Mark incomplete' : 'Mark complete' }}</button>
+                                @endunless
+                            </th>
                             @foreach ($columns as $column)
                                 @php($roleKey = $column['key'])
                                 @php($assigned = $date->assignments->filter(fn ($a) => (int) $a->rota_role_id === $roleKey))
@@ -66,13 +102,13 @@
 
     @if ($groups !== null)
         @teleport('body')
-        <div class="portal-build__modal" role="dialog" aria-modal="true" aria-label="Add a person" x-data="{ q: '' }" x-on:keydown.escape.window="$wire.closePicker()" x-on:click.self="$wire.closePicker()" x-trap.noscroll="true">
+        <div class="portal-build__modal" role="dialog" aria-modal="true" aria-label="Add a person" x-data="{ q: '' }" x-on:keydown.escape.window="$wire.closePicker()" x-on:click.self="$wire.closePicker()" x-trap.noscroll.inert="true">
             <div class="portal-build__panel">
                 <header>
                     <h3>{{ $pickerRole?->name ?? 'People' }} · {{ $pickerDate->date->format('D j M Y') }}</h3>
                     <button type="button" class="portal-build__close" wire:click="closePicker" aria-label="Close">×</button>
                 </header>
-                <input type="search" x-model="q" x-init="$el.focus()" placeholder="Search" aria-label="Search members">
+                <input type="search" x-model="q" autofocus x-init="$nextTick(() => $el.focus())" placeholder="Search" aria-label="Search members">
                 <div class="portal-build__list">
                     @php($sections = $groups['suggested']->isEmpty()
                         ? [['title' => null, 'rows' => $groups['others']]]

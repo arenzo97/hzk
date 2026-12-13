@@ -365,6 +365,27 @@
 .portal-build__badge.is-yes { color: #15803d; }
 .portal-build__badge.is-no { color: #b45309; font-weight: 600; }
 
+
+.portal-minical { max-width: 22rem; margin-bottom: 1rem; }
+.portal-minical__bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.4rem; }
+.portal-minical__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.15rem; text-align: center; font-size: 0.75rem; }
+.portal-minical__dow { font-weight: 600; opacity: 0.65; }
+.portal-minical__day { border-radius: 0.375rem; min-height: 1.9rem; display: flex; align-items: center; justify-content: center; }
+.portal-minical__day button { display: flex; flex-direction: column; align-items: center; gap: 0.1rem; width: 100%; background: transparent; border: 0; cursor: pointer; color: inherit; font: inherit; padding: 0.1rem 0; border-radius: 0.375rem; }
+.portal-minical__day button:hover { background: rgb(0 0 0 / 0.07); }
+.portal-minical__day.is-out { opacity: 0.35; }
+.portal-minical__day.is-past { opacity: 0.55; }
+.portal-minical__day.is-today { outline: 2px solid var(--primary-600, #333); outline-offset: -2px; }
+.portal-dot { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 999px; background: #9ca3af; vertical-align: middle; }
+.portal-dot.is-complete { background: #16a34a; }
+.portal-dot.is-partial { background: #eab308; }
+.portal-dot.is-empty { background: #9ca3af; }
+.portal-build__complete { display: block; margin-top: 0.25rem; border: 1px solid rgb(0 0 0 / 0.2); border-radius: 0.375rem; padding: 0.1rem 0.5rem; font-size: 0.75rem; font-weight: 400; cursor: pointer; background: transparent; color: inherit; }
+.portal-build__table tr.is-highlighted th, .portal-build__table tr.is-highlighted td { background: rgb(250 204 21 / 0.3); transition: background 0.3s; }
+
+.dark .portal-minical__day button:hover { background: rgb(255 255 255 / 0.1); }
+.dark .portal-build__complete { border-color: rgb(255 255 255 / 0.2); }
+.dark .portal-build__table tr.is-highlighted th, .dark .portal-build__table tr.is-highlighted td { background: rgb(250 204 21 / 0.25); }
 .dark .portal-build__table th, .dark .portal-build__table td, .dark .portal-build__role input, .dark .portal-build__role button { border-color: rgb(255 255 255 / 0.15); }
 .dark .portal-build__role input { background: transparent; color: inherit; }
 .dark .portal-build__add { color: rgb(255 255 255 / 0.7); }
@@ -405,3 +426,5 @@
 .dark .portal-month__day.is-inert.is-today { outline-color: rgb(255 255 255 / 0.35); }
 .dark .portal-month__day.is-answerable { background: rgb(var(--primary-500, 59 130 246) / 0.35); border-color: var(--primary-400, #aaa); }
 .dark .portal-month__day.is-locked { background: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.04) 0 6px, rgb(255 255 255 / 0.09) 6px 12px); border-color: rgb(255 255 255 / 0.3); }
+
+.portal-build .sr-only, .portal-minical .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

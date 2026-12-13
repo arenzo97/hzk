@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Portal\Rotas\RotaBuilder;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 beforeEach(function () {
@@ -205,4 +206,67 @@ it('creates a rota without roles or description', function () {
     $rota = app(RotaBuilder::class)->createRota(PortalSection::factory()->create(), ['name' => 'Rota']);
 
     expect($rota->roles)->toHaveCount(0)->and($rota->description)->toBeNull();
+});
+
+it('derives date status: empty, partial, complete by roles, with a completed override', function () {
+    [$section, $rota, $date] = fixture();
+    $keys = RotaRole::factory()->for($rota)->create(['sort' => 1]);
+    $vox = RotaRole::factory()->for($rota)->create(['sort' => 2]);
+    $builder = app(RotaBuilder::class);
+    $a = member($section, 'Amy');
+
+    expect($builder->dateStatus($rota))->toBe([$date->id => 'empty']);
+
+    $builder->assign($date, $a, $keys);
+    expect($builder->dateStatus($rota))->toBe([$date->id => 'partial']);
+
+    $builder->assign($date, $a, $vox);
+    expect($builder->dateStatus($rota))->toBe([$date->id => 'complete']);
+
+    $other = RotaDate::factory()->for($rota)->create(['date' => '2026-02-22']);
+    $builder->setComplete($other, true);
+    expect($builder->dateStatus($rota)[$other->id])->toBe('complete');
+
+    $builder->setComplete($other, false);
+    expect($builder->dateStatus($rota)[$other->id])->toBe('empty');
+});
+
+it('treats any assignment as complete when the rota has no roles', function () {
+    [$section, $rota, $date] = fixture();
+    $builder = app(RotaBuilder::class);
+
+    expect($builder->dateStatus($rota)[$date->id])->toBe('empty');
+
+    $builder->assign($date, member($section, 'Amy'), null);
+    expect($builder->dateStatus($rota)[$date->id])->toBe('complete');
+});
+
+it('counts a roleless assignment as partial when the rota has roles', function () {
+    [$section, $rota, $date] = fixture();
+    RotaRole::factory()->for($rota)->create();
+    $builder = app(RotaBuilder::class);
+    $builder->assign($date, member($section, 'Amy'), null);
+
+    expect($builder->dateStatus($rota)[$date->id])->toBe('partial');
+});
+
+it('computes date status without per-date queries', function () {
+    [$section, $rota] = fixture();
+    RotaRole::factory()->for($rota)->create();
+    foreach (['2026-02-16', '2026-02-17', '2026-02-18', '2026-02-19'] as $d) {
+        RotaDate::factory()->for($rota)->create(['date' => $d]);
+    }
+
+    DB::enableQueryLog();
+    app(RotaBuilder::class)->dateStatus($rota);
+
+    expect(count(DB::getQueryLog()))->toBeLessThanOrEqual(3);
+});
+
+it('refuses to mark a past date complete', function () {
+    [, $rota] = fixture();
+    $past = RotaDate::factory()->for($rota)->create(['date' => '2026-02-09']);
+
+    expect(fn () => app(RotaBuilder::class)->setComplete($past, true))->toThrow(InvalidArgumentException::class);
+    expect($past->fresh()->completed_at)->toBeNull();
 });

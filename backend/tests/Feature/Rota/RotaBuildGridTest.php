@@ -182,9 +182,12 @@ it('shows a people column when there are no roles and a roleless column when nee
 it('polls with Alpine, paused while dragging or while the picker is open', function () {
     ($this->grid)()
         ->assertDontSeeHtml('wire:poll')
-        ->assertSeeHtml('x-data="{ dragging: false }"')
+        ->assertSeeHtml('x-data="{ dragging: false, t: null, init()')
+        ->assertDontSeeHtml('x-init="setInterval')
+        ->assertSeeHtml('clearInterval(this.t)')
+        ->assertSeeHtml('destroy()')
         ->assertSeeHtml('setInterval(')
-        ->assertSeeHtml('! dragging')
+        ->assertSeeHtml('! this.dragging')
         ->assertSeeHtml('! $wire.openCell')
         ->assertSeeHtml('$wire.$refresh()')
         ->assertSeeHtml('x-on:start="dragging = true"');
@@ -329,4 +332,47 @@ it('resyncs the roles editor from the database but keeps locally edited names', 
 
     $grid->call('saveRole', $this->role->id)->assertSet('roleNames.'.$this->role->id, 'My edit');
     expect($this->role->fresh()->name)->toBe('My edit');
+});
+
+it('lets a manager toggle a date complete and back', function () {
+    $grid = ($this->grid)();
+
+    $grid->call('toggleComplete', $this->date->id);
+    expect($this->date->fresh()->completed_at)->not->toBeNull();
+
+    $grid->call('toggleComplete', $this->date->id);
+    expect($this->date->fresh()->completed_at)->toBeNull();
+});
+
+it('refuses toggling complete for non-managers and past dates', function () {
+    $past = RotaDate::factory()->for($this->rota)->create(['date' => PortalTime::today()->subDays(3)->format('Y-m-d')]);
+    $grid = ($this->grid)();
+
+    $grid->call('toggleComplete', $past->id);
+    expect($past->fresh()->completed_at)->toBeNull();
+
+    $this->admin->portalSections()->updateExistingPivot($this->section->id, ['role' => PortalRole::Member->value]);
+    $this->rota->update(['status' => 'published']);
+    $grid->call('toggleComplete', $this->date->id)->assertForbidden();
+    expect($this->date->fresh()->completed_at)->toBeNull();
+});
+
+it('shows status dots with accessible labels in the mini calendar and rows', function () {
+    $anchor = PortalTime::today()->addDays(7);
+    $neighbour = $anchor->addDay()->month === $anchor->month ? $anchor->addDay() : $anchor->subDay();
+    $partial = RotaDate::factory()->for($this->rota)->create(['date' => $neighbour->format('Y-m-d')]);
+    RotaRole::factory()->for($this->rota)->create(['name' => 'Second', 'sort' => 2]);
+    RotaAssignment::create(['rota_date_id' => $partial->id, 'user_id' => buildMember($this->section)->id, 'rota_role_id' => $this->role->id]);
+    $this->date->update(['completed_at' => now()]);
+
+    ($this->grid)()
+        ->assertSeeHtml('portal-minical')
+        ->assertSeeHtml('portal-dot is-complete')
+        ->assertSeeHtml('portal-dot is-partial')
+        ->assertSee('Complete')
+        ->assertSee('Incomplete');
+});
+
+it('shows a not-started dot for an empty date', function () {
+    ($this->grid)()->assertSeeHtml('portal-dot is-empty')->assertSee('Not started');
 });

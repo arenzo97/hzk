@@ -140,6 +140,49 @@ class RotaBuilder
         return ['suggested' => $suggested->values(), 'others' => $others->values()];
     }
 
+    public function setComplete(RotaDate $date, bool $complete): void
+    {
+        if ($date->date->format('Y-m-d') < PortalTime::today()->format('Y-m-d')) {
+            throw new InvalidArgumentException('Past dates cannot be changed.');
+        }
+
+        $date->update(['completed_at' => $complete ? now() : null]);
+    }
+
+    /**
+     * Complete when marked so, or every role has someone (no roles: anyone); partial with some assignment; else empty.
+     * Two queries for the whole rota, however many dates.
+     *
+     * @return array<int, 'complete'|'partial'|'empty'>
+     */
+    public function dateStatus(Rota $rota): array
+    {
+        $roleIds = $rota->roles()->pluck('id')->all();
+        $dates = $rota->dates()->get(['id', 'completed_at']);
+        $filled = RotaAssignment::query()
+            ->whereIn('rota_date_id', $dates->pluck('id'))
+            ->get(['rota_date_id', 'rota_role_id'])
+            ->groupBy('rota_date_id')
+            ->map(fn (Collection $rows) => $rows->pluck('rota_role_id')->filter()->unique()->all());
+
+        $status = [];
+
+        foreach ($dates as $date) {
+            $covered = $filled->get($date->id);
+            $any = $covered !== null;
+
+            $status[$date->id] = match (true) {
+                $date->completed_at !== null => 'complete',
+                ! $any => 'empty',
+                $roleIds === [] => 'complete',
+                array_diff($roleIds, $covered) === [] => 'complete',
+                default => 'partial',
+            };
+        }
+
+        return $status;
+    }
+
     public function hasRolelessAssignments(Rota $rota): bool
     {
         return $rota->assignments()->whereNull('rota_role_id')->exists();

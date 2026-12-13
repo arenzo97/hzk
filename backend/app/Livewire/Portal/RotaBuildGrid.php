@@ -9,8 +9,10 @@ use App\Models\RotaRole;
 use App\Models\User;
 use App\Portal\PortalTime;
 use App\Portal\Rotas\RotaBuilder;
+use App\Portal\Rotas\RotaCalendar;
 use App\Portal\Rotas\RotaDirectory;
 use App\Portal\Sections\SectionDirectory;
+use Carbon\CarbonImmutable;
 use Filament\Notifications\Notification;
 use Illuminate\Contracts\View\View;
 use InvalidArgumentException;
@@ -35,6 +37,10 @@ class RotaBuildGrid extends Component
     /** The open picker cell, "{dateId}:{roleId|none}"; held on the server so polls keep it open. */
     #[Locked]
     public ?string $openCell = null;
+
+    /** The mini calendar's month, "Y-m"; null until first render picks the first upcoming date's month. */
+    #[Locked]
+    public ?string $month = null;
 
     public string $newRoleName = '';
 
@@ -157,6 +163,39 @@ class RotaBuildGrid extends Component
         }
     }
 
+    public function toggleComplete(int $dateId): void
+    {
+        $rota = $this->requireManager();
+
+        try {
+            $date = $rota->dates()->whereKey($dateId)->first() ?? abort(404);
+            app(RotaBuilder::class)->setComplete($date, $date->completed_at === null);
+        } catch (InvalidArgumentException $e) {
+            $this->refuse($e->getMessage());
+        }
+    }
+
+    public function previousMonth(): void
+    {
+        $this->requireManager();
+        $this->month = $this->monthStart()->subMonth()->format('Y-m');
+    }
+
+    public function nextMonth(): void
+    {
+        $this->requireManager();
+        $this->month = $this->monthStart()->addMonth()->format('Y-m');
+    }
+
+    private function monthStart(): CarbonImmutable
+    {
+        $month = $this->month !== null && preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $this->month) === 1
+            ? $this->month
+            : PortalTime::today()->format('Y-m');
+
+        return CarbonImmutable::createFromFormat('!Y-m', $month, PortalTime::timezone());
+    }
+
     public function openPicker(string $cell): void
     {
         $rota = $this->requireManager();
@@ -258,6 +297,14 @@ class RotaBuildGrid extends Component
 
         $this->syncRoles($rota);
 
+        if ($this->month === null) {
+            $upcoming = $dates->first(fn ($d) => $d->date->format('Y-m-d') >= $today) ?? $dates->last();
+            $this->month = ($upcoming?->date ?? PortalTime::today())->format('Y-m');
+        }
+
+        $start = $this->monthStart();
+        $weeks = app(RotaCalendar::class)->month($rota, $start->year, $start->month);
+
         $groups = null;
         $pickerRole = null;
         $pickerDate = null;
@@ -286,6 +333,9 @@ class RotaBuildGrid extends Component
             'pickerDate' => $pickerDate,
             'canAddToRoleless' => $roles->isEmpty(),
             'today' => $today,
+            'statuses' => $builder->dateStatus($rota),
+            'weeks' => $weeks,
+            'monthLabel' => $start->format('F Y'),
         ]);
     }
 }

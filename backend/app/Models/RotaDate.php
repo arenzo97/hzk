@@ -13,12 +13,13 @@ class RotaDate extends Model
     /** @use HasFactory<RotaDateFactory> */
     use HasFactory;
 
-    protected $fillable = ['rota_id', 'date', 'label', 'notes'];
+    protected $fillable = ['rota_id', 'date', 'label', 'notes', 'completed_at'];
 
     protected function casts(): array
     {
         return [
             'date' => 'date',
+            'completed_at' => 'datetime',
         ];
     }
 
