@@ -210,3 +210,13 @@ it('decides who may manage rotas like members', function () {
         ->and($directory->canManageRotas($member, $section))->toBeFalse()
         ->and($directory->canManageRotas($inactiveAdmin, $inactive))->toBeFalse();
 });
+
+it('treats a concurrent insert of the same date as already present', function () {
+    $rota = Rota::factory()->create();
+    $existing = RotaDate::query()->create(['rota_id' => $rota->id, 'date' => '2026-02-20']);
+
+    $result = app(RotaCalendar::class)->addDate($rota, CarbonImmutable::parse('2026-02-20'));
+
+    expect($result->id)->toBe($existing->id)
+        ->and($rota->dates()->count())->toBe(1);
+});

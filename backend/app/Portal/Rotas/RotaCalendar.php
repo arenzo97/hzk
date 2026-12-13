@@ -9,6 +9,7 @@ use App\Models\RotaDate;
 use App\Portal\PortalTime;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -30,7 +31,19 @@ class RotaCalendar
             return null;
         }
 
-        return $rota->dates()->create(['date' => $date->format('Y-m-d')]);
+        return $this->addDate($rota, $date);
+    }
+
+    /** Adds the date; if a concurrent request already did, returns that row rather than failing on the unique index. */
+    public function addDate(Rota $rota, CarbonImmutable $date): RotaDate
+    {
+        $this->guardNotPast($date);
+
+        try {
+            return DB::transaction(fn () => $rota->dates()->create(['date' => $date->format('Y-m-d')]));
+        } catch (UniqueConstraintViolationException) {
+            return $rota->dates()->whereDate('date', $date->format('Y-m-d'))->firstOrFail();
+        }
     }
 
     /** @return int how many dates were added */

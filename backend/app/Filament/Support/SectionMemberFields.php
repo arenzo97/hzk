@@ -33,7 +33,7 @@ class SectionMemberFields
 
     public static function tagsInput(): TagsInput
     {
-        return TagsInput::make('tags')->helperText('For example: keys, vocals, sound. Shown in lowercase.');
+        return TagsInput::make('tags')->nestedRecursiveRules(['max:30'])->rule('max:20')->helperText('For example: keys, vocals, sound. Shown in lowercase.');
     }
 
     /** @return array<int, mixed> */
