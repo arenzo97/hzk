@@ -602,3 +602,67 @@ it('falls back to the sanitised content when the href rewrite fails', function (
 
     expect($html)->toContain('Kept text');
 });
+
+it('adapts the grid modifier to the number of visible pages', function (int $count, ?string $modifier) {
+    $pages = array_map(fn ($i) => ['title' => 'Grid Page '.$i], range(1, $count));
+    [$section] = sectionWithPages(...$pages);
+
+    $response = viewSection($section)->assertOk();
+    if ($modifier) {
+        $response->assertSee('portal-page-grid '.$modifier, false);
+    } else {
+        $response->assertSee('class="portal-page-grid"', false)
+            ->assertDontSee('portal-page-grid--count', false);
+    }
+})->with([
+    'one page' => [1, 'portal-page-grid--count-1'],
+    'two pages' => [2, 'portal-page-grid--count-2'],
+    'three pages' => [3, null],
+]);
+
+it('shows the members header action to a portal admin only', function () {
+    $section = PortalSection::factory()->create();
+    $url = '/sections/'.$section->slug.'/members';
+
+    $this->actingAs(portalMember($section, PortalRole::Admin))->get(PORTAL_PAGES_URL.'/sections/'.$section->slug)
+        ->assertOk()
+        ->assertSee('fi-header-actions-ctn', false)
+        ->assertSee($url)
+        ->assertSee('Members');
+
+    $this->actingAs(portalMember($section))->get(PORTAL_PAGES_URL.'/sections/'.$section->slug)
+        ->assertOk()
+        ->assertDontSee($url);
+});
+
+it('renders the members link once, inside the header actions', function () {
+    $section = PortalSection::factory()->create();
+    $url = '/sections/'.$section->slug.'/members';
+
+    $html = $this->actingAs(portalMember($section, PortalRole::Admin))
+        ->get(PORTAL_PAGES_URL.'/sections/'.$section->slug)->getContent();
+
+    expect(substr_count($html, $url))->toBe(1);
+    [$before, $after] = explode('fi-header-actions-ctn', $html, 2);
+    expect($before)->not->toContain($url);
+    expect(substr($after, 0, 2000))->toContain($url);
+});
+
+it('shows the members header action to a manage-all holder who is not a member', function () {
+    $section = PortalSection::factory()->create();
+
+    $this->actingAs(userWith('ManageAllMembers:PortalSection'))
+        ->get(PORTAL_PAGES_URL.'/sections/'.$section->slug)
+        ->assertOk()
+        ->assertSee('/sections/'.$section->slug.'/members');
+});
+
+it('does not show the members action to the admin of an inactive section', function () {
+    $section = PortalSection::factory()->inactive()->create();
+    $admin = portalMember($section, PortalRole::Admin);
+
+    $response = $this->actingAs($admin)->get(PORTAL_PAGES_URL.'/sections/'.$section->slug);
+
+    $response->assertRedirect();
+    expect($response->getContent())->not->toContain('/sections/'.$section->slug.'/members');
+});

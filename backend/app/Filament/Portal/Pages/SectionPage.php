@@ -87,6 +87,18 @@ class SectionPage extends Page
             ]));
     }
 
+    /** @return array<int, Action> */
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('members')
+                ->label('Members')
+                ->icon('heroicon-o-users')
+                ->url(fn (): string => $this->membersUrl())
+                ->visible(fn (): bool => $this->canManageMembers()),
+        ];
+    }
+
     public function canManageMembers(): bool
     {
         /** @var User $user */
