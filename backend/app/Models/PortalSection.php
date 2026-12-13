@@ -37,7 +37,8 @@ class PortalSection extends Model
         return $this->belongsToMany(Page::class, 'portal_section_page')
             ->withPivot('sort')
             ->withTimestamps()
-            ->orderByPivot('sort');
+            ->orderByPivot('sort')
+            ->orderByPivot('id');
     }
 
     public function admins(): BelongsToMany

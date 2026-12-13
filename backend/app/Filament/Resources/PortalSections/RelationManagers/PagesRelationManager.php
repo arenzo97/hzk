@@ -13,6 +13,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class PagesRelationManager extends RelationManager
 {
@@ -44,13 +45,15 @@ class PagesRelationManager extends RelationManager
                     ->icon('heroicon-o-arrow-top-right-on-square')
                     ->url(fn (Page $record): string => app(SectionPages::class)->urlFor($record), shouldOpenInNewTab: true),
             ])
-            ->reorderable('sort')
-            ->defaultSort('sort')
+            ->reorderable('portal_section_page.sort', self::canManage())
             ->headerActions([
                 AttachAction::make()
                     ->label('Add a page')
                     ->visible(fn (): bool => self::canManage())
                     ->authorize(fn (): bool => self::canManage())
+                    ->mutateDataUsing(fn (array $data): array => $data + [
+                        'sort' => ((int) DB::table('portal_section_page')->where('portal_section_id', $this->getOwnerRecord()->getKey())->max('sort')) + 1,
+                    ])
                     ->preloadRecordSelect()
                     ->recordSelectOptionsQuery(fn (): Builder => app(SectionPages::class)->linkableQuery()),
             ])

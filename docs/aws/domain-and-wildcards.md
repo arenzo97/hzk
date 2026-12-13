@@ -122,7 +122,8 @@ SESSION_DOMAIN=null
 
 Keep `SESSION_DOMAIN` null: host-only cookies keep the admin and portal sessions separate. The
 portal URL is derived from `APP_DOMAIN` by `docker-compose.prod.yml`, so no extra setting is
-needed unless you change `PORTAL_HOST_PREFIX`.
+needed unless you change `PORTAL_HOST_PREFIX`. `SITE_URL` (`https://www.<domain>`) is derived the
+same way and is used for the links to website pages shown in portal sections.
 
 The frontend needs no domain setting in production: the built Astro server doesn't check the
 Host header, and it talks to Laravel via `API_URL=http://web/api` inside Docker.

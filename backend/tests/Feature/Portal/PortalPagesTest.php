@@ -296,6 +296,7 @@ it('lists linked website pages on a section page in order', function () {
         ->assertSeeInOrder(['Website pages', 'Song list', 'Rota'])
         ->assertSee('href="http://hzk.test/song-list"', false)
         ->assertSee('target="_blank"', false)
+        ->assertSee('rel="noopener noreferrer"', false)
         ->assertDontSee('This application is under construction.');
 });
 

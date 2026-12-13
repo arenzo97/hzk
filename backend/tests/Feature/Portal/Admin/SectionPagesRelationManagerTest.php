@@ -93,3 +93,55 @@ it('shows the relation manager to an admin', function () {
 
     expect(PagesRelationManager::canViewForRecord($this->section, EditPortalSection::class))->toBeTrue();
 });
+
+it('qualifies the order by columns so PostgreSQL is not ambiguous', function () {
+    $this->actingAs($this->admin);
+
+    $table = manager($this->section)->instance()->getTable();
+    $query = $table->getQuery();
+    $columns = collect($query->getQuery()->orders)->pluck('column')->map(fn ($c) => (string) $c);
+
+    expect($table->getReorderColumn())->toBe('portal_section_page.sort')
+        ->and($columns->all())->not->toContain('sort')
+        ->and($columns->all())->toContain('portal_section_page.sort')
+        ->and($columns->all())->toContain('portal_section_page.id');
+});
+
+it('does not reorder for a role that cannot update sections', function () {
+    $a = Page::factory()->create();
+    $b = Page::factory()->create();
+    $this->section->pages()->attach($a, ['sort' => 1]);
+    $this->section->pages()->attach($b, ['sort' => 2]);
+    $role = Role::firstOrCreate(['name' => 'viewer', 'guard_name' => 'web']);
+    foreach (['View:PortalSection', 'ViewAny:PortalSection'] as $name) {
+        $role->givePermissionTo(Permission::firstOrCreate(['name' => $name, 'guard_name' => 'web']));
+    }
+    $this->actingAs(User::factory()->create()->assignRole($role));
+
+    manager($this->section)->call('reorderTable', [$b->id, $a->id]);
+
+    expect($this->section->pages()->pluck('pages.id')->all())->toBe([$a->id, $b->id]);
+});
+
+it('appends attached pages at the end', function () {
+    $a = Page::factory()->create();
+    $b = Page::factory()->create();
+    $c = Page::factory()->create();
+    $this->section->pages()->attach($c, ['sort' => 7]);
+    $this->actingAs($this->admin);
+
+    manager($this->section)->callTableAction('attach', data: ['recordId' => $a->id]);
+    manager($this->section)->callTableAction('attach', data: ['recordId' => $b->id]);
+
+    expect($this->section->pages()->pluck('pages.id')->all())->toBe([$c->id, $a->id, $b->id])
+        ->and($this->section->pages()->get()->pluck('pivot.sort')->all())->toBe([7, 8, 9]);
+});
+
+it('breaks sort ties by pivot id', function () {
+    $a = Page::factory()->create();
+    $b = Page::factory()->create();
+    $this->section->pages()->attach($b, ['sort' => 0]);
+    $this->section->pages()->attach($a, ['sort' => 0]);
+
+    expect($this->section->pages()->pluck('pages.id')->all())->toBe([$b->id, $a->id]);
+});
