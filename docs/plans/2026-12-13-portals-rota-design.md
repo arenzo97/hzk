@@ -50,7 +50,8 @@ Ben         │ ✓ available│ ✓ assigned   │ ✓ available
 - **Two admins editing at once (owner):** **polling first, Reverb later.** The rota grid refreshes every few seconds via Livewire polling, and the last change to a cell wins. Websockets (Laravel Reverb) can come later if near-instant sync matters.
 - **Draft and published (from the owner's public-share answer):** a rota is a draft until published. The public link shows **all available information** of the published rota (dates, roles, names, notes) and updates live after later edits.
 - **Public availability (owner):** "barebones read-only … for now". *(Exact meaning still to confirm.)*
-- **Dates (owner):** added through a calendar ("add event to calendar") or a repeating pattern. *(Whether that's a calendar date picker or picking from the website's Events still to confirm.)*
+- **Dates (owner):** the Portal Admin picks rota dates on a **large month calendar**, clicking a day to add or remove it, plus a repeating-pattern helper ("every Sunday, 4 Jan to 29 Mar"). The rota stores its own dates and doesn't use the website's Events.
+- **Availability view (owner):** members give their availability on the **same large calendar**. Each rota date shows their answer (Not assigned, Available or Unavailable) and they click to change it.
 - **Everyone on a rota has a portal account.** People without an account can only view public share links. They can't be assigned, give availability or sign in to see anything else. Release 1's invite-only account model therefore needs no change.
 - **Data ownership** follows the main doc's "Data ownership and external systems": our tables always hold the data, and ChurchSuite can be connected later.
 
