@@ -102,22 +102,22 @@ dc exec backend php artisan make:filament-user          # first admin
 ```
 
 Test before cutover: on your laptop, map the domain to the Elastic IP in `/etc/hosts`
-(`<elastic-ip> jlwc.org.uk www.jlwc.org.uk admin.jlwc.org.uk`) and check
+(`<elastic-ip> jlwc.org.uk www.jlwc.org.uk admin.jlwc.org.uk portal.jlwc.org.uk`) and check
 `http://jlwc.org.uk/` and `http://admin.jlwc.org.uk/up`. Admin login only works after
 HTTPS is on (secure cookies). Remove the `/etc/hosts` lines afterwards.
 
 ### 5. Cutover: DNS, certificate, TLS
 
-1. In Microsoft 365 DNS (admin centre > Settings > Domains > jlwc.org.uk), set `@` A and `admin` A
+1. In Microsoft 365 DNS (admin centre > Settings > Domains > jlwc.org.uk), set `@` A, `admin` A and `portal` A
    to the Elastic IP and `www` CNAME to `jlwc.org.uk` (TTL lowered the day before; see the
    [domain doc](domain-and-wildcards.md#2-dns-records-microsoft-365)). Leave MX/TXT/CNAME email records alone. Wait until
-   `resolvectl query jlwc.org.uk`, `www.jlwc.org.uk` and `admin.jlwc.org.uk` all show the new IP.
+   `resolvectl query jlwc.org.uk`, `www.jlwc.org.uk`, `admin.jlwc.org.uk` and `portal.jlwc.org.uk` all show the new IP.
 2. Issue the certificate (port 80 must be free, so stop nginx briefly):
 
    ```bash
    sudo mkdir -p /var/www/certbot
    dc stop web
-   sudo docker run --rm -p 80:80 -v /etc/letsencrypt:/etc/letsencrypt certbot/certbot certonly --standalone -d jlwc.org.uk -d www.jlwc.org.uk -d admin.jlwc.org.uk --agree-tos -m <email> --non-interactive
+   sudo docker run --rm -p 80:80 -v /etc/letsencrypt:/etc/letsencrypt certbot/certbot certonly --standalone -d jlwc.org.uk -d www.jlwc.org.uk -d admin.jlwc.org.uk -d portal.jlwc.org.uk --agree-tos -m <email> --non-interactive
    ```
 3. Switch to the TLS template and start nginx:
 
@@ -168,7 +168,14 @@ Use this for every release, including this one (PHP 8.4.28 security fix, Astro 7
    ```
 
    For risky releases also take an EBS snapshot from the console.
-4. Check free disk (`df -h /`). If under ~3 GB, run `docker image prune -af` first.
+4. Portal release only: list editors without a Shield role (admin now requires one) and give each a role in the admin Roles/Users screens before switching, or they lose access:
+
+   ```bash
+   dc exec backend php artisan portal:users-without-role
+   ```
+
+5. Portal release only: add the `portal` A record, and re-issue the certificate with `--expand` and `-d portal.jlwc.org.uk` ([domain doc § 3](domain-and-wildcards.md#3-tls-certificate-lets-encrypt-http-01)), before deploying.
+6. Check free disk (`df -h /`). If under ~3 GB, run `docker image prune -af` first.
 
 ### Upgrade
 
@@ -182,6 +189,7 @@ dc up -d --remove-orphans                # recreates only containers whose image
 
 dc exec backend composer install --no-dev --optimize-autoloader
 dc exec backend php artisan migrate --force
+dc exec backend php artisan shield:generate --all --panel=admin --option=permissions
 dc exec backend php artisan optimize          # config, routes, views, events cache
 dc exec backend php artisan filament:optimize
 dc exec backend php artisan queue:restart     # the queue worker reloads code and config after its current job
@@ -200,12 +208,14 @@ stays up while images build.
 dc ps                                                      # all "running"/"healthy"
 dc exec backend php -v | head -1                           # >= 8.4.27 (8.4.28 at time of writing)
 dc exec backend composer audit --locked                    # "No security vulnerability advisories found"
-for h in jlwc.org.uk www.jlwc.org.uk admin.jlwc.org.uk; do printf '%s ' $h; curl -so /dev/null -w '%{http_code}\n' https://$h/; done
+for h in jlwc.org.uk www.jlwc.org.uk admin.jlwc.org.uk portal.jlwc.org.uk; do printf '%s ' $h; curl -so /dev/null -w '%{http_code}\n' https://$h/; done
 curl -s -o /dev/null -w '%{http_code}\n' https://admin.jlwc.org.uk/up    # 200
 dc logs --since 10m backend queue frontend web | grep -iE 'error|fatal' || echo "no errors"
 dc exec backend php artisan queue:failed                   # "No failed jobs found"
 
 ```
+
+After `shield:generate`, grant `ViewAll:PortalSection`, `ManageAllMembers:PortalSection` and the new Portal resource permissions to the right roles (admin > Roles). Add the third redirect URI `https://portal.jlwc.org.uk/auth/oauth/callback/microsoft` to the Entra app registration. Check `https://portal.jlwc.org.uk/` shows the portal login.
 
 Then click through: home page, one content page, Filament login, edit and save a page.
 
@@ -241,6 +251,7 @@ What changes on the server compared to the previous version:
 | nginx | Config moved to `backend/docker/nginx/templates/` and rendered with `APP_DOMAIN`; host-based routing; listens on 80 (was 8000) | Set `APP_DOMAIN` in `/opt/app/.env`; update security group if you relied on 8000 |
 | Laravel | `/` on the admin host redirects to `/admin`; `APP_URL` is now the admin host | `APP_URL=https://admin.jlwc.org.uk` |
 | Frontend | API base URL from `API_URL` env (default `http://web/api`) | None, unless the API lives elsewhere |
+| Portal | Second Filament panel at `portal.<domain>`; admin now needs a Shield role; new permissions; portal tables and seeded FAQ topics | Pre-check, DNS, certificate `--expand`, `migrate`, `shield:generate`, grant permissions, Entra redirect URI (see [Before](#before) and [Upgrade](#upgrade)) |
 | DB | Three migrations: `create_permission_tables` (Shield) and `create_redirects_table` are additive. **`edit_users_table_split_names` drops `users.name` without copying it** into `first_name`/`last_name`, and its `down()` can't restore the data | If the server already has users: take the pre-upgrade dump (mandatory), and either fix the migration to copy names first or re-enter names after. On a fresh database it's harmless |
 
 Keep the PHP base image patched after this: `dc build --pull` on every release, and bump the

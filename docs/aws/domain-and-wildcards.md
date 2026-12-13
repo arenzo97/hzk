@@ -1,7 +1,7 @@
 # Domain, DNS and TLS (Microsoft 365 DNS)
 
 Goal: `www.jlwc.org.uk` serves the Astro site, `jlwc.org.uk` redirects to it, and
-`admin.jlwc.org.uk` serves Filament.
+`admin.jlwc.org.uk` serves Filament, and `portal.jlwc.org.uk` serves the members' portal.
 
 DNS for `jlwc.org.uk` is hosted by **Microsoft 365** (nameservers `ns1–4.bdm.microsoftonline.com`)
 and also carries the church's email records. It stays there: **no Route 53, no nameserver change,
@@ -21,7 +21,7 @@ survives stop/start. (If the instance isn't in the Associate list yet, wait unti
 
 ## 2. DNS records (Microsoft 365)
 
-Change only these three at cutover ([upgrade.md § Cutover](upgrade.md#5-cutover-dns-certificate-tls)).
+Change only these four at cutover ([upgrade.md § Cutover](upgrade.md#5-cutover-dns-certificate-tls)).
 Leave the MX, SPF/TXT, autodiscover and verification records alone; email depends on them.
 
 | Name | Type | Today | Change to |
@@ -29,12 +29,13 @@ Leave the MX, SPF/TXT, autodiscover and verification records alone; email depend
 | `@` | A | 3.9.189.87 (old site) | new Elastic IP |
 | `www` | CNAME | `jlwc.org.uk.s3-website.eu-west-2.amazonaws.com` (returns 403) | `jlwc.org.uk` |
 | `admin` | A | (doesn't exist) | new Elastic IP |
+| `portal` | A | (doesn't exist) | new Elastic IP |
 
 A day before cutover, set the TTL on `@` and `www` to the lowest Microsoft allows (e.g. 5 min
 / 300 s), so the switch and any rollback take effect quickly.
 
 There are no wildcard records: Microsoft 365's DNS editor doesn't reliably support `*` records,
-and only these three names are needed. Add another name as its own record if one is ever needed
+and only these four names are needed. Add another name as its own record if one is ever needed
 (and add it to the certificate's `-d` list).
 
 Check (works without `dig`, using the system resolver):
@@ -43,9 +44,10 @@ Check (works without `dig`, using the system resolver):
 resolvectl query jlwc.org.uk
 resolvectl query www.jlwc.org.uk
 resolvectl query admin.jlwc.org.uk
+resolvectl query portal.jlwc.org.uk
 ```
 
-All three should end at the new Elastic IP.
+All four should end at the new Elastic IP.
 
 ## 3. TLS certificate (Let's Encrypt, HTTP-01)
 
@@ -59,7 +61,16 @@ server. That's why it can only be issued **after** DNS points here, and why it c
   ```bash
   sudo mkdir -p /var/www/certbot
   dc stop web
-  sudo docker run --rm -p 80:80 -v /etc/letsencrypt:/etc/letsencrypt certbot/certbot certonly --standalone -d jlwc.org.uk -d www.jlwc.org.uk -d admin.jlwc.org.uk --agree-tos -m <email> --non-interactive
+  sudo docker run --rm -p 80:80 -v /etc/letsencrypt:/etc/letsencrypt certbot/certbot certonly --standalone -d jlwc.org.uk -d www.jlwc.org.uk -d admin.jlwc.org.uk -d portal.jlwc.org.uk --agree-tos -m <email> --non-interactive
+  ```
+
+  A certificate issued before the portal existed must be re-issued with the new name, using
+  `--expand` (keep every existing `-d`). Add the `portal` DNS record first, then:
+
+  ```bash
+  dc stop web
+  sudo docker run --rm -p 80:80 -v /etc/letsencrypt:/etc/letsencrypt certbot/certbot certonly --standalone --expand -d jlwc.org.uk -d www.jlwc.org.uk -d admin.jlwc.org.uk -d portal.jlwc.org.uk --non-interactive
+  dc up -d web
   ```
 
   The cert lands in `/etc/letsencrypt/live/jlwc.org.uk/`, which is the path the TLS nginx
@@ -85,7 +96,7 @@ The TLS config is `backend/docker/nginx/templates-prod/default.conf.template`, m
 
 * redirects port 80 to HTTPS, except `/.well-known/acme-challenge/` (renewals) and the internal
   `web` host (the frontend's server-side API calls stay plain HTTP inside Docker);
-* serves `admin.jlwc.org.uk` from Laravel (`fastcgi_params` passes `HTTPS=on`, so Laravel builds
+* serves `admin.jlwc.org.uk` and `portal.jlwc.org.uk` (the host prefix is `PORTAL_HOST_PREFIX`, default `portal`) from Laravel (`fastcgi_params` passes `HTTPS=on`, so Laravel builds
   `https://` URLs);
 * redirects the apex to `www.` and proxies `www.` to the Astro frontend;
 * sends HSTS without `includeSubDomains` (the old site sent none, so nothing to match).
@@ -109,17 +120,21 @@ SESSION_SECURE_COOKIE=true
 SESSION_DOMAIN=null
 ```
 
+Keep `SESSION_DOMAIN` null: host-only cookies keep the admin and portal sessions separate. The
+portal URL is derived from `APP_DOMAIN` by `docker-compose.prod.yml`, so no extra setting is
+needed unless you change `PORTAL_HOST_PREFIX`.
+
 The frontend needs no domain setting in production: the built Astro server doesn't check the
 Host header, and it talks to Laravel via `API_URL=http://web/api` inside Docker.
 
 ## Checks after go-live
 
 ```bash
-for h in jlwc.org.uk www.jlwc.org.uk admin.jlwc.org.uk; do curl -sI "https://$h/" | head -1; done
+for h in jlwc.org.uk www.jlwc.org.uk admin.jlwc.org.uk portal.jlwc.org.uk; do curl -sI "https://$h/" | head -1; done
 curl -s -o /dev/null -w '%{http_code}\n' https://admin.jlwc.org.uk/up
 curl -sI http://jlwc.org.uk/ | grep -i location
 echo | openssl s_client -connect jlwc.org.uk:443 -servername jlwc.org.uk 2>/dev/null | openssl x509 -noout -enddate -ext subjectAltName
 ```
 
 Expect `200` (or `301` for the apex), `200` for `/up`, a `location: https://` redirect, and a
-certificate listing all three names.
+certificate listing all four names.
