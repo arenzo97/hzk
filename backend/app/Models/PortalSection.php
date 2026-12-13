@@ -32,6 +32,14 @@ class PortalSection extends Model
             ->withTimestamps();
     }
 
+    public function pages(): BelongsToMany
+    {
+        return $this->belongsToMany(Page::class, 'portal_section_page')
+            ->withPivot('sort')
+            ->withTimestamps()
+            ->orderByPivot('sort');
+    }
+
     public function admins(): BelongsToMany
     {
         return $this->members()->wherePivot('role', PortalRole::Admin->value);

@@ -9,6 +9,7 @@ x-laravel: &laravel
     # LOCAL_SCHEME=https with the templates-https nginx variant, see README "Local HTTPS".
     APP_URL: ${LOCAL_SCHEME:-http}://admin.${APP_DOMAIN:-hzk.test}
     PORTAL_URL: ${LOCAL_SCHEME:-http}://${PORTAL_HOST_PREFIX:-portal}.${APP_DOMAIN:-hzk.test}
+    SITE_URL: ${LOCAL_SCHEME:-http}://${APP_DOMAIN:-hzk.test}
     ASSETS_PUBLIC_URL: ${LOCAL_SCHEME:-http}://${APP_DOMAIN:-hzk.test}/documents
     DB_HOST: db
     DB_PORT: 5432
