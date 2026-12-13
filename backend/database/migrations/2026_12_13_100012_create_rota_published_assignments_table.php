@@ -1,0 +1,32 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('rota_published_assignments', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('rota_id')->constrained('rotas')->cascadeOnDelete();
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('rota_date_id')->nullable()->constrained('rota_dates')->nullOnDelete();
+            $table->foreignId('rota_role_id')->nullable()->constrained('rota_roles')->nullOnDelete();
+            $table->date('date');
+            $table->string('label')->nullable();
+            $table->text('notes')->nullable();
+            $table->string('role_name')->nullable();
+            $table->unsignedInteger('role_sort')->nullable();
+            $table->timestamps();
+
+            $table->index(['rota_id', 'date']);
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('rota_published_assignments');
+    }
+};

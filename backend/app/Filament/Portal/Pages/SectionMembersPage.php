@@ -16,7 +16,6 @@ use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
-use Livewire\Attributes\Locked;
 use Filament\Panel;
 use Filament\Schemas\Concerns\InteractsWithSchemas;
 use Filament\Schemas\Contracts\HasSchemas;
@@ -25,6 +24,7 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use InvalidArgumentException;
+use Livewire\Attributes\Locked;
 
 class SectionMembersPage extends Page implements HasActions, HasSchemas, HasTable
 {
@@ -106,6 +106,15 @@ class SectionMembersPage extends Page implements HasActions, HasSchemas, HasTabl
                     ->action(fn (User $record, array $data) => $this->attempt(function () use ($members, $record, $data): void {
                         $members->changeRole($this->section(), $record, PortalRole::from($data['role']), auth()->user(), $this->asHzkAdmin());
                         Notification::make()->success()->title('Role updated')->send();
+                    })),
+                Action::make('editTags')
+                    ->label('Edit tags')
+                    ->icon('heroicon-o-tag')
+                    ->schema([SectionMemberFields::tagsInput($this->section())])
+                    ->fillForm(fn (User $record): array => ['tags' => $record->pivot?->tags ?? []])
+                    ->action(fn (User $record, array $data) => $this->attempt(function () use ($members, $record, $data): void {
+                        $members->setTags($this->section(), $record, $data['tags'] ?? []);
+                        Notification::make()->success()->title('Tags updated')->send();
                     })),
                 Action::make('resendInvite')
                     ->label('Resend invite')

@@ -52,4 +52,10 @@ class SectionDirectory
 
         return $section->is_active && $user->portalRoleIn($section) === PortalRole::Admin;
     }
+
+    /** Same rule as managing members: a section's rotas are run by whoever runs its people. */
+    public function canManageRotas(User $user, PortalSection $section): bool
+    {
+        return $this->canManageMembers($user, $section);
+    }
 }

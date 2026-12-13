@@ -1,0 +1,173 @@
+<div class="portal-build" x-data="{ dragging: false, t: null, init() { this.t = setInterval(() => { if (! this.dragging && ! document.hidden && ! $wire.openCell) $wire.$refresh() }, 5000) }, destroy() { clearInterval(this.t) } }">
+    <div class="portal-build__top">
+    <x-filament::section heading="Roles" class="portal-build__roles">
+        <ul class="portal-roles">
+            @forelse ($roles as $role)
+                <li class="portal-roles__row" wire:key="role-{{ $role->id }}">
+                    @if ($editingRoleId === $role->id)
+                        <form class="portal-roles__edit" wire:submit="saveRole({{ $role->id }})">
+                            <x-filament::input.wrapper>
+                                <x-filament::input type="text" maxlength="120" wire:model="roleNames.{{ $role->id }}" aria-label="Role name" />
+                            </x-filament::input.wrapper>
+                            <x-portal.tag-input wire:model="roleTags.{{ $role->id }}" :suggestions="$suggestions" placeholder="Suggested tags" label="Suggested tags" />
+                            <div class="portal-roles__actions">
+                                <x-filament::button type="submit" size="sm">Save</x-filament::button>
+                                <x-filament::link tag="button" type="button" color="gray" size="sm" wire:click="cancelEdit">Cancel</x-filament::link>
+                            </div>
+                        </form>
+                    @else
+                        <div class="portal-roles__summary">
+                            <span class="portal-roles__name">{{ $role->name }}</span>
+                            @foreach ($role->suggested_tags ?? [] as $tag)
+                                <x-filament::badge size="sm" color="gray">{{ $tag }}</x-filament::badge>
+                            @endforeach
+                        </div>
+                        <div class="portal-roles__actions">
+                            <x-filament::icon-button icon="heroicon-m-pencil-square" label="Edit {{ $role->name }}" wire:click="editRole({{ $role->id }})" />
+                            <x-filament::icon-button icon="heroicon-m-trash" color="danger" label="Remove {{ $role->name }}" wire:click="removeRole({{ $role->id }})" wire:confirm="Remove this role? Its assignments will be removed too." />
+                        </div>
+                    @endif
+                </li>
+            @empty
+                <li class="portal-roles__empty">No roles — the rota will have a single People column.</li>
+            @endforelse
+        </ul>
+        <form class="portal-roles__add" wire:submit="addRole" x-data="{ tagsEdited: false }" x-on:submit="tagsEdited = false" x-on:tags-edited="tagsEdited = true">
+            <p class="portal-roles__label">Add a role</p>
+            <x-filament::input.wrapper>
+                <x-filament::input type="text" maxlength="120" wire:model="newRoleName" x-on:input="if (! tagsEdited) { const v = $event.target.value.trim().toLowerCase().slice(0, 30); $wire.newRoleTags = v === '' ? [] : [v] }" placeholder="Role name" aria-label="New role name" />
+            </x-filament::input.wrapper>
+            <x-portal.tag-input wire:model="newRoleTags" :suggestions="$suggestions" placeholder="Suggested tags" label="New role tags" />
+            <div><x-filament::button type="submit" size="sm">Add role</x-filament::button></div>
+        </form>
+    </x-filament::section>
+
+    @if ($dates->isNotEmpty())
+        <x-filament::section heading="Calendar">
+        <div class="portal-minical" aria-label="Rota status calendar" x-data="{ pick(id) { const row = document.getElementById('rota-date-' + id); if (! row) return; row.scrollIntoView({ behavior: 'smooth', block: 'center' }); row.classList.add('is-highlighted'); setTimeout(() => row.classList.remove('is-highlighted'), 2000) } }">
+            <div class="portal-minical__bar">
+                <button type="button" class="portal-month__nav" wire:click="previousMonth" aria-label="Previous month">&lsaquo;</button>
+                <strong>{{ $monthLabel }}</strong>
+                <button type="button" class="portal-month__nav" wire:click="nextMonth" aria-label="Next month">&rsaquo;</button>
+            </div>
+            <div class="portal-minical__grid">
+                @foreach (['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as $name)
+                    <div class="portal-minical__dow">{{ $name }}</div>
+                @endforeach
+                @foreach ($weeks as $week)
+                    @foreach ($week as $day)
+                        @php($rotaDate = $day['rotaDate'])
+                        <div @class(['portal-minical__day', 'is-out' => ! $day['inMonth'], 'is-today' => $day['isToday'], 'is-past' => $day['isPast']]) wire:key="mini-{{ $day['date']->format('Y-m-d') }}">
+                            @if ($rotaDate !== null)
+                                <button type="button" x-on:click="pick({{ $rotaDate->id }})">
+                                    {{ $day['date']->day }}
+                                    @include('livewire.portal.partials.rota-status-dot', ['status' => $statuses[$rotaDate->id] ?? 'empty'])
+                                </button>
+                            @else
+                                <span>{{ $day['date']->day }}</span>
+                            @endif
+                        </div>
+                    @endforeach
+                @endforeach
+            </div>
+        </div>
+        </x-filament::section>
+    @endif
+    </div>
+
+    <x-filament::section heading="Rota">
+    @if ($dates->isEmpty())
+        <p>No dates yet. Add some on the Calendar tab.</p>
+    @else
+        <div class="portal-build__scroll">
+            <table class="portal-build__table">
+                <thead>
+                    <tr x-sortable x-on:start="dragging = true" x-on:end="dragging = false; $wire.reorderRoleColumns($event.target.sortable.toArray())" data-sortable-animation-duration="150">
+                        <th scope="col">Date</th>
+                        @foreach ($columns as $column)
+                            @if ($column['role'] !== null)
+                                <th scope="col" class="portal-build__colhead" wire:key="head-{{ $column['key'] }}" x-sortable-item="{{ $column['key'] }}" x-sortable-handle title="Drag to reorder">⠿ {{ $column['label'] }}</th>
+                            @else
+                                <th scope="col" wire:key="head-{{ $column['key'] }}">{{ $column['label'] }}</th>
+                            @endif
+                        @endforeach
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($dates as $date)
+                        @php($past = $date->date->format('Y-m-d') < $today)
+                        <tr wire:key="date-{{ $date->id }}" id="rota-date-{{ $date->id }}" @class(['is-past' => $past])>
+                            <th scope="row">
+                                @include('livewire.portal.partials.rota-status-dot', ['status' => $statuses[$date->id] ?? 'empty'])
+                                {{ $date->date->format('D j M Y') }}@if (filled($date->label)) <small>{{ $date->label }}</small>@endif
+                                @unless ($past)
+                                    <button type="button" class="portal-build__complete" wire:click="toggleComplete({{ $date->id }})">{{ $date->completed_at ? 'Mark incomplete' : 'Mark complete' }}</button>
+                                @endunless
+                            </th>
+                            @foreach ($columns as $column)
+                                @php($roleKey = $column['key'])
+                                @php($assigned = $date->assignments->filter(fn ($a) => (int) $a->rota_role_id === $roleKey))
+                                <td wire:key="cell-{{ $date->id }}-{{ $roleKey }}">
+                                    <ul class="portal-build__people">
+                                        @foreach ($assigned as $assignment)
+                                            <li>
+                                                {{ $assignment->user->name }}
+                                                @unless ($past)
+                                                    <button type="button" wire:click="unassign({{ $date->id }}, {{ $roleKey ?: 'null' }}, {{ $assignment->user_id }})" aria-label="Remove {{ $assignment->user->name }}">×</button>
+                                                @endunless
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                    @if (! $past && ($column['role'] !== null || $canAddToRoleless))
+                                        <button type="button" class="portal-build__add" wire:click="openPicker('{{ $date->id }}:{{ $roleKey ?: 'none' }}')">+ Add</button>
+                                    @endif
+                                </td>
+                            @endforeach
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    @endif
+    </x-filament::section>
+
+    @if ($groups !== null)
+        @teleport('body')
+        <div class="portal-build__modal" role="dialog" aria-modal="true" aria-label="Add a person" x-data="{ q: '' }" x-on:keydown.escape.window="$wire.closePicker()" x-on:click.self="$wire.closePicker()" x-trap.noscroll.inert="true">
+            <div class="portal-build__panel">
+                <header>
+                    <h3>{{ $pickerRole?->name ?? 'People' }} · {{ $pickerDate->date->format('D j M Y') }}</h3>
+                    <button type="button" class="portal-build__close" wire:click="closePicker" aria-label="Close">×</button>
+                </header>
+                <input type="search" x-model="q" autofocus x-init="$nextTick(() => $el.focus())" placeholder="Search" aria-label="Search members">
+                <div class="portal-build__list">
+                    @php($sections = $groups['suggested']->isEmpty()
+                        ? [['title' => null, 'rows' => $groups['others']]]
+                        : [['title' => 'Suggested for '.$pickerRole->name.' ('.implode(', ', $pickerRole->suggested_tags ?? []).')', 'rows' => $groups['suggested']], ['title' => 'Everyone else', 'rows' => $groups['others']]])
+                    @foreach ($sections as $section)
+                        @if ($section['title'] !== null)
+                            <h4>{{ $section['title'] }}</h4>
+                        @endif
+                        <ul>
+                            @foreach ($section['rows'] as $candidate)
+                                @php($status = $candidate['availability']?->value)
+                                <li wire:key="pick-{{ $candidate['user']->id }}" x-show="q === '' || {{ \Illuminate\Support\Js::from(mb_strtolower($candidate['user']->name)) }}.includes(q.toLowerCase())">
+                                    <button type="button" wire:click="assign({{ $pickerDate->id }}, {{ $pickerRole?->id ?: 'null' }}, {{ $candidate['user']->id }})">
+                                        <span>{{ $candidate['user']->name }}</span>
+                                        @foreach ($candidate['tags'] as $tag)
+                                            <span class="portal-build__chip">{{ $tag }}</span>
+                                        @endforeach
+                                        <span @class(['portal-build__badge', 'is-yes' => $status === 'available', 'is-no' => $status === 'unavailable'])>
+                                            {{ $status === 'available' ? 'Available' : ($status === 'unavailable' ? '⚠ Unavailable' : 'No answer') }}
+                                        </span>
+                                    </button>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+        @endteleport
+    @endif
+</div>

@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace App\Filament\Support;
 
 use App\Enums\PortalRole;
+use App\Models\PortalSection;
 use App\Models\User;
 use App\Portal\Sections\InviteResult;
 use App\Portal\Sections\SectionMembers;
+use App\Portal\Tags;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
@@ -28,6 +31,11 @@ class SectionMemberFields
     public static function roleSelect(): Select
     {
         return Select::make('role')->options(self::roleOptions())->required();
+    }
+
+    public static function tagsInput(PortalSection $section): TagsInput
+    {
+        return TagsInput::make('tags')->suggestions(fn (): array => Tags::suggestionsFor($section))->nestedRecursiveRules(['max:30'])->rule('max:20')->helperText('For example: keys, vocals, sound. Shown in lowercase.');
     }
 
     /** @return array<int, mixed> */
@@ -54,6 +62,10 @@ class SectionMemberFields
                 ->state(fn (User $record): string => $members->isPending($record) ? 'Invited' : 'Active')
                 ->badge()
                 ->color(fn (string $state): string => $state === 'Invited' ? 'warning' : 'success'),
+            TextColumn::make('pivot.tags')
+                ->label('Tags')
+                ->badge()
+                ->state(fn (User $record): array => $record->pivot?->tags ?? []),
             TextColumn::make('pivot.created_at')
                 ->label('Joined')
                 ->dateTime(),

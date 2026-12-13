@@ -9,6 +9,8 @@ use App\Models\PortalSection;
 use App\Models\User;
 use App\Notifications\PortalAddedNotification;
 use App\Notifications\PortalInviteNotification;
+use App\Portal\Rotas\RotaCleanup;
+use App\Portal\Tags;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use InvalidArgumentException;
@@ -66,7 +68,24 @@ class SectionMembers
     {
         $this->guardLastAdmin($section, $member, $actor, $asHzkAdmin);
 
-        $section->members()->detach($member->getKey());
+        DB::transaction(function () use ($section, $member): void {
+            $section->members()->detach($member->getKey());
+
+            app(RotaCleanup::class)->memberLeft($section, $member);
+        });
+    }
+
+    /**
+     * @param  array<int, mixed>  $tags
+     * @return list<string> the tags as stored
+     */
+    public function setTags(PortalSection $section, User $member, array $tags): array
+    {
+        $tags = Tags::normalise($tags);
+
+        $section->members()->updateExistingPivot($member->getKey(), ['tags' => $tags]);
+
+        return $tags;
     }
 
     /** Sends the invite again with a fresh link; the previous link stops working. */

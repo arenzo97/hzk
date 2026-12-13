@@ -21,7 +21,7 @@ it('brands the portal login with the site name and the portal stylesheet', funct
     $this->get('http://portal.hzk.test/login')
         ->assertOk()
         ->assertSee('Brand Test Site')
-        ->assertSee('css/portal.css', false)
+        ->assertSee('css/portal.css?v=', false)
         ->assertSee('fonts.bunny.net/css?family=playfair-display', false);
 });
 

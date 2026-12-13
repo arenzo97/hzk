@@ -1,0 +1,215 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Portal\Rotas;
+
+use App\Enums\AvailabilityStatus;
+use App\Models\PortalSection;
+use App\Models\Rota;
+use App\Models\RotaAssignment;
+use App\Models\RotaAvailability;
+use App\Models\RotaDate;
+use App\Models\RotaRole;
+use App\Models\User;
+use App\Portal\PortalTime;
+use App\Portal\Tags;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+
+/** Roles and assignments for a rota. Only section members can be assigned; past dates are read-only. */
+class RotaBuilder
+{
+    /** @param  array{name: string, description?: ?string, copy_roles_from?: int|string|null, roles?: array<int, array{name: string, tags?: array<int, mixed>}>}  $data */
+    public function createRota(PortalSection $section, array $data): Rota
+    {
+        $source = filled($data['copy_roles_from'] ?? null)
+            ? $section->rotas()->find($data['copy_roles_from'])
+                ?? throw new InvalidArgumentException('Roles can only be copied from a rota in the same section.')
+            : null;
+
+        return DB::transaction(function () use ($section, $data, $source): Rota {
+            $rota = $section->rotas()->create([
+                'name' => trim($data['name']),
+                'description' => filled($data['description'] ?? null) ? trim($data['description']) : null,
+            ]);
+
+            $names = [];
+
+            foreach ($source?->roles ?? [] as $role) {
+                $names[mb_strtolower($role->name)] = true;
+                $this->addRole($rota, $role->name, $role->suggested_tags ?? []);
+            }
+
+            foreach ($data['roles'] ?? [] as $role) {
+                if (isset($names[mb_strtolower(trim($role['name']))])) {
+                    continue;
+                }
+
+                $this->addRole($rota, $role['name'], $role['tags'] ?? []);
+            }
+
+            return $rota;
+        });
+    }
+
+    /** @param  array<int, mixed>  $suggestedTags */
+    public function addRole(Rota $rota, string $name, array $suggestedTags): RotaRole
+    {
+        return $rota->roles()->create([
+            'name' => trim($name),
+            'suggested_tags' => Tags::normalise($suggestedTags),
+            'sort' => ((int) $rota->roles()->max('sort')) + 1,
+        ]);
+    }
+
+    /** @param  array<int, mixed>  $suggestedTags */
+    public function updateRole(RotaRole $role, string $name, array $suggestedTags): void
+    {
+        $role->update(['name' => trim($name), 'suggested_tags' => Tags::normalise($suggestedTags)]);
+    }
+
+    /** @param  list<int>  $roleIds */
+    public function reorderRoles(Rota $rota, array $roleIds): void
+    {
+        DB::transaction(function () use ($rota, $roleIds): void {
+            foreach (array_values($roleIds) as $position => $id) {
+                $rota->roles()->whereKey($id)->update(['sort' => $position + 1]);
+            }
+        });
+    }
+
+    public function removeRole(RotaRole $role): void
+    {
+        $role->delete();
+    }
+
+    /** Returns the existing row when the (date, user, role) assignment is already there, including a concurrent insert. */
+    public function assign(RotaDate $date, User $user, ?RotaRole $role): RotaAssignment
+    {
+        $rota = $date->rota;
+
+        if ($date->date->format('Y-m-d') < PortalTime::today()->format('Y-m-d')) {
+            throw new InvalidArgumentException('Past dates cannot be changed.');
+        }
+
+        if ($role !== null && $role->rota_id !== $rota->getKey()) {
+            throw new InvalidArgumentException('That role belongs to another rota.');
+        }
+
+        if (! $rota->section->members()->whereKey($user->getKey())->exists()) {
+            throw new InvalidArgumentException('Only members of the section can be assigned.');
+        }
+
+        $existing = fn (): ?RotaAssignment => $this->query($date, $user, $role)->first();
+
+        if ($found = $existing()) {
+            return $found;
+        }
+
+        try {
+            return DB::transaction(fn () => RotaAssignment::query()->create([
+                'rota_date_id' => $date->getKey(),
+                'user_id' => $user->getKey(),
+                'rota_role_id' => $role?->getKey(),
+            ]));
+        } catch (UniqueConstraintViolationException) {
+            return $existing() ?? throw new InvalidArgumentException('Could not save that assignment.');
+        }
+    }
+
+    public function unassign(RotaDate $date, User $user, ?RotaRole $role): void
+    {
+        if ($date->date->format('Y-m-d') < PortalTime::today()->format('Y-m-d')) {
+            throw new InvalidArgumentException('Past dates cannot be changed.');
+        }
+
+        $this->query($date, $user, $role)->delete();
+    }
+
+    /**
+     * Section members only. "Suggested" shares at least one tag with the role's suggested tags; both groups are
+     * alphabetical, with no ranking by matches or availability. Without suggested tags everyone is in "others".
+     *
+     * @return array{suggested: Collection<int, array{user: User, tags: array<int, string>, availability: ?AvailabilityStatus}>, others: Collection<int, array{user: User, tags: array<int, string>, availability: ?AvailabilityStatus}>}
+     */
+    public function candidateGroups(Rota $rota, RotaDate $date, ?RotaRole $role): array
+    {
+        $wanted = $role?->suggested_tags ?? [];
+        $answers = RotaAvailability::query()->where('rota_date_id', $date->getKey())->pluck('status', 'user_id');
+
+        $rows = $rota->section->members()->get()
+            ->map(fn (User $user): array => [
+                'user' => $user,
+                'tags' => array_values($user->pivot?->tags ?? []),
+                'availability' => $answers->get($user->getKey()),
+            ])
+            ->sort(fn (array $a, array $b): int => [mb_strtolower($a['user']->name), $a['user']->getKey()]
+                <=> [mb_strtolower($b['user']->name), $b['user']->getKey()])
+            ->values();
+
+        [$suggested, $others] = $rows->partition(fn (array $row): bool => array_intersect($wanted, $row['tags']) !== []);
+
+        return ['suggested' => $suggested->values(), 'others' => $others->values()];
+    }
+
+    public function setComplete(RotaDate $date, bool $complete): void
+    {
+        if ($date->date->format('Y-m-d') < PortalTime::today()->format('Y-m-d')) {
+            throw new InvalidArgumentException('Past dates cannot be changed.');
+        }
+
+        $date->update(['completed_at' => $complete ? now() : null]);
+    }
+
+    /**
+     * Complete when marked so, or every role has someone (no roles: anyone); partial with some assignment; else empty.
+     * Two queries for the whole rota, however many dates.
+     *
+     * @return array<int, 'complete'|'partial'|'empty'>
+     */
+    public function dateStatus(Rota $rota): array
+    {
+        $roleIds = $rota->roles()->pluck('id')->all();
+        $dates = $rota->dates()->get(['id', 'completed_at']);
+        $filled = RotaAssignment::query()
+            ->whereIn('rota_date_id', $dates->pluck('id'))
+            ->get(['rota_date_id', 'rota_role_id'])
+            ->groupBy('rota_date_id')
+            ->map(fn (Collection $rows) => $rows->pluck('rota_role_id')->filter()->unique()->all());
+
+        $status = [];
+
+        foreach ($dates as $date) {
+            $covered = $filled->get($date->id);
+            $any = $covered !== null;
+
+            $status[$date->id] = match (true) {
+                $date->completed_at !== null => 'complete',
+                ! $any => 'empty',
+                $roleIds === [] => 'complete',
+                array_diff($roleIds, $covered) === [] => 'complete',
+                default => 'partial',
+            };
+        }
+
+        return $status;
+    }
+
+    public function hasRolelessAssignments(Rota $rota): bool
+    {
+        return $rota->assignments()->whereNull('rota_role_id')->exists();
+    }
+
+    /** @return Builder<RotaAssignment> */
+    private function query(RotaDate $date, User $user, ?RotaRole $role)
+    {
+        return RotaAssignment::query()
+            ->where('rota_date_id', $date->getKey())
+            ->where('user_id', $user->getKey())
+            ->when($role === null, fn ($q) => $q->whereNull('rota_role_id'), fn ($q) => $q->where('rota_role_id', $role->getKey()));
+    }
+}

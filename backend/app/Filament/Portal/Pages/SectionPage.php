@@ -4,18 +4,22 @@ declare(strict_types=1);
 
 namespace App\Filament\Portal\Pages;
 
+use App\Models\Page as WebsitePage;
 use App\Models\PortalSection;
+use App\Models\Rota;
+use App\Models\SiteSetting;
 use App\Models\User;
+use App\Portal\Rotas\RotaDirectory;
 use App\Portal\Sections\SectionDirectory;
 use App\Portal\Sections\SectionPages;
-use Illuminate\Support\Collection;
-use App\Models\Page as WebsitePage;
 use Filament\Actions\Action;
 use Filament\Pages\Page;
-use Filament\Support\Enums\Width;
-use Livewire\Attributes\Locked;
 use Filament\Panel;
+use Filament\Support\Enums\Width;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Support\Collection;
+use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
 
 class SectionPage extends Page
 {
@@ -26,6 +30,9 @@ class SectionPage extends Page
     #[Locked]
     public string $sectionSlug = '';
 
+    #[Url(as: 'tab')]
+    public ?string $tab = null;
+
     public static function getRoutePath(Panel $panel): string
     {
         return '/sections/{slug}';
@@ -35,6 +42,57 @@ class SectionPage extends Page
     {
         $this->sectionSlug = $slug;
         $this->section();
+        $this->resetInvalidTab();
+    }
+
+    /** @return array<string, string> only the tabs that have content for this viewer */
+    public function tabs(): array
+    {
+        $tabs = [];
+
+        if ($this->websitePages()->isNotEmpty()) {
+            $tabs['website'] = $this->websiteTabLabel();
+        }
+
+        if ($this->canManageRotas() || $this->visibleRotas()->isNotEmpty()) {
+            $tabs['rotas'] = 'Rotas';
+        }
+
+        return $tabs;
+    }
+
+    public function websiteTabLabel(): string
+    {
+        $name = trim((string) SiteSetting::current()->site_name);
+
+        if ($name !== '') {
+            return $name;
+        }
+
+        $host = parse_url((string) config('portal.site_url'), PHP_URL_HOST);
+
+        return is_string($host) && $host !== '' ? $host : 'Website';
+    }
+
+    public function updatedTab(): void
+    {
+        $this->resetInvalidTab();
+    }
+
+    public function selectTab(string $tab): void
+    {
+        if (array_key_exists($tab, $this->tabs())) {
+            $this->tab = $tab;
+        }
+    }
+
+    private function resetInvalidTab(): void
+    {
+        $tabs = $this->tabs();
+
+        if ($this->tab === null || ! array_key_exists($this->tab, $tabs)) {
+            $this->tab = array_key_first($tabs);
+        }
     }
 
     public function getTitle(): string|Htmlable
@@ -50,7 +108,7 @@ class SectionPage extends Page
         return app(SectionDirectory::class)->findForUser($user, $this->sectionSlug);
     }
 
-    /** @return Collection<int, \App\Models\Page> */
+    /** @return Collection<int, WebsitePage> */
     public function websitePages(): Collection
     {
         return app(SectionPages::class)->visibleFor($this->section());
@@ -96,6 +154,11 @@ class SectionPage extends Page
                 ->icon('heroicon-o-users')
                 ->url(fn (): string => $this->membersUrl())
                 ->visible(fn (): bool => $this->canManageMembers()),
+            Action::make('rotas')
+                ->label('Rotas')
+                ->icon('heroicon-o-calendar-days')
+                ->url(fn (): string => $this->rotasUrl())
+                ->visible(fn (): bool => $this->canManageRotas() || $this->visibleRotas()->isNotEmpty()),
         ];
     }
 
@@ -110,5 +173,27 @@ class SectionPage extends Page
     public function membersUrl(): string
     {
         return SectionMembersPage::getUrl(['slug' => $this->sectionSlug]);
+    }
+
+    public function canManageRotas(): bool
+    {
+        /** @var User $user */
+        $user = auth()->user();
+
+        return app(SectionDirectory::class)->canManageRotas($user, $this->section());
+    }
+
+    /** @return Collection<int, Rota> */
+    public function visibleRotas(): Collection
+    {
+        /** @var User $user */
+        $user = auth()->user();
+
+        return app(RotaDirectory::class)->visibleTo($user, $this->section());
+    }
+
+    public function rotasUrl(): string
+    {
+        return SectionRotasPage::getUrl(['slug' => $this->sectionSlug]);
     }
 }

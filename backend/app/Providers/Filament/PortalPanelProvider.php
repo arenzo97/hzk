@@ -7,9 +7,11 @@ use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\Auth\PasswordLogin;
 use App\Filament\Portal\Pages\Auth\AcceptInvite;
 use App\Filament\Portal\Pages\Home;
+use App\Http\Controllers\Portal\ShareController;
 use App\Http\Middleware\ApplyIntegrationConfig;
 use App\Http\Middleware\AuthenticatePortal;
 use App\Integrations\SignIn\SocialitePluginFactory;
+use App\Portal\PortalAssets;
 use App\Portal\PortalBranding;
 use App\Portal\PortalHosts;
 use App\Portal\PortalNavigation;
@@ -19,9 +21,9 @@ use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Navigation\NavigationBuilder;
 use Filament\Panel;
 use Filament\PanelProvider;
-use Filament\View\PanelsRenderHook;
 use Filament\Support\Colors\Color;
 use Filament\Support\Enums\Width;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
@@ -45,11 +47,13 @@ class PortalPanelProvider extends PanelProvider
             ->maxContentWidth(Width::SevenExtraLarge)
             ->renderHook(PanelsRenderHook::HEAD_END, fn (): string => '<link rel="preconnect" href="https://fonts.bunny.net">'
                 .'<link rel="stylesheet" href="https://fonts.bunny.net/css?family=playfair-display:600,700">'
-                .'<link rel="stylesheet" href="'.e(asset('css/portal.css')).'">')
+                .'<link rel="stylesheet" href="'.e(PortalAssets::css()).'">')
             ->login(Login::class)
             ->passwordReset()
             ->profile(EditProfile::class, isSimple: false)
             ->topNavigation()
+            ->databaseNotifications()
+            ->databaseNotificationsPolling('30s')
             ->navigation(fn (NavigationBuilder $builder): NavigationBuilder => PortalNavigation::build($builder))
             ->renderHook(PanelsRenderHook::AUTH_LOGIN_FORM_BEFORE, fn (): ?\Illuminate\Contracts\View\View => session()->has(AuthenticatePortal::REFUSED_FLASH)
                 ? view('filament.portal.refused', ['message' => session(AuthenticatePortal::REFUSED_FLASH)])
@@ -81,6 +85,8 @@ class PortalPanelProvider extends PanelProvider
                 Route::get('invite/{token}', AcceptInvite::class)
                     ->middleware('guest')
                     ->name(AcceptInvite::ROUTE);
+                Route::get('share/{token}', ShareController::class)
+                    ->name(ShareController::ROUTE);
             })
             ->authMiddleware([
                 AuthenticatePortal::class,
