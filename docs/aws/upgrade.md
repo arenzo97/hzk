@@ -98,7 +98,8 @@ dc exec backend php artisan migrate --force
 dc exec backend php artisan storage:link
 dc exec backend php artisan optimize
 dc exec backend php artisan filament:optimize
-dc exec backend php artisan make:filament-user          # first admin
+dc exec backend php artisan make:filament-user
+dc exec backend php artisan shield:super-admin
 ```
 
 Test before cutover: on your laptop, map the domain to the Elastic IP in `/etc/hosts`
@@ -168,11 +169,13 @@ Use this for every release, including this one (PHP 8.4.28 security fix, Astro 7
    ```
 
    For risky releases also take an EBS snapshot from the console.
-4. Portal release only: list editors without a Shield role (admin now requires one) and give each a role in the admin Roles/Users screens before switching, or they lose access:
+4. Portal release only: list editors without a Shield role (admin now requires one) and give each a role in the admin Roles/Users screens before switching, or they lose access. The old code has no `portal:users-without-role` command, so query the database directly:
 
    ```bash
-   dc exec backend php artisan portal:users-without-role
+   dc exec -T db psql -U postgres church -c "select id, email from users where id not in (select model_id from model_has_roles)"
    ```
+
+   After upgrading, re-run `dc exec backend php artisan portal:users-without-role` to confirm the list is empty.
 
 5. Portal release only: add the `portal` A record, and re-issue the certificate with `--expand` and `-d portal.jlwc.org.uk` ([domain doc § 3](domain-and-wildcards.md#3-tls-certificate-lets-encrypt-http-01)), before deploying.
 6. Check free disk (`df -h /`). If under ~3 GB, run `docker image prune -af` first.

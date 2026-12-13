@@ -7,6 +7,7 @@ use App\Integrations\IntegrationRegistry;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Auth\Pages\EditProfile as BaseEditProfile;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Actions;
@@ -65,6 +66,11 @@ class EditProfile extends BaseEditProfile
 
     protected function getLinkedAccountsContentComponent(): ?Component
     {
+        // Account linking is an admin-host flow; on the portal the first Microsoft sign-in links automatically.
+        if (Filament::getCurrentPanel()?->getId() !== 'admin') {
+            return null;
+        }
+
         $rows = [];
 
         foreach (app(IntegrationRegistry::class)->signIn() as $key => $integration) {

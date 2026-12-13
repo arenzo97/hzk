@@ -84,6 +84,6 @@ class PortalPanelProvider extends PanelProvider
             })
             ->authMiddleware([
                 AuthenticatePortal::class,
-            ]);
+            ], isPersistent: true);
     }
 }

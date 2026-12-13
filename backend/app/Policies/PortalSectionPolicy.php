@@ -48,6 +48,11 @@ class PortalSectionPolicy
         return $user->can('DeleteAny:PortalSection');
     }
 
+    public function reorder(User $user): bool
+    {
+        return $user->can('Reorder:PortalSection');
+    }
+
     public function viewAll(User $user): bool
     {
         return $user->can('ViewAll:PortalSection');

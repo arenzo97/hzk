@@ -12,7 +12,9 @@ use App\Notifications\PortalInviteNotification;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 beforeEach(function () {
     Filament::setCurrentPanel('admin');
@@ -108,4 +110,59 @@ it('hides resend for a member who has signed in and shows it while pending', fun
     Livewire::test(MembersRelationManager::class, ['ownerRecord' => $section, 'pageClass' => EditPortalSection::class])
         ->assertTableActionHidden('resendInvite', $joined)
         ->assertTableActionVisible('resendInvite', $pending);
+});
+
+it('allows reordering only with Reorder:PortalSection', function () {
+    $with = User::factory()->create()->assignRole(Role::create(['name' => 'sorter'])->givePermissionTo(
+        Permission::firstOrCreate(['name' => 'ViewAny:PortalSection', 'guard_name' => 'web']),
+        Permission::firstOrCreate(['name' => 'Reorder:PortalSection', 'guard_name' => 'web']),
+    ));
+    $without = User::factory()->create()->assignRole(Role::create(['name' => 'viewer'])->givePermissionTo(
+        Permission::firstOrCreate(['name' => 'ViewAny:PortalSection', 'guard_name' => 'web']),
+    ));
+
+    $this->actingAs($with);
+    Livewire::test(ListPortalSections::class)->assertSuccessful();
+    expect($with->can('reorder', PortalSection::class))->toBeTrue();
+
+    $this->actingAs($without);
+    expect($without->can('reorder', PortalSection::class))->toBeFalse();
+});
+
+it('refuses member management to a role without Update:PortalSection', function () {
+    Notification::fake();
+    $section = PortalSection::factory()->create();
+    $member = addMember($section, PortalRole::Member, ['last_login_at' => null, 'password' => null]);
+    $role = Role::create(['name' => 'section-manager'])->givePermissionTo(
+        Permission::firstOrCreate(['name' => 'ViewAny:PortalSection', 'guard_name' => 'web']),
+        Permission::firstOrCreate(['name' => 'View:PortalSection', 'guard_name' => 'web']),
+        Permission::firstOrCreate(['name' => 'Update:PortalSection', 'guard_name' => 'web']),
+    );
+    $user = User::factory()->create()->assignRole($role);
+    $this->actingAs($user);
+
+    $test = Livewire::test(MembersRelationManager::class, ['ownerRecord' => $section, 'pageClass' => EditPortalSection::class]);
+
+    $role->revokePermissionTo('Update:PortalSection');
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+    $user->unsetRelation('roles')->unsetRelation('permissions');
+
+    $attempt = function (callable $call) use ($test): void {
+        try {
+            $call($test);
+        } catch (Throwable) {
+        }
+    };
+
+    $attempt(fn ($t) => $t->callTableAction('invite', data: ['email' => 'x@example.com', 'first_name' => 'X', 'last_name' => 'Y', 'role' => PortalRole::Member->value]));
+    $attempt(fn ($t) => $t->callTableAction('changeRole', $member, data: ['role' => PortalRole::Admin->value]));
+    $attempt(fn ($t) => $t->callTableAction('resendInvite', $member));
+    $attempt(fn ($t) => $t->callTableAction('remove', $member));
+
+    expect(User::where('email', 'x@example.com')->exists())->toBeFalse()
+        ->and($member->portalRoleIn($section))->toBe(PortalRole::Member)
+        ->and($section->members()->count())->toBe(1);
+    Notification::assertNothingSent();
+
+    expect(MembersRelationManager::canViewForRecord($section, 'edit'))->toBeFalse();
 });

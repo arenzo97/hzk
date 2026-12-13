@@ -228,3 +228,21 @@ it('removes only the user\'s own link on unlink', function () {
     expect($user->socialiteUsers()->count())->toBe(0)
         ->and($other->socialiteUsers()->count())->toBe(1);
 });
+
+describe('portal profile', function () {
+    it('renders for a member without the link action, while admin shows it', function () {
+        $member = User::factory()->create();
+        $member->portalSections()->attach(\App\Models\PortalSection::factory()->create(), ['role' => 'member']);
+
+        Filament::setCurrentPanel('portal');
+        Livewire::actingAs($member)->test(EditProfile::class)
+            ->assertOk()
+            ->assertDontSee('Linked accounts')
+            ->assertDontSee('Microsoft');
+
+        $this->actingAs($member)->get('http://portal.hzk.test/profile')->assertOk();
+
+        Filament::setCurrentPanel('admin');
+        Livewire::actingAs(roledUser())->test(EditProfile::class)->assertSee('Microsoft');
+    });
+});

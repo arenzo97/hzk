@@ -26,6 +26,11 @@ class PortalFeedbackPolicy
         return $user->can('Update:PortalFeedback');
     }
 
+    public function deleteAny(User $user): bool
+    {
+        return $user->can('DeleteAny:PortalFeedback');
+    }
+
     public function delete(User $user, PortalFeedback $feedback): bool
     {
         return $user->can('Delete:PortalFeedback');

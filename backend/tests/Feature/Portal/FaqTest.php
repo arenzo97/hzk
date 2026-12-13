@@ -79,6 +79,14 @@ describe('portal tab', function () {
         Livewire::actingAs(faqMember())->test(Support::class)->assertSee('No FAQ topics yet.');
     });
 
+    it('wraps the topic body in Filament fi-prose', function () {
+        PortalFaqTopic::create(['title' => 'T', 'body' => 'hello', 'sort' => 1]);
+
+        Livewire::actingAs(faqMember())->test(Support::class)
+            ->assertSeeHtml('fi-prose')
+            ->assertDontSeeHtml('prose-invert');
+    });
+
     it('renders markdown but escapes html and unsafe links', function () {
         PortalFaqTopic::create([
             'title' => 'Nasty',
@@ -154,5 +162,20 @@ describe('admin', function () {
             ->assertHasNoFormErrors();
 
         expect($topic->fresh()->title)->toBe('Renamed')->and($topic->fresh()->is_published)->toBeFalse();
+    });
+});
+
+describe('reorder', function () {
+    beforeEach(function () {
+        Filament::setCurrentPanel('admin');
+    });
+
+    it('lets a role with Reorder:PortalFaqTopic reorder, and others not', function () {
+        $this->actingAs(faqStaff('ViewAny', 'Reorder'));
+        expect(auth()->user()->can('reorder', PortalFaqTopic::class))->toBeTrue();
+        Livewire::test(ListPortalFaqTopics::class)->assertSuccessful();
+
+        $this->actingAs(faqStaff('ViewAny'));
+        expect(auth()->user()->can('reorder', PortalFaqTopic::class))->toBeFalse();
     });
 });

@@ -77,7 +77,7 @@ class Support extends Page
             ->compact()
             ->schema([
                 Text::make(new HtmlString(SafeMarkdown::toHtml($topic->body)))
-                    ->extraAttributes(['class' => 'prose dark:prose-invert max-w-none', 'style' => 'overflow-wrap: anywhere;']),
+                    ->extraAttributes(['class' => 'fi-prose max-w-none', 'style' => 'overflow-wrap: anywhere;']),
             ]))->all();
     }
 

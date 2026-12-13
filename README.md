@@ -197,6 +197,7 @@ docker compose exec backend php artisan key:generate
 docker compose exec backend php artisan migrate
 docker compose exec backend php artisan storage:link
 docker compose exec backend php artisan make:filament-user
+docker compose exec backend php artisan shield:super-admin
 ```
 
 **5. Open it**
@@ -307,11 +308,13 @@ The admin panel answers only on the host of `APP_URL`, and the portal only on th
 | the usual permissions for `PortalSection`, `PortalFeedback` and `PortalFaqTopic` | Use those admin resources |
 | `View:PortalEmailSettings` | Open Email settings |
 
-**Before upgrading.** Admin access now requires a Shield role, and the Users form requires one. List the editors who have none, and give each a role first, or they lose access:
+**Before upgrading.** Admin access now requires a Shield role, and the Users form requires one. List the editors who have none, and give each a role first, or they lose access. The old code has no `portal:users-without-role` command, so query the database directly:
 
 ```bash
-docker compose exec backend php artisan portal:users-without-role
+docker compose exec -T db psql -U postgres church -c "select id, email from users where id not in (select model_id from model_has_roles)"
 ```
+
+After upgrading, re-run `docker compose exec backend php artisan portal:users-without-role` to confirm the list is empty.
 
 **Then, after deploying and migrating,** create the new permissions:
 

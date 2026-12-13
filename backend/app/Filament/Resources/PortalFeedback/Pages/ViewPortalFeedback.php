@@ -7,6 +7,7 @@ use App\Filament\Resources\PortalFeedback\PortalFeedbackResource;
 use App\Models\PortalFeedback;
 use App\Portal\Support\FeedbackInbox;
 use Filament\Actions\Action;
+use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\ViewRecord;
 
 class ViewPortalFeedback extends ViewRecord
@@ -34,6 +35,8 @@ class ViewPortalFeedback extends ViewRecord
                     app(FeedbackInbox::class)->reopen($record);
                     $this->refreshFormData(['status', 'resolved_at', 'resolved_by']);
                 }),
+            DeleteAction::make()
+                ->successRedirectUrl(fn (): string => PortalFeedbackResource::getUrl()),
         ];
     }
 }

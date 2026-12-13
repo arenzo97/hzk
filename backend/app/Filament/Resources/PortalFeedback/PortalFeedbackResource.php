@@ -7,6 +7,8 @@ use App\Filament\Resources\PortalFeedback\Pages\ListPortalFeedback;
 use App\Filament\Resources\PortalFeedback\Pages\ViewPortalFeedback;
 use App\Models\PortalFeedback;
 use BackedEnum;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\ViewAction;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
@@ -69,6 +71,11 @@ class PortalFeedbackResource extends Resource
             ])
             ->recordActions([
                 ViewAction::make(),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    DeleteBulkAction::make(),
+                ]),
             ]);
     }
 

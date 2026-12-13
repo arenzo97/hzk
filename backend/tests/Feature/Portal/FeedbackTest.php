@@ -10,6 +10,9 @@ use App\Models\PortalFeedback;
 use App\Models\PortalSection;
 use App\Models\User;
 use App\Portal\Support\FeedbackInbox;
+use App\Http\Middleware\AuthenticatePortal;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Livewire;
@@ -179,5 +182,53 @@ describe('admin inbox', function () {
 
     it('has no edit or create page', function () {
         expect(PortalFeedbackResource::getPages())->not->toHaveKeys(['edit', 'create']);
+    });
+});
+
+describe('persistent portal auth', function () {
+    it('registers AuthenticatePortal as Livewire persistent middleware', function () {
+        Filament::setCurrentPanel('portal');
+        Filament::getCurrentPanel()->boot();
+
+        expect(Livewire::getPersistentMiddleware())->toContain(AuthenticatePortal::class);
+    });
+});
+
+describe('admin delete', function () {
+    beforeEach(function () {
+        Filament::setCurrentPanel('admin');
+    });
+
+    it('deletes from the view page with Delete permission', function () {
+        $this->actingAs(feedbackStaff('ViewAny:PortalFeedback', 'View:PortalFeedback', 'Delete:PortalFeedback'));
+        $one = PortalFeedback::factory()->create();
+
+        Livewire::test(ViewPortalFeedback::class, ['record' => $one->getRouteKey()])
+            ->assertActionVisible('delete')
+            ->callAction('delete');
+
+        expect(PortalFeedback::find($one->id))->toBeNull();
+    });
+
+    it('bulk deletes with DeleteAny permission', function () {
+        $this->actingAs(feedbackStaff('ViewAny:PortalFeedback', 'DeleteAny:PortalFeedback'));
+        $records = PortalFeedback::factory()->count(2)->create();
+
+        Livewire::test(ListPortalFeedback::class)
+            ->selectTableRecords($records->pluck('id')->all())
+            ->callAction(TestAction::make(DeleteBulkAction::class)->table()->bulk());
+
+        expect(PortalFeedback::count())->toBe(0);
+    });
+
+    it('hides and refuses delete without permission', function () {
+        $this->actingAs(feedbackStaff('ViewAny:PortalFeedback', 'View:PortalFeedback'));
+        $one = PortalFeedback::factory()->create();
+
+        Livewire::test(ViewPortalFeedback::class, ['record' => $one->getRouteKey()])
+            ->assertActionHidden('delete');
+
+        expect(auth()->user()->can('deleteAny', PortalFeedback::class))->toBeFalse()
+            ->and(PortalFeedback::count())->toBe(1);
     });
 });
