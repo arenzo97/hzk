@@ -1,0 +1,102 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Portal\Sections;
+
+use App\Enums\PortalRole;
+use App\Models\PortalSection;
+use App\Models\User;
+use App\Notifications\PortalAddedNotification;
+use App\Notifications\PortalInviteNotification;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
+use InvalidArgumentException;
+
+/**
+ * Inviting people to a portal section and changing their membership. The data rules live
+ * here; who may call it is checked by the caller (SectionDirectory::canManageMembers()).
+ */
+class SectionMembers
+{
+    public const BROKER = 'invites';
+
+    public function invite(PortalSection $section, string $email, ?string $firstName, ?string $lastName, PortalRole $role, User $invitedBy): InviteResult
+    {
+        $email = mb_strtolower(trim($email));
+
+        $existing = User::query()->whereRaw('lower(email) = ?', [$email])->first();
+
+        if ($existing === null && (blank($firstName) || blank($lastName))) {
+            throw new InvalidArgumentException('First and last name are required for a new person.');
+        }
+
+        if ($existing?->portalSections()->whereKey($section->getKey())->exists()) {
+            return InviteResult::AlreadyMember;
+        }
+
+        $user = DB::transaction(function () use ($existing, $email, $firstName, $lastName, $section, $role, $invitedBy): User {
+            // New accounts get no password and, deliberately, no role: portal only.
+            $user = $existing ?? User::create(['first_name' => trim((string) $firstName), 'last_name' => trim((string) $lastName), 'email' => $email]);
+
+            $section->members()->attach($user, ['role' => $role->value, 'invited_by' => $invitedBy->getKey()]);
+
+            return $user;
+        });
+
+        if ($existing !== null) {
+            $user->notify(new PortalAddedNotification($section));
+
+            return InviteResult::Added;
+        }
+
+        $user->notify(new PortalInviteNotification($section, $invitedBy, Password::broker(self::BROKER)->createToken($user)));
+
+        return InviteResult::Invited;
+    }
+
+    public function changeRole(PortalSection $section, User $member, PortalRole $role, User $actor, bool $asHzkAdmin = false): void
+    {
+        $this->guardLastAdmin($section, $member, $actor, $asHzkAdmin);
+
+        $section->members()->updateExistingPivot($member->getKey(), ['role' => $role->value]);
+    }
+
+    public function remove(PortalSection $section, User $member, User $actor, bool $asHzkAdmin = false): void
+    {
+        $this->guardLastAdmin($section, $member, $actor, $asHzkAdmin);
+
+        $section->members()->detach($member->getKey());
+    }
+
+    /** Sends the invite again with a fresh link; the previous link stops working. */
+    public function resendInvite(PortalSection $section, User $member): void
+    {
+        $membership = $section->members()->whereKey($member->getKey())->first();
+
+        if ($membership === null || ! $this->isPending($member)) {
+            throw new InvalidArgumentException('Only people who have not yet joined can be sent a new invite.');
+        }
+
+        $invitedBy = $membership->pivot->invited_by ? User::find($membership->pivot->invited_by) : null;
+
+        $member->notify(new PortalInviteNotification($section, $invitedBy, Password::broker(self::BROKER)->createToken($member)));
+    }
+
+    /** Invited but never signed in, no password set, and no admin-panel role. */
+    public function isPending(User $user): bool
+    {
+        return $user->last_login_at === null && ! $user->hasPassword() && ! $user->hasHzkRole();
+    }
+
+    private function guardLastAdmin(PortalSection $section, User $member, User $actor, bool $asHzkAdmin): void
+    {
+        if ($asHzkAdmin || ! $actor->is($member)) {
+            return;
+        }
+
+        if ($member->portalRoleIn($section) === PortalRole::Admin && $section->admins()->count() <= 1) {
+            throw new LastAdminException;
+        }
+    }
+}

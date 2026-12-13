@@ -5,6 +5,7 @@ namespace App\Providers\Filament;
 use App\Filament\Pages\Auth\EditProfile;
 use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\Auth\PasswordLogin;
+use App\Filament\Portal\Pages\Auth\AcceptInvite;
 use App\Http\Middleware\ApplyIntegrationConfig;
 use App\Integrations\SignIn\SocialitePluginFactory;
 use App\Models\SiteSetting;
@@ -35,6 +36,7 @@ class PortalPanelProvider extends PanelProvider
             ->path('')
             ->brandName(fn (): string => SiteSetting::query()->oldest('id')->value('site_name') ?: config('app.name'))
             ->login(Login::class)
+            ->passwordReset()
             ->profile(EditProfile::class, isSimple: false)
             ->topNavigation()
             ->plugin(SocialitePluginFactory::make(mayRegister: false))
@@ -63,6 +65,9 @@ class PortalPanelProvider extends PanelProvider
                 Route::get('login/password', PasswordLogin::class)
                     ->middleware('guest')
                     ->name(PasswordLogin::ROUTE);
+                Route::get('invite/{token}', AcceptInvite::class)
+                    ->middleware('guest')
+                    ->name(AcceptInvite::ROUTE);
             })
             ->authMiddleware([
                 Authenticate::class,
