@@ -1,0 +1,228 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Portal\Rotas;
+
+use App\Enums\RotaStatus;
+use App\Models\PublicShare;
+use App\Models\Rota;
+use App\Models\RotaAssignment;
+use App\Models\RotaPublishedAssignment;
+use App\Models\User;
+use App\Notifications\RotaAvailabilityRequestNotification;
+use App\Notifications\RotaChangedNotification;
+use App\Notifications\RotaPublishedNotification;
+use App\Notifications\RotaWithdrawnNotification;
+use App\Portal\PortalHosts;
+use App\Portal\PortalTime;
+use App\Portal\Shares\PublicShares;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+/** Publishing a rota's snapshot, telling people about it, and withdrawing it. Past dates are snapshotted but never emailed or diffed. */
+class RotaPublisher
+{
+    public function publish(Rota $rota): void
+    {
+        if ($rota->isPublished()) {
+            return;
+        }
+
+        DB::transaction(function () use ($rota): void {
+            $this->snapshot($rota);
+            $rota->update(['status' => RotaStatus::Published, 'published_at' => now(), 'changes_published_at' => null]);
+        });
+
+        $this->futureSnapshot($rota)->groupBy('user_id')->each(function (Collection $rows) use ($rota): void {
+            $this->notify($rows->first()->user, new RotaPublishedNotification($rota, $rows->map(fn ($r) => $this->line($r->date, $r->label, $r->role_name))->all(), $this->shareUrl($rota)));
+        });
+    }
+
+    public function pendingChanges(Rota $rota): RotaChanges
+    {
+        $today = PortalTime::today()->format('Y-m-d');
+
+        $current = RotaAssignment::query()
+            ->whereHas('date', fn ($q) => $q->where('rota_id', $rota->getKey())->whereDate('date', '>=', $today))
+            ->with(['date', 'role', 'user'])
+            ->get()
+            ->keyBy(fn (RotaAssignment $a): string => $this->key($a->rota_date_id, $a->user_id, $a->rota_role_id));
+
+        $snapshot = $this->futureSnapshot($rota)
+            ->keyBy(fn (RotaPublishedAssignment $s): string => $this->snapshotKey($s));
+
+        $added = $current->diffKeys($snapshot)->map(fn (RotaAssignment $a): array => [
+            'user' => $a->user,
+            'date' => $a->date->date,
+            'label' => $a->date->label,
+            'role_name' => $a->role?->name,
+        ])->values()->all();
+
+        $removed = $snapshot->diffKeys($current)->map(fn (RotaPublishedAssignment $s): array => [
+            'user' => $s->user,
+            'date' => $s->date,
+            'label' => $s->label,
+            'role_name' => $s->role_name,
+        ])->values()->all();
+
+        $detailsChanged = $current->intersectByKeys($snapshot)->contains(function (RotaAssignment $a, string $key) use ($snapshot): bool {
+            $s = $snapshot[$key];
+
+            return $a->date->date->format('Y-m-d') !== $s->date->format('Y-m-d')
+                || (string) $a->date->label !== (string) $s->label
+                || (string) $a->date->notes !== (string) $s->notes
+                || (string) $a->role?->name !== (string) $s->role_name;
+        });
+
+        return new RotaChanges($added, $removed, $detailsChanged);
+    }
+
+    public function publishChanges(Rota $rota): RotaChanges
+    {
+        $changes = $this->pendingChanges($rota);
+
+        DB::transaction(function () use ($rota): void {
+            $this->snapshot($rota);
+            $rota->update(['changes_published_at' => now()]);
+        });
+
+        $users = collect([...$changes->added, ...$changes->removed])->pluck('user')->unique('id');
+
+        foreach ($users as $user) {
+            $mine = fn (array $list): array => collect($list)
+                ->filter(fn (array $c): bool => $c['user']->is($user))
+                ->map(fn (array $c): string => $this->line($c['date'], $c['label'], $c['role_name']))
+                ->values()->all();
+
+            $this->notify($user, new RotaChangedNotification($rota, $mine($changes->added), $mine($changes->removed), $this->shareUrl($rota)));
+        }
+
+        return $changes;
+    }
+
+    public function unpublish(Rota $rota): void
+    {
+        if (! $rota->isPublished()) {
+            return;
+        }
+
+        $this->withdraw($rota);
+        $rota->update(['status' => RotaStatus::Draft]);
+    }
+
+    public function delete(Rota $rota): void
+    {
+        if ($rota->isPublished()) {
+            $this->withdraw($rota);
+        }
+
+        DB::transaction(function () use ($rota): void {
+            PublicShare::query()->where('shareable_type', $rota->getMorphClass())->where('shareable_id', $rota->getKey())->delete();
+            $rota->delete();
+        });
+    }
+
+    public function requestAvailability(Rota $rota): void
+    {
+        $rota->update(['availability_open' => true]);
+
+        $first = Rota::query()->whereKey($rota->getKey())->whereNull('availability_requested_at')->update(['availability_requested_at' => now()]) === 1;
+
+        if (! $first) {
+            return;
+        }
+
+        $rota->refresh();
+
+        foreach ($rota->section->members()->get() as $member) {
+            $this->notify($member, new RotaAvailabilityRequestNotification($rota));
+        }
+    }
+
+    public function closeAvailability(Rota $rota): void
+    {
+        $rota->update(['availability_open' => false]);
+    }
+
+    private function shareUrl(Rota $rota): ?string
+    {
+        $share = app(PublicShares::class)->activeFor($rota);
+
+        return $share ? rtrim(PortalHosts::homeUrl(), '/').'/share/'.$share->token : null;
+    }
+
+    private function withdraw(Rota $rota): void
+    {
+        $this->futureSnapshot($rota)->pluck('user')->unique('id')->each(
+            fn (User $user) => $this->notify($user, new RotaWithdrawnNotification($rota->name)),
+        );
+    }
+
+    /** Replaces the snapshot with the current assignments, past and future, copying date and role data. */
+    private function snapshot(Rota $rota): void
+    {
+        $rota->publishedAssignments()->delete();
+
+        $now = now();
+        $rows = RotaAssignment::query()
+            ->whereHas('date', fn ($q) => $q->where('rota_id', $rota->getKey()))
+            ->with(['date', 'role'])
+            ->get()
+            ->map(fn (RotaAssignment $a): array => [
+                'rota_id' => $rota->getKey(),
+                'user_id' => $a->user_id,
+                'rota_date_id' => $a->rota_date_id,
+                'rota_role_id' => $a->rota_role_id,
+                'date' => $a->date->date->format('Y-m-d'),
+                'label' => $a->date->label,
+                'notes' => $a->date->notes,
+                'role_name' => $a->role?->name,
+                'role_sort' => $a->role?->sort,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ])->all();
+
+        RotaPublishedAssignment::query()->insert($rows);
+    }
+
+    /** @return Collection<int, RotaPublishedAssignment> */
+    private function futureSnapshot(Rota $rota): Collection
+    {
+        return $rota->publishedAssignments()
+            ->whereDate('date', '>=', PortalTime::today()->format('Y-m-d'))
+            ->with('user')
+            ->orderBy('date')
+            ->orderBy('role_sort')
+            ->get();
+    }
+
+    /** A snapshot row whose date or role has since been deleted can never match a current assignment. */
+    private function snapshotKey(RotaPublishedAssignment $s): string
+    {
+        $orphan = $s->rota_date_id === null || ($s->rota_role_id === null && $s->role_name !== null);
+
+        return $orphan ? 'orphan:'.$s->getKey() : $this->key($s->rota_date_id, $s->user_id, $s->rota_role_id);
+    }
+
+    private function key(int $dateId, int $userId, ?int $roleId): string
+    {
+        return $dateId.':'.$userId.':'.($roleId ?? 'none');
+    }
+
+    private function line(\DateTimeInterface $date, ?string $label, ?string $role): string
+    {
+        return $date->format('D j M Y')
+            .($label ? ' - '.$label : '')
+            .($role ? ' ('.$role.')' : '');
+    }
+
+    private function notify(User $user, object $notification): void
+    {
+        if (trim((string) $user->email) === '') {
+            return;
+        }
+
+        $user->notify($notification);
+    }
+}
