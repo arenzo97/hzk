@@ -3,10 +3,11 @@
 #
 #   web (internal, :80)                 -> Laravel (the frontend's server-side API calls)
 #   admin.${APP_DOMAIN}                 -> Laravel (Filament admin + /api)
+#   ${PORTAL_HOST_PREFIX}.${APP_DOMAIN}            -> Laravel (members' portal)
 #   ${APP_DOMAIN}                       -> 301 to www.${APP_DOMAIN}
 #   www.${APP_DOMAIN}, *.${APP_DOMAIN}  -> Astro frontend (www. is the canonical host)
 #
-# Certificate: Let's Encrypt (HTTP-01) for the apex, www. and admin., see
+# Certificate: Let's Encrypt (HTTP-01) for the apex, www., admin. and the portal host, see
 # docs/aws/domain-and-wildcards.md. Renewals use the webroot at /var/www/certbot.
 
 map $http_upgrade $connection_upgrade {
@@ -62,7 +63,7 @@ ssl_session_timeout 1d;
 server {
     listen 443 ssl;
     http2 on;
-    server_name admin.${APP_DOMAIN};
+    server_name admin.${APP_DOMAIN} ${PORTAL_HOST_PREFIX}.${APP_DOMAIN};
 
     root /var/www/html/public;
     index index.php;
@@ -105,7 +106,7 @@ server {
 }
 
 # Public site: www. (and any other subdomain) -> Astro.
-# Exact names win over wildcards, so admin.${APP_DOMAIN} still reaches Laravel.
+# Exact names win over wildcards, so admin. and the portal host still reach Laravel.
 server {
     listen 443 ssl;
     http2 on;

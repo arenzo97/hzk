@@ -15,6 +15,7 @@ use App\Integrations\SignIn\SignInGate;
 use App\Models\SiteSetting;
 use App\Models\SocialiteUser;
 use App\Models\User;
+use App\Portal\PortalHosts;
 use App\Support\AdminFavicon;
 use Filament\Http\Middleware\Authenticate;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
@@ -47,14 +48,16 @@ class AdminPanelProvider extends PanelProvider
                 NavigationGroup::make()
                     ->label('Website'),
                 NavigationGroup::make()
+                    ->label('Portal'),
+                NavigationGroup::make()
                     ->label('Settings'),
-                    
             ])
             ->brandName(fn (): string => SiteSetting::query()->oldest('id')->value('site_name') ?: config('app.name'))
             // The website's favicon (Site settings → Browser) with a gear badge, to tell the tabs apart.
             ->favicon(fn (): ?string => AdminFavicon::url(SiteSetting::query()->oldest('id')->first()?->favicon))
             ->default()
             ->id('admin')
+            ->domain(PortalHosts::admin())
             ->path('')
             // Single sign-on first; the password form moves to /login/password when SSO is usable.
             ->login(Login::class)

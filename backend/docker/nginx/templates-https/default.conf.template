@@ -4,11 +4,12 @@
 #
 #   web (internal, :80)                 -> Laravel (the frontend's server-side API calls)
 #   admin.${APP_DOMAIN} (:443)          -> Laravel (Filament admin + /api)
+#   ${PORTAL_HOST_PREFIX}.${APP_DOMAIN} (:443)     -> Laravel (members' portal)
 #   ${APP_DOMAIN}, *.${APP_DOMAIN} (:443) -> Astro frontend
 #   admin., apex and subdomains on :80  -> 301 to https
 #
-# nginx matches exact server names before wildcards, so admin.${APP_DOMAIN} always
-# reaches Laravel even though *.${APP_DOMAIN} also matches it.
+# nginx matches exact server names before wildcards, so admin. and the portal host always
+# reach Laravel even though *.${APP_DOMAIN} also matches it.
 
 map $http_upgrade $connection_upgrade {
     default upgrade;
@@ -49,7 +50,7 @@ server {
 # Browser hosts on :80: redirect to https.
 server {
     listen 80;
-    server_name admin.${APP_DOMAIN} ${APP_DOMAIN} *.${APP_DOMAIN};
+    server_name admin.${APP_DOMAIN} ${PORTAL_HOST_PREFIX}.${APP_DOMAIN} ${APP_DOMAIN} *.${APP_DOMAIN};
 
     return 301 https://$host$request_uri;
 }
@@ -61,7 +62,7 @@ ssl_protocols       TLSv1.2 TLSv1.3;
 # Backend: Laravel via php-fpm.
 server {
     listen 443 ssl default_server;
-    server_name admin.${APP_DOMAIN} web;
+    server_name admin.${APP_DOMAIN} ${PORTAL_HOST_PREFIX}.${APP_DOMAIN} web;
 
     root /var/www/html/public;
     index index.php;
