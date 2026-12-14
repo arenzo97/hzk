@@ -33,7 +33,7 @@
                             @foreach ($table->roles as $role)
                                 <td>
                                     @foreach ($row['cells'][$role] ?? [] as $person)
-                                        <span @class(['portal-rota-person', 'is-me' => $me !== null && $person['user_id'] === $me])>{{ $person['name'] }}</span>
+                                        <span @class(['portal-rota-person', 'is-me' => $me !== null && $person['person_id'] === $me])>{{ $person['name'] }}</span>
                                     @endforeach
                                 </td>
                             @endforeach

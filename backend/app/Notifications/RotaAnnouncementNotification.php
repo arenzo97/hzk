@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Mail\RotaAnnouncementMail;
+use App\Models\Person;
 use App\Models\Rota;
 use App\Models\User;
 use Filament\Actions\Action;
@@ -11,7 +12,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
 
-/** A rota announcement, by email (when the person has one) and in the portal bell. */
+/** A rota announcement, by email (when the person has one) and, for account holders, in the portal bell. */
 class RotaAnnouncementNotification extends Notification implements ShouldQueue
 {
     use Queueable;
@@ -31,15 +32,17 @@ class RotaAnnouncementNotification extends Notification implements ShouldQueue
         return [60, 300];
     }
 
-    /** @return array<int, string> */
+    /** @return array<int, string> The bell is for account holders only; people without an account get the email alone. */
     public function via(object $notifiable): array
     {
-        return $this->mail && trim((string) $notifiable->email) !== '' ? ['mail', 'database'] : ['database'];
+        $mail = $this->mail && trim((string) $notifiable->email) !== '' ? ['mail'] : [];
+
+        return $notifiable instanceof User ? [...$mail, 'database'] : $mail;
     }
 
-    public function toMail(User $notifiable): RotaAnnouncementMail
+    public function toMail(User|Person $notifiable): RotaAnnouncementMail
     {
-        return (new RotaAnnouncementMail($notifiable, $this->rota, $this->announcement))->to($notifiable->email);
+        return (new RotaAnnouncementMail($notifiable, $this->rota, $this->announcement))->to($notifiable->routeNotificationFor('mail'));
     }
 
     /** @return array<string, mixed> */

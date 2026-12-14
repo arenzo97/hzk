@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Models\Person;
 use App\Models\Rota;
 use App\Models\User;
 
@@ -22,9 +23,9 @@ class RotaAnnouncementMail extends BrandedTemplateMailable
 
     public string $site_name;
 
-    public function __construct(User $user, Rota $rota, string $announcement)
+    public function __construct(User|Person $recipient, Rota $rota, string $announcement)
     {
-        $this->first_name = (string) $user->first_name;
+        $this->first_name = (string) $recipient->first_name;
         $this->rota_name = $rota->name;
         $this->section_name = $rota->section->name;
         $this->announcement = '<p>'.nl2br(e($announcement)).'</p>';

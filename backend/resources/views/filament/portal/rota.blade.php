@@ -23,7 +23,8 @@
         </x-filament::section>
     @elseif ($tab === 'rota' && $rota->isPublished())
         @php($table = \App\Portal\Rotas\PublishedRotaTable::for($rota))
-        @php($mine = $table->mine(auth()->id()))
+        @php($myPersonId = auth()->user()?->person_id)
+        @php($mine = $myPersonId === null ? collect() : $table->mine($myPersonId))
         @if ($rota->published_announcement)
             <x-filament::section heading="Announcement">
                 <div class="portal-rota-announcement">{!! nl2br(e($rota->published_announcement)) !!}</div>
@@ -38,7 +39,7 @@
                         <li>
                             <strong>{{ $row['date']->format('D j M Y') }}</strong>
                             @if ($row['label']) - {{ $row['label'] }}@endif
-                            @php($roles = collect($row['cells'])->filter(fn ($people) => collect($people)->contains('user_id', auth()->id()))->keys()->filter()->implode(', '))
+                            @php($roles = collect($row['cells'])->filter(fn ($people) => collect($people)->contains('person_id', $myPersonId))->keys()->filter()->implode(', '))
                             @if ($roles) ({{ $roles }})@endif
                             @if ($row['notes'])<div class="portal-rota-table__notes">{{ $row['notes'] }}</div>@endif
                         </li>
@@ -47,7 +48,7 @@
             @endif
         </x-filament::section>
         <x-filament::section heading="Full rota">
-            @include('filament.portal.partials.rota-table', ['table' => $table, 'me' => auth()->id()])
+            @include('filament.portal.partials.rota-table', ['table' => $table, 'me' => $myPersonId])
         </x-filament::section>
     @elseif ($tab === 'publish' && $manager)
         @php($changes = $this->pendingChanges())
@@ -68,11 +69,11 @@
                     <p>There are unpublished changes.</p>
                     @if ($changes->added !== [])
                         <strong>Will be added</strong>
-                        <ul>@foreach ($changes->added as $c)<li>{{ $c['user']->name }} - {{ $c['date']->format('D j M Y') }}@if ($c['role_name']) ({{ $c['role_name'] }})@endif</li>@endforeach</ul>
+                        <ul>@foreach ($changes->added as $c)<li>{{ $c['person']->name }} - {{ $c['date']->format('D j M Y') }}@if ($c['role_name']) ({{ $c['role_name'] }})@endif</li>@endforeach</ul>
                     @endif
                     @if ($changes->removed !== [])
                         <strong>Will be removed</strong>
-                        <ul>@foreach ($changes->removed as $c)<li>{{ $c['user']->name }} - {{ $c['date']->format('D j M Y') }}@if ($c['role_name']) ({{ $c['role_name'] }})@endif</li>@endforeach</ul>
+                        <ul>@foreach ($changes->removed as $c)<li>{{ $c['person']->name }} - {{ $c['date']->format('D j M Y') }}@if ($c['role_name']) ({{ $c['role_name'] }})@endif</li>@endforeach</ul>
                     @endif
                     @if ($changes->announcementChanged)
                         <p>Announcement updated.</p>
@@ -98,7 +99,7 @@
                         <tbody>
                             @foreach ($stats['perMember'] as $row)
                                 <tr>
-                                    <td>{{ $row['user']->name }}</td>
+                                    <td>{{ $row['person']->name }}</td>
                                     <td>{{ $row['count'] }}</td>
                                     <td>@if ($row['doubleRoleDates'] !== []) More than one role on {{ collect($row['doubleRoleDates'])->map(fn ($d) => $d->format('j M'))->implode(', ') }}@endif</td>
                                 </tr>
@@ -119,7 +120,7 @@
                     @if ($stats['unavailableAssigned'] === [])
                         <p>Nobody.</p>
                     @else
-                        <ul>@foreach ($stats['unavailableAssigned'] as $row)<li>{{ $row['user']->name }} - {{ $row['date']->format('D j M Y') }}@if ($row['role']) ({{ $row['role'] }})@endif</li>@endforeach</ul>
+                        <ul>@foreach ($stats['unavailableAssigned'] as $row)<li>{{ $row['person']->name }} - {{ $row['date']->format('D j M Y') }}@if ($row['role']) ({{ $row['role'] }})@endif</li>@endforeach</ul>
                     @endif
                 </div>
                 <div>
@@ -156,7 +157,7 @@
             </x-filament::section>
         @endif
 
-        @if ($this->section()->memberUsers()->whereKey(auth()->id())->exists())
+        @if (auth()->user()?->person_id !== null && $this->section()->members()->whereKey(auth()->user()->person_id)->exists())
             <x-filament::section :heading="$manager ? 'Your availability' : 'Give your availability'">
                 @livewire(\App\Livewire\Portal\RotaMonthGrid::class, ['rotaId' => $rota->getKey(), 'mode' => 'availability'], key('grid-availability-'.$rota->getKey()))
             </x-filament::section>

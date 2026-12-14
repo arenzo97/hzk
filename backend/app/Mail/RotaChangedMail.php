@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Models\Person;
 use App\Models\Rota;
 use App\Models\User;
 
@@ -28,9 +29,9 @@ class RotaChangedMail extends BrandedTemplateMailable
 
     /** @param  list<string>  $added
      *  @param  list<string>  $removed */
-    public function __construct(User $user, Rota $rota, array $added, array $removed, ?string $shareUrl = null, ?string $announcement = null)
+    public function __construct(User|Person $recipient, Rota $rota, array $added, array $removed, ?string $shareUrl = null, ?string $announcement = null)
     {
-        $this->first_name = (string) $user->first_name;
+        $this->first_name = (string) $recipient->first_name;
         $this->rota_name = $rota->name;
         $this->details = ($added ? '<p>You have been added to:</p>'.RotaMailLines::html($added) : '')
             .($removed ? '<p>You have been removed from:</p>'.RotaMailLines::html($removed) : '');

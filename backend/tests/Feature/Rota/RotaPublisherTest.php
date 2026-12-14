@@ -61,7 +61,7 @@ function pfixture(): array
 
 function put(RotaDate $date, User $user, ?RotaRole $role = null): void
 {
-    RotaAssignment::query()->create(['rota_date_id' => $date->id, 'user_id' => $user->id, 'rota_role_id' => $role?->id]);
+    RotaAssignment::query()->create(['rota_date_id' => $date->id, 'person_id' => $user->person_id, 'rota_role_id' => $role?->id]);
 }
 
 it('publishes, snapshots past and future with denormalised data and emails each user once', function () {
@@ -80,7 +80,7 @@ it('publishes, snapshots past and future with denormalised data and emails each 
     $rota->refresh();
     expect($rota->status)->toBe(RotaStatus::Published)->and($rota->published_at)->not->toBeNull()->and($rota->changes_published_at)->toBeNull();
     expect($rota->publishedAssignments()->count())->toBe(4);
-    $row = $rota->publishedAssignments()->where('user_id', $ann->id)->where('rota_role_id', $keys->id)->whereDate('date', '2026-02-15')->first();
+    $row = $rota->publishedAssignments()->where('person_id', $ann->person_id)->where('rota_role_id', $keys->id)->whereDate('date', '2026-02-15')->first();
     expect($row->label)->toBe('Morning')->and($row->role_name)->toBe('Keys')->and($row->role_sort)->toBe(1);
 
     Notification::assertSentToTimes($ann, RotaPublishedNotification::class, 1);
@@ -124,16 +124,16 @@ it('computes pending changes: added, removed, role change, deleted date, details
 
     $dan = pmember($section, 'Dan');
     put($future, $dan, $vox);
-    RotaAssignment::query()->where('user_id', $ann->id)->update(['rota_role_id' => $vox->id]);
+    RotaAssignment::query()->where('person_id', $ann->person_id)->update(['rota_role_id' => $vox->id]);
     $other->delete();
-    RotaAssignment::query()->where('user_id', $cat->id)->whereHas('date', fn ($q) => $q->where('date', '<', '2026-02-10'))->delete();
+    RotaAssignment::query()->where('person_id', $cat->person_id)->whereHas('date', fn ($q) => $q->where('date', '<', '2026-02-10'))->delete();
 
     $changes = $publisher->pendingChanges($rota->fresh());
-    $pairs = fn ($list) => collect($list)->map(fn ($c) => $c['user']->first_name.':'.$c['role_name'])->sort()->values()->all();
+    $pairs = fn ($list) => collect($list)->map(fn ($c) => $c['person']->first_name.':'.$c['role_name'])->sort()->values()->all();
     expect($pairs($changes->added))->toBe(['Ann:Vocals', 'Dan:Vocals'])
         ->and($pairs($changes->removed))->toBe(['Ann:Keys', 'Cat:Keys'])
         ->and($changes->isEmpty())->toBeFalse();
-    expect($changes->added[0])->toHaveKeys(['user', 'date', 'label', 'role_name']);
+    expect($changes->added[0])->toHaveKeys(['person', 'date', 'label', 'role_name']);
 });
 
 it('flags details-only changes', function () {
@@ -165,7 +165,7 @@ it('publishes changes emailing only affected users, then reports none pending', 
     $publisher->publish($rota);
     Notification::fake();
 
-    RotaAssignment::query()->where('user_id', $bob->id)->delete();
+    RotaAssignment::query()->where('person_id', $bob->person_id)->delete();
     put($future, $cat);
 
     $publisher->publishChanges($rota->fresh());
@@ -175,7 +175,7 @@ it('publishes changes emailing only affected users, then reports none pending', 
     Notification::assertNothingSentTo($ann);
     expect($rota->fresh()->changes_published_at)->not->toBeNull()
         ->and($publisher->pendingChanges($rota->fresh())->isEmpty())->toBeTrue()
-        ->and($rota->publishedAssignments()->where('user_id', $cat->id)->exists())->toBeTrue();
+        ->and($rota->publishedAssignments()->where('person_id', $cat->person_id)->exists())->toBeTrue();
 });
 
 it('emails one changed email per user listing all their changes', function () {
@@ -261,9 +261,9 @@ it('refuses a second null-role assignment for the same date and user at the data
 it('still returns the existing row from assign for a null role', function () {
     [$section, $rota, $future] = pfixture();
     $ann = pmember($section, 'Ann');
-    $first = app(RotaBuilder::class)->assign($future, $ann, null);
+    $first = app(RotaBuilder::class)->assign($future, $ann->person, null);
 
-    expect(app(RotaBuilder::class)->assign($future, $ann, null)->id)->toBe($first->id);
+    expect(app(RotaBuilder::class)->assign($future, $ann->person, null)->id)->toBe($first->id);
 });
 
 it('queues a withdrawn email that survives the rota being deleted', function () {
@@ -510,7 +510,7 @@ it('keeps past snapshot rows when changes are published after a role is removed'
     app(RotaBuilder::class)->removeRole($role);
     $publisher->publishChanges($rota->fresh());
 
-    expect($rota->publishedAssignments()->where('user_id', $ann->id)->whereDate('date', '2026-02-01')->count())->toBe(1)
+    expect($rota->publishedAssignments()->where('person_id', $ann->person_id)->whereDate('date', '2026-02-01')->count())->toBe(1)
         ->and($rota->publishedAssignments()->whereDate('date', '2026-02-15')->count())->toBe(0);
 });
 
@@ -525,7 +525,7 @@ it('sends a person affected by both assignment and announcement changes one emai
     $publisher->publish($rota);
     Notification::fake();
 
-    RotaAssignment::query()->where('user_id', $bob->id)->delete();
+    RotaAssignment::query()->where('person_id', $bob->person_id)->delete();
     put($future, $cat);
     $publisher->setAnnouncement($rota, "Bring <b>charts</b>\nThanks");
     $publisher->publishChanges($rota->fresh());

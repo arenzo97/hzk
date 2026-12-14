@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Mail\RotaAvailabilityRequestMail;
+use App\Models\Person;
 use App\Models\Rota;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
@@ -35,8 +36,8 @@ class RotaAvailabilityRequestNotification extends Notification implements Should
         return ['mail'];
     }
 
-    public function toMail(User $notifiable): RotaAvailabilityRequestMail
+    public function toMail(User|Person $notifiable): RotaAvailabilityRequestMail
     {
-        return (new RotaAvailabilityRequestMail($notifiable, $this->rota))->to($notifiable->email);
+        return (new RotaAvailabilityRequestMail($notifiable, $this->rota))->to($notifiable->routeNotificationFor('mail'));
     }
 }

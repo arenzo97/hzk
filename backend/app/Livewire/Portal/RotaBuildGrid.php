@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Portal;
 
+use App\Models\Person;
 use App\Models\Rota;
 use App\Models\RotaRole;
 use App\Models\User;
@@ -132,24 +133,24 @@ class RotaBuildGrid extends Component
         Notification::make()->danger()->title($message)->send();
     }
 
-    public function assign(int $dateId, ?int $roleId, int $userId): void
+    public function assign(int $dateId, ?int $roleId, int $personId): void
     {
         $rota = $this->requireManager();
 
         try {
             $date = $rota->dates()->whereKey($dateId)->first() ?? abort(404);
             $role = $roleId ? $this->role($rota, $roleId) : null;
-            $user = $rota->section->memberUsers()->whereKey($userId)->first()
+            $person = $rota->section->members()->whereKey($personId)->first()
                 ?? throw new InvalidArgumentException('Only members of the section can be assigned.');
 
-            app(RotaBuilder::class)->assign($date, $user, $role);
+            app(RotaBuilder::class)->assign($date, $person, $role);
             $this->openCell = null;
         } catch (InvalidArgumentException $e) {
             $this->refuse($e->getMessage());
         }
     }
 
-    public function unassign(int $dateId, ?int $roleId, int $userId): void
+    public function unassign(int $dateId, ?int $roleId, int $personId): void
     {
         $rota = $this->requireManager();
 
@@ -157,7 +158,7 @@ class RotaBuildGrid extends Component
             $date = $rota->dates()->whereKey($dateId)->first() ?? abort(404);
             $role = $roleId ? $this->role($rota, $roleId) : null;
 
-            app(RotaBuilder::class)->unassign($date, User::query()->find($userId) ?? abort(404), $role);
+            app(RotaBuilder::class)->unassign($date, Person::query()->find($personId) ?? abort(404), $role);
         } catch (InvalidArgumentException $e) {
             $this->refuse($e->getMessage());
         }
@@ -317,7 +318,7 @@ class RotaBuildGrid extends Component
         $rota = $this->requireManager();
         $builder = app(RotaBuilder::class);
         $roles = $rota->roles()->orderBy('sort')->orderBy('id')->get();
-        $dates = $rota->dates()->with('assignments.user')->get();
+        $dates = $rota->dates()->with('assignments.person')->get();
         $today = PortalTime::today()->format('Y-m-d');
 
         $columns = $roles->map(fn (RotaRole $r) => ['role' => $r, 'key' => $r->id, 'label' => $r->name])->all();

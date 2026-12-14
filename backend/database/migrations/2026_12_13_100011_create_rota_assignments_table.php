@@ -11,11 +11,11 @@ return new class extends Migration
         Schema::create('rota_assignments', function (Blueprint $table) {
             $table->id();
             $table->foreignId('rota_date_id')->constrained('rota_dates')->cascadeOnDelete();
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('person_id')->constrained('people')->cascadeOnDelete();
             $table->foreignId('rota_role_id')->nullable()->constrained('rota_roles')->cascadeOnDelete();
             $table->timestamps();
 
-            $table->unique(['rota_date_id', 'user_id', 'rota_role_id']);
+            $table->unique(['rota_date_id', 'person_id', 'rota_role_id']);
         });
     }
 

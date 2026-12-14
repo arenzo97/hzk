@@ -3,6 +3,7 @@
 namespace Tests\Feature\Rota\RotaAvailabilityTest;
 
 use App\Enums\AvailabilityStatus;
+use App\Models\Person;
 use App\Models\PortalSection;
 use App\Models\Rota;
 use App\Models\RotaDate;
@@ -24,8 +25,7 @@ function setup3(bool $open = true): array
 {
     $section = PortalSection::factory()->create();
     $rota = Rota::factory()->for($section, 'section')->create(['availability_open' => $open]);
-    $user = User::factory()->create();
-    Members::add($section, $user);
+    $user = Members::add($section, User::factory()->create());
 
     return [$section, $rota, $user, RotaDate::factory()->for($rota)->create(['date' => '2026-02-15'])];
 }
@@ -56,7 +56,7 @@ it('refuses non-members, a closed collection and past dates', function () {
     [, $rota, $user, $date] = setup3();
     $service = app(RotaAvailability::class);
 
-    expect(fn () => $service->set($date, User::factory()->create(), AvailabilityStatus::Available))->toThrow(InvalidArgumentException::class);
+    expect(fn () => $service->set($date, Person::factory()->create(), AvailabilityStatus::Available))->toThrow(InvalidArgumentException::class);
 
     $past = RotaDate::factory()->for($rota)->create(['date' => '2026-02-09']);
     expect(fn () => $service->set($past, $user, AvailabilityStatus::Available))->toThrow(InvalidArgumentException::class);
@@ -67,17 +67,14 @@ it('refuses non-members, a closed collection and past dates', function () {
 
 it('summarises answers and counts only section members as unanswered', function () {
     [$section, $rota, $user, $date] = setup3();
-    $second = User::factory()->create();
-    $third = User::factory()->create();
-    foreach ([$second, $third] as $m) {
-        Members::add($section, $m);
-    }
+    $second = Members::add($section, User::factory()->create());
+    Members::add($section, Person::factory()->create());
     $empty = RotaDate::factory()->for($rota)->create(['date' => '2026-02-22']);
     $service = app(RotaAvailability::class);
     $service->set($date, $user, AvailabilityStatus::Available);
     $service->set($date, $second, AvailabilityStatus::Unavailable);
-    $outsider = User::factory()->create();
-    \App\Models\RotaAvailability::create(['rota_date_id' => $date->id, 'user_id' => $outsider->id, 'status' => AvailabilityStatus::Available]);
+    $outsider = Person::factory()->create();
+    \App\Models\RotaAvailability::create(['rota_date_id' => $date->id, 'person_id' => $outsider->id, 'status' => AvailabilityStatus::Available]);
 
     expect($service->summary($rota))->toBe([
         $date->id => ['available' => 1, 'unavailable' => 1, 'unanswered' => 1],

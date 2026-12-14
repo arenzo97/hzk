@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Livewire\Portal;
 
+use App\Models\Person;
 use App\Models\Rota;
 use App\Models\User;
+use App\Portal\People\People;
 use App\Portal\PortalTime;
 use App\Portal\Rotas\RotaAvailability;
 use App\Portal\Rotas\RotaCalendar;
@@ -145,7 +147,7 @@ class RotaMonthGrid extends Component implements HasActions, HasSchemas
             $rotaDate = $rota->dates()->whereDate('date', $day->format('Y-m-d'))->first();
 
             if ($rotaDate !== null) {
-                app(RotaAvailability::class)->cycle($rotaDate, $this->user());
+                app(RotaAvailability::class)->cycle($rotaDate, app(People::class)->forUser($this->user()));
             }
         } catch (InvalidArgumentException $e) {
             $this->refuse($e->getMessage());
@@ -235,7 +237,8 @@ class RotaMonthGrid extends Component implements HasActions, HasSchemas
     public function render(): View
     {
         $rota = $this->rota();
-        $answers = $this->mode === 'availability' ? app(RotaAvailability::class)->forMember($rota, $this->user()) : [];
+        $person = $this->user()->person;
+        $answers = $this->mode === 'availability' && $person instanceof Person ? app(RotaAvailability::class)->forMember($rota, $person) : [];
 
         return view('livewire.portal.rota-month-grid', [
             'rota' => $rota,
@@ -244,7 +247,7 @@ class RotaMonthGrid extends Component implements HasActions, HasSchemas
             'answers' => $answers,
             'manager' => $this->canManage(),
             'canAnswer' => $this->mode === 'availability' && $rota->availability_open
-                && $rota->section->memberUsers()->whereKey($this->user()->getKey())->exists(),
+                && $person instanceof Person && $rota->section->members()->whereKey($person->getKey())->exists(),
         ]);
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Mail\RotaWithdrawnMail;
+use App\Models\Person;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -32,8 +33,8 @@ class RotaWithdrawnNotification extends Notification implements ShouldQueue
         return ['mail'];
     }
 
-    public function toMail(User $notifiable): RotaWithdrawnMail
+    public function toMail(User|Person $notifiable): RotaWithdrawnMail
     {
-        return (new RotaWithdrawnMail($notifiable, $this->rotaName))->to($notifiable->email);
+        return (new RotaWithdrawnMail($notifiable, $this->rotaName))->to($notifiable->routeNotificationFor('mail'));
     }
 }

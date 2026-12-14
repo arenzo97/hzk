@@ -5,17 +5,17 @@ declare(strict_types=1);
 namespace App\Portal\Rotas;
 
 use App\Enums\AvailabilityStatus;
+use App\Models\Person;
 use App\Models\Rota;
 use App\Models\RotaAvailability as Answer;
 use App\Models\RotaDate;
-use App\Models\User;
 use App\Portal\PortalTime;
 use InvalidArgumentException;
 
 /** Members saying which dates they can do. Only section members may answer, while collection is open, for today or later. */
 class RotaAvailability
 {
-    public function set(RotaDate $date, User $user, ?AvailabilityStatus $status): void
+    public function set(RotaDate $date, Person $person, ?AvailabilityStatus $status): void
     {
         $rota = $date->rota;
 
@@ -23,7 +23,7 @@ class RotaAvailability
             throw new InvalidArgumentException('Availability is not being collected for this rota.');
         }
 
-        if (! $rota->section->memberUsers()->whereKey($user->getKey())->exists()) {
+        if (! $rota->section->members()->whereKey($person->getKey())->exists()) {
             throw new InvalidArgumentException('Only members of the section can give availability.');
         }
 
@@ -32,21 +32,21 @@ class RotaAvailability
         }
 
         if ($status === null) {
-            Answer::query()->where('rota_date_id', $date->getKey())->where('user_id', $user->getKey())->delete();
+            Answer::query()->where('rota_date_id', $date->getKey())->where('person_id', $person->getKey())->delete();
 
             return;
         }
 
         Answer::query()->updateOrCreate(
-            ['rota_date_id' => $date->getKey(), 'user_id' => $user->getKey()],
+            ['rota_date_id' => $date->getKey(), 'person_id' => $person->getKey()],
             ['status' => $status],
         );
     }
 
     /** none, Available, Unavailable, none. */
-    public function cycle(RotaDate $date, User $user): ?AvailabilityStatus
+    public function cycle(RotaDate $date, Person $person): ?AvailabilityStatus
     {
-        $current = Answer::query()->where('rota_date_id', $date->getKey())->where('user_id', $user->getKey())->first()?->status;
+        $current = Answer::query()->where('rota_date_id', $date->getKey())->where('person_id', $person->getKey())->first()?->status;
 
         $next = match ($current) {
             null => AvailabilityStatus::Available,
@@ -54,17 +54,17 @@ class RotaAvailability
             AvailabilityStatus::Unavailable => null,
         };
 
-        $this->set($date, $user, $next);
+        $this->set($date, $person, $next);
 
         return $next;
     }
 
     /** @return array<int, AvailabilityStatus> keyed by rota date id */
-    public function forMember(Rota $rota, User $user): array
+    public function forMember(Rota $rota, Person $person): array
     {
         return Answer::query()
             ->whereIn('rota_date_id', $rota->dates()->select('rota_dates.id'))
-            ->where('user_id', $user->getKey())
+            ->where('person_id', $person->getKey())
             ->get()
             ->mapWithKeys(fn (Answer $answer) => [$answer->rota_date_id => $answer->status])
             ->all();
@@ -73,10 +73,10 @@ class RotaAvailability
     /** @return array<int, array{available: int, unavailable: int, unanswered: int}> keyed by rota date id */
     public function summary(Rota $rota): array
     {
-        $memberIds = $rota->section->memberUsers()->pluck('users.id')->all();
+        $memberIds = $rota->section->members()->pluck('people.id')->all();
         $answers = Answer::query()
             ->whereIn('rota_date_id', $rota->dates()->select('rota_dates.id'))
-            ->whereIn('user_id', $memberIds)
+            ->whereIn('person_id', $memberIds)
             ->get()
             ->groupBy('rota_date_id');
 

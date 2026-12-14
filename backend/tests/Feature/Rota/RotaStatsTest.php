@@ -36,25 +36,25 @@ beforeEach(function () {
     $this->d2 = RotaDate::query()->create(['rota_id' => $this->rota->id, 'date' => $day(10)]);
     $this->d3 = RotaDate::query()->create(['rota_id' => $this->rota->id, 'date' => $day(17), 'completed_at' => now()]);
     $this->past = RotaDate::query()->create(['rota_id' => $this->rota->id, 'date' => $day(-5)]);
-    $give = fn (RotaDate $d, RotaRole $r, User $u) => RotaAssignment::query()->create(['rota_date_id' => $d->id, 'rota_role_id' => $r->id, 'user_id' => $u->id]);
+    $give = fn (RotaDate $d, RotaRole $r, User $u) => RotaAssignment::query()->create(['rota_date_id' => $d->id, 'rota_role_id' => $r->id, 'person_id' => $u->person_id]);
     $give($this->d1, $this->drums, $this->pat);
     $give($this->d1, $this->keys, $this->pat);
     $give($this->d2, $this->drums, $this->sam);
     $give($this->past, $this->drums, $this->olive);
-    RotaAvailability::query()->create(['rota_date_id' => $this->d1->id, 'user_id' => $this->pat->id, 'status' => AvailabilityStatus::Unavailable]);
-    RotaAvailability::query()->create(['rota_date_id' => $this->d2->id, 'user_id' => $this->sam->id, 'status' => AvailabilityStatus::Available]);
-    RotaAvailability::query()->create(['rota_date_id' => $this->past->id, 'user_id' => $this->olive->id, 'status' => AvailabilityStatus::Available]);
+    RotaAvailability::query()->create(['rota_date_id' => $this->d1->id, 'person_id' => $this->pat->person_id, 'status' => AvailabilityStatus::Unavailable]);
+    RotaAvailability::query()->create(['rota_date_id' => $this->d2->id, 'person_id' => $this->sam->person_id, 'status' => AvailabilityStatus::Available]);
+    RotaAvailability::query()->create(['rota_date_id' => $this->past->id, 'person_id' => $this->olive->person_id, 'status' => AvailabilityStatus::Available]);
 });
 
 it('computes per member counts and double-role dates over future draft assignments', function () {
     $stats = app(RotaStats::class)->for($this->rota);
 
     $rows = collect($stats['perMember']);
-    expect($rows->pluck('user.name')->all())->toEqual(['Pat Player', 'Sam Spare', 'Ann Admin', 'Olive Other']);
-    expect($rows->firstWhere('user.name', 'Pat Player')['count'])->toBe(2);
-    expect($rows->firstWhere('user.name', 'Pat Player')['doubleRoleDates'])->toHaveCount(1);
-    expect($rows->firstWhere('user.name', 'Sam Spare')['doubleRoleDates'])->toBe([]);
-    expect($rows->firstWhere('user.name', 'Olive Other')['count'])->toBe(0);
+    expect($rows->pluck('person.name')->all())->toEqual(['Pat Player', 'Sam Spare', 'Ann Admin', 'Olive Other']);
+    expect($rows->firstWhere('person.name', 'Pat Player')['count'])->toBe(2);
+    expect($rows->firstWhere('person.name', 'Pat Player')['doubleRoleDates'])->toHaveCount(1);
+    expect($rows->firstWhere('person.name', 'Sam Spare')['doubleRoleDates'])->toBe([]);
+    expect($rows->firstWhere('person.name', 'Olive Other')['count'])->toBe(0);
 });
 
 it('lists unfilled roles, skipping complete and past dates', function () {
@@ -69,7 +69,7 @@ it('finds members assigned on a date they marked unavailable', function () {
     $stats = app(RotaStats::class)->for($this->rota);
 
     expect($stats['unavailableAssigned'])->toHaveCount(2);
-    expect($stats['unavailableAssigned'][0]['user']->name)->toBe('Pat Player');
+    expect($stats['unavailableAssigned'][0]['person']->name)->toBe('Pat Player');
     expect(collect($stats['unavailableAssigned'])->pluck('role')->sort()->values()->all())->toBe(['Drums', 'Keys']);
 });
 
@@ -105,7 +105,7 @@ it('lists roleless rota dates with nobody as unfilled People, unless filled or c
     $empty = RotaDate::query()->create(['rota_id' => $rota->id, 'date' => $day(4)]);
     $filled = RotaDate::query()->create(['rota_id' => $rota->id, 'date' => $day(5)]);
     RotaDate::query()->create(['rota_id' => $rota->id, 'date' => $day(6), 'completed_at' => now()]);
-    RotaAssignment::query()->create(['rota_date_id' => $filled->id, 'rota_role_id' => null, 'user_id' => $this->pat->id]);
+    RotaAssignment::query()->create(['rota_date_id' => $filled->id, 'rota_role_id' => null, 'person_id' => $this->pat->person_id]);
 
     $stats = app(RotaStats::class)->for($rota);
 

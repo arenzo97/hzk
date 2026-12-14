@@ -111,9 +111,9 @@
                                     <ul class="portal-build__people">
                                         @foreach ($assigned as $assignment)
                                             <li>
-                                                {{ $assignment->user->name }}
+                                                {{ $assignment->person->name }}
                                                 @unless ($past)
-                                                    <button type="button" wire:click="unassign({{ $date->id }}, {{ $roleKey ?: 'null' }}, {{ $assignment->user_id }})" aria-label="Remove {{ $assignment->user->name }}">×</button>
+                                                    <button type="button" wire:click="unassign({{ $date->id }}, {{ $roleKey ?: 'null' }}, {{ $assignment->person_id }})" aria-label="Remove {{ $assignment->person->name }}">×</button>
                                                 @endunless
                                             </li>
                                         @endforeach
@@ -151,9 +151,9 @@
                         <ul>
                             @foreach ($section['rows'] as $candidate)
                                 @php($status = $candidate['availability']?->value)
-                                <li wire:key="pick-{{ $candidate['user']->id }}" x-show="q === '' || {{ \Illuminate\Support\Js::from(mb_strtolower($candidate['user']->name)) }}.includes(q.toLowerCase())">
-                                    <button type="button" wire:click="assign({{ $pickerDate->id }}, {{ $pickerRole?->id ?: 'null' }}, {{ $candidate['user']->id }})">
-                                        <span>{{ $candidate['user']->name }}</span>
+                                <li wire:key="pick-{{ $candidate['person']->id }}" x-show="q === '' || {{ \Illuminate\Support\Js::from(mb_strtolower($candidate['person']->name)) }}.includes(q.toLowerCase())">
+                                    <button type="button" wire:click="assign({{ $pickerDate->id }}, {{ $pickerRole?->id ?: 'null' }}, {{ $candidate['person']->id }})">
+                                        <span>{{ $candidate['person']->name }}</span>
                                         @foreach ($candidate['tags'] as $tag)
                                             <span class="portal-build__chip">{{ $tag }}</span>
                                         @endforeach

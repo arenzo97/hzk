@@ -6,11 +6,11 @@ namespace App\Portal\Rotas;
 
 use App\Enums\RotaStatus;
 use App\Mail\RotaMailLines;
+use App\Models\Person;
 use App\Models\PublicShare;
 use App\Models\Rota;
 use App\Models\RotaAssignment;
 use App\Models\RotaPublishedAssignment;
-use App\Models\User;
 use App\Notifications\RotaAnnouncementNotification;
 use App\Notifications\RotaAvailabilityRequestNotification;
 use App\Notifications\RotaChangedNotification;
@@ -19,6 +19,7 @@ use App\Notifications\RotaWithdrawnNotification;
 use App\Portal\PortalHosts;
 use App\Portal\PortalTime;
 use App\Portal\Shares\PublicShares;
+use Illuminate\Notifications\Notification;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -36,8 +37,8 @@ class RotaPublisher
             $rota->update(['status' => RotaStatus::Published, 'published_at' => now(), 'changes_published_at' => null, 'published_announcement' => $this->clean($rota->announcement)]);
         });
 
-        $this->futureSnapshot($rota)->groupBy('user_id')->each(function (Collection $rows) use ($rota): void {
-            $this->notify($rows->first()->user, new RotaPublishedNotification($rota, $rows->map(fn ($r) => $this->line($r->date, $r->label, $r->role_name))->all(), $this->shareUrl($rota), $this->clean($rota->published_announcement)));
+        $this->futureSnapshot($rota)->groupBy('person_id')->each(function (Collection $rows) use ($rota): void {
+            $this->notifyPerson($rows->first()->person, new RotaPublishedNotification($rota, $rows->map(fn ($r) => $this->line($r->date, $r->label, $r->role_name))->all(), $this->shareUrl($rota), $this->clean($rota->published_announcement)));
         });
 
         $this->announce($rota, changed: true, withMail: false);
@@ -55,22 +56,22 @@ class RotaPublisher
 
         $current = RotaAssignment::query()
             ->whereHas('date', fn ($q) => $q->where('rota_id', $rota->getKey())->whereDate('date', '>=', $today))
-            ->with(['date', 'role', 'user'])
+            ->with(['date', 'role', 'person.user'])
             ->get()
-            ->keyBy(fn (RotaAssignment $a): string => $this->key($a->rota_date_id, $a->user_id, $a->rota_role_id));
+            ->keyBy(fn (RotaAssignment $a): string => $this->key($a->rota_date_id, $a->person_id, $a->rota_role_id));
 
         $snapshot = $this->futureSnapshot($rota)
             ->keyBy(fn (RotaPublishedAssignment $s): string => $this->snapshotKey($s));
 
         $added = $current->diffKeys($snapshot)->map(fn (RotaAssignment $a): array => [
-            'user' => $a->user,
+            'person' => $a->person,
             'date' => $a->date->date,
             'label' => $a->date->label,
             'role_name' => $a->role?->name,
         ])->values()->all();
 
         $removed = $snapshot->diffKeys($current)->map(fn (RotaPublishedAssignment $s): array => [
-            'user' => $s->user,
+            'person' => $s->person,
             'date' => $s->date,
             'label' => $s->label,
             'role_name' => $s->role_name,
@@ -97,18 +98,18 @@ class RotaPublisher
             $rota->update(['changes_published_at' => now(), 'published_announcement' => $this->clean($rota->announcement)]);
         });
 
-        $users = collect([...$changes->added, ...$changes->removed])->pluck('user')->unique('id');
+        $people = collect([...$changes->added, ...$changes->removed])->pluck('person')->unique('id');
         $announcement = $changes->announcementChanged ? $this->clean($rota->published_announcement) : null;
 
-        $this->announce($rota, changed: $changes->announcementChanged, withMail: true, mailExcept: $users->pluck('id')->all());
+        $this->announce($rota, changed: $changes->announcementChanged, withMail: true, mailExcept: $people->pluck('id')->all());
 
-        foreach ($users as $user) {
+        foreach ($people as $person) {
             $mine = fn (array $list): array => collect($list)
-                ->filter(fn (array $c): bool => $c['user']->is($user))
+                ->filter(fn (array $c): bool => $c['person']->is($person))
                 ->map(fn (array $c): string => $this->line($c['date'], $c['label'], $c['role_name']))
                 ->values()->all();
 
-            $this->notify($user, new RotaChangedNotification($rota, $mine($changes->added), $mine($changes->removed), $this->shareUrl($rota), $announcement));
+            $this->notifyPerson($person, new RotaChangedNotification($rota, $mine($changes->added), $mine($changes->removed), $this->shareUrl($rota), $announcement));
         }
 
         return $changes;
@@ -148,8 +149,9 @@ class RotaPublisher
 
         $rota->refresh();
 
-        foreach ($rota->section->memberUsers()->get() as $member) {
-            $this->notify($member, new RotaAvailabilityRequestNotification($rota));
+        // Account holders only, until people without an account have a public link to answer on.
+        foreach ($rota->section->members()->has('user')->with('user')->get() as $member) {
+            $this->notifyPerson($member, new RotaAvailabilityRequestNotification($rota));
         }
     }
 
@@ -160,8 +162,9 @@ class RotaPublisher
 
     /**
      * Tells everyone on the future snapshot, once, when a non-empty announcement has just been published.
+     * Account holders get the bell (and the email when $withMail); people without an account get only the email.
      *
-     * @param  list<int>  $mailExcept  people who already get the text in another email, so only the bell is used
+     * @param  list<int>  $mailExcept  person ids who already get the text in another email
      */
     private function announce(Rota $rota, bool $changed, bool $withMail, array $mailExcept = []): void
     {
@@ -173,8 +176,14 @@ class RotaPublisher
 
         $url = RotaMailLines::rotaUrl($rota);
 
-        $this->futureSnapshot($rota)->pluck('user')->unique('id')->each(function (User $user) use ($rota, $text, $url, $withMail, $mailExcept): void {
-            $user->notify(new RotaAnnouncementNotification($rota, $text, $url, mail: $withMail && ! in_array($user->id, $mailExcept, true)));
+        $this->futureSnapshot($rota)->pluck('person')->filter()->unique('id')->each(function (Person $person) use ($rota, $text, $url, $withMail, $mailExcept): void {
+            $mail = $withMail && ! in_array($person->id, $mailExcept, true);
+
+            if ($person->user !== null) {
+                $person->user->notify(new RotaAnnouncementNotification($rota, $text, $url, mail: $mail));
+            } elseif ($mail) {
+                $this->notifyPerson($person, new RotaAnnouncementNotification($rota, $text, $url));
+            }
         });
     }
 
@@ -194,8 +203,8 @@ class RotaPublisher
 
     private function withdraw(Rota $rota): void
     {
-        $this->futureSnapshot($rota)->pluck('user')->unique('id')->each(
-            fn (User $user) => $this->notify($user, new RotaWithdrawnNotification($rota->name)),
+        $this->futureSnapshot($rota)->pluck('person')->filter()->unique('id')->each(
+            fn (Person $person) => $this->notifyPerson($person, new RotaWithdrawnNotification($rota->name)),
         );
     }
 
@@ -214,7 +223,7 @@ class RotaPublisher
             ->get()
             ->map(fn (RotaAssignment $a): array => [
                 'rota_id' => $rota->getKey(),
-                'user_id' => $a->user_id,
+                'person_id' => $a->person_id,
                 'rota_date_id' => $a->rota_date_id,
                 'rota_role_id' => $a->rota_role_id,
                 'date' => $a->date->date->format('Y-m-d'),
@@ -234,7 +243,7 @@ class RotaPublisher
     {
         return $rota->publishedAssignments()
             ->whereDate('date', '>=', PortalTime::today()->format('Y-m-d'))
-            ->with('user')
+            ->with('person.user')
             ->orderBy('date')
             ->orderBy('role_sort')
             ->get();
@@ -245,12 +254,12 @@ class RotaPublisher
     {
         $orphan = $s->rota_date_id === null || ($s->rota_role_id === null && $s->role_name !== null);
 
-        return $orphan ? 'orphan:'.$s->getKey() : $this->key($s->rota_date_id, $s->user_id, $s->rota_role_id);
+        return $orphan ? 'orphan:'.$s->getKey() : $this->key($s->rota_date_id, $s->person_id, $s->rota_role_id);
     }
 
-    private function key(int $dateId, int $userId, ?int $roleId): string
+    private function key(int $dateId, int $personId, ?int $roleId): string
     {
-        return $dateId.':'.$userId.':'.($roleId ?? 'none');
+        return $dateId.':'.$personId.':'.($roleId ?? 'none');
     }
 
     private function line(\DateTimeInterface $date, ?string $label, ?string $role): string
@@ -260,12 +269,21 @@ class RotaPublisher
             .($role ? ' ('.$role.')' : '');
     }
 
-    private function notify(User $user, object $notification): void
+    /** Through their account when they have one (mail and bell); else by email alone when they have one; else not at all. */
+    public function notifyPerson(Person $person, Notification $notification): void
     {
-        if (trim((string) $user->email) === '') {
+        $user = $person->user;
+
+        if ($user !== null) {
+            if (trim((string) $user->email) !== '') {
+                $user->notify($notification);
+            }
+
             return;
         }
 
-        $user->notify($notification);
+        if (trim((string) $person->email) !== '') {
+            $person->notify($notification);
+        }
     }
 }

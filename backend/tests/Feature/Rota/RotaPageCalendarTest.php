@@ -63,10 +63,10 @@ it('lets a member cycle availability', function () {
     $grid = Livewire::actingAs($member)->test(RotaMonthGrid::class, ['rotaId' => $this->rota->id, 'mode' => 'availability']);
 
     $grid->call('clickDay', $this->future);
-    expect(Answer::where('user_id', $member->id)->first()->status)->toBe(AvailabilityStatus::Available);
+    expect(Answer::where('person_id', $member->person_id)->first()->status)->toBe(AvailabilityStatus::Available);
 
     $grid->call('clickDay', $this->future);
-    expect(Answer::where('user_id', $member->id)->first()->status)->toBe(AvailabilityStatus::Unavailable);
+    expect(Answer::where('person_id', $member->person_id)->first()->status)->toBe(AvailabilityStatus::Unavailable);
 
     $grid->call('clickDay', $this->future);
     expect(Answer::count())->toBe(0);
@@ -152,8 +152,8 @@ it('shows the answers table to a manager and refuses it to a member', function (
     $this->rota->update(['availability_open' => true]);
     $date = RotaDate::factory()->for($this->rota)->create(['date' => $this->future]);
     $member = pageMember($this->section);
-    $member->update(['first_name' => 'Zed', 'last_name' => 'Member']);
-    Answer::create(['rota_date_id' => $date->id, 'user_id' => $member->id, 'status' => AvailabilityStatus::Unavailable]);
+    $member->person->update(['first_name' => 'Zed', 'last_name' => 'Member']);
+    Answer::create(['rota_date_id' => $date->id, 'person_id' => $member->person_id, 'status' => AvailabilityStatus::Unavailable]);
 
     Livewire::actingAs(pageMember($this->section, PortalRole::Admin))
         ->test(RotaAvailabilityTable::class, ['rotaId' => $this->rota->id])
@@ -294,7 +294,7 @@ it('locks past rota dates and shows their answer without a button', function () 
     $member = pageMember($this->section);
     $past = PortalTime::today()->subDays(2);
     $date = RotaDate::create(['rota_id' => $this->rota->id, 'date' => $past->format('Y-m-d')]);
-    Answer::create(['rota_date_id' => $date->id, 'user_id' => $member->id, 'status' => AvailabilityStatus::Available]);
+    Answer::create(['rota_date_id' => $date->id, 'person_id' => $member->person_id, 'status' => AvailabilityStatus::Available]);
 
     $html = availabilityHtml($this, $member);
 

@@ -4,6 +4,7 @@ namespace Tests\Feature\Rota\RotaCalendarTest;
 
 use App\Enums\AvailabilityStatus;
 use App\Enums\PortalRole;
+use App\Models\Person;
 use App\Models\PortalSection;
 use App\Models\Rota;
 use App\Models\RotaAssignment;
@@ -58,10 +59,10 @@ it('allows today but refuses a past date', function () {
 
 it('clears availability and assignments when a date is removed', function () {
     $rota = Rota::factory()->create();
-    $user = User::factory()->create();
+    $person = Person::factory()->create();
     $date = RotaDate::factory()->for($rota)->create(['date' => '2026-02-15']);
-    RotaAvailability::create(['rota_date_id' => $date->id, 'user_id' => $user->id, 'status' => AvailabilityStatus::Available]);
-    RotaAssignment::create(['rota_date_id' => $date->id, 'user_id' => $user->id, 'rota_role_id' => null]);
+    RotaAvailability::create(['rota_date_id' => $date->id, 'person_id' => $person->id, 'status' => AvailabilityStatus::Available]);
+    RotaAssignment::create(['rota_date_id' => $date->id, 'person_id' => $person->id, 'rota_role_id' => null]);
 
     app(RotaCalendar::class)->toggleDate($rota, d('2026-02-15'));
 
@@ -165,10 +166,10 @@ it('removes only future rows when a member leaves, and sends nothing', function 
     $future = RotaDate::factory()->for($rota)->create(['date' => '2026-02-20']);
     $elsewhere = RotaDate::factory()->for($other)->create(['date' => '2026-02-20']);
     foreach ([$past, $today, $future, $elsewhere] as $date) {
-        RotaAvailability::create(['rota_date_id' => $date->id, 'user_id' => $user->id, 'status' => AvailabilityStatus::Available]);
-        RotaAssignment::create(['rota_date_id' => $date->id, 'user_id' => $user->id, 'rota_role_id' => null]);
+        RotaAvailability::create(['rota_date_id' => $date->id, 'person_id' => $user->person_id, 'status' => AvailabilityStatus::Available]);
+        RotaAssignment::create(['rota_date_id' => $date->id, 'person_id' => $user->person_id, 'rota_role_id' => null]);
         RotaPublishedAssignment::create([
-            'rota_id' => $date->rota_id, 'user_id' => $user->id, 'rota_date_id' => $date->id,
+            'rota_id' => $date->rota_id, 'person_id' => $user->person_id, 'rota_date_id' => $date->id,
             'date' => $date->date, 'role_name' => 'Door', 'role_sort' => 1,
         ]);
     }
@@ -185,11 +186,11 @@ it('removes only future rows when a member leaves, and sends nothing', function 
 it('can be called directly', function () {
     $section = PortalSection::factory()->create();
     $rota = Rota::factory()->for($section, 'section')->create();
-    $user = User::factory()->create();
+    $person = Person::factory()->create();
     $date = RotaDate::factory()->for($rota)->create(['date' => '2026-02-20']);
-    RotaAssignment::create(['rota_date_id' => $date->id, 'user_id' => $user->id, 'rota_role_id' => null]);
+    RotaAssignment::create(['rota_date_id' => $date->id, 'person_id' => $person->id, 'rota_role_id' => null]);
 
-    app(RotaCleanup::class)->memberLeft($section, $user);
+    app(RotaCleanup::class)->memberLeft($section, $person);
 
     expect(RotaAssignment::count())->toBe(0);
 });

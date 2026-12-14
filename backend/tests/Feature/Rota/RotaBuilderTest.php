@@ -4,6 +4,7 @@ namespace Tests\Feature\Rota\RotaBuilderTest;
 
 use App\Enums\AvailabilityStatus;
 use App\Enums\PortalRole;
+use App\Models\Person;
 use App\Models\PortalSection;
 use App\Models\Rota;
 use App\Models\RotaAssignment;
@@ -25,12 +26,9 @@ beforeEach(function () {
 
 afterEach(fn () => Carbon::setTestNow());
 
-function member(PortalSection $section, string $name, array $tags = []): User
+function member(PortalSection $section, string $name, array $tags = []): Person
 {
-    $user = User::factory()->create(['first_name' => $name, 'last_name' => 'Test']);
-    Members::add($section, $user, PortalRole::Member, $tags);
-
-    return $user;
+    return Members::add($section, User::factory()->create(['first_name' => $name, 'last_name' => 'Test']), PortalRole::Member, $tags);
 }
 
 function fixture(): array
@@ -69,13 +67,13 @@ it('splits candidates into suggested and everyone else, each alphabetical', func
     $catDrums = member($section, 'Cat', ['drums']);
     $anaNone = member($section, 'Ana', []);
 
-    RotaAvailability::create(['rota_date_id' => $date->id, 'user_id' => $amyKeys->id, 'status' => AvailabilityStatus::Unavailable]);
-    RotaAvailability::create(['rota_date_id' => $date->id, 'user_id' => $catDrums->id, 'status' => AvailabilityStatus::Available]);
+    RotaAvailability::create(['rota_date_id' => $date->id, 'person_id' => $amyKeys->id, 'status' => AvailabilityStatus::Unavailable]);
+    RotaAvailability::create(['rota_date_id' => $date->id, 'person_id' => $catDrums->id, 'status' => AvailabilityStatus::Available]);
 
     $groups = $builder->candidateGroups($rota, $date, $role);
 
-    expect($groups['suggested']->pluck('user.id')->all())->toBe([$amyKeys->id, $bobVocals->id, $zedBoth->id])
-        ->and($groups['others']->pluck('user.id')->all())->toBe([$anaNone->id, $catDrums->id])
+    expect($groups['suggested']->pluck('person.id')->all())->toBe([$amyKeys->id, $bobVocals->id, $zedBoth->id])
+        ->and($groups['others']->pluck('person.id')->all())->toBe([$anaNone->id, $catDrums->id])
         ->and($groups['suggested'][0]['availability'])->toBe(AvailabilityStatus::Unavailable)
         ->and($groups['suggested'][1]['availability'])->toBeNull()
         ->and($groups['suggested'][2]['tags'])->toBe(['keys', 'vocals']);
@@ -85,13 +83,13 @@ it('returns one alphabetical list without a role or without suggested tags', fun
     [$section, $rota, $date] = fixture();
     $b = member($section, 'Bob');
     $a = member($section, 'Amy');
-    RotaAvailability::create(['rota_date_id' => $date->id, 'user_id' => $b->id, 'status' => AvailabilityStatus::Available]);
+    RotaAvailability::create(['rota_date_id' => $date->id, 'person_id' => $b->id, 'status' => AvailabilityStatus::Available]);
     $untagged = app(RotaBuilder::class)->addRole($rota, 'Plain', []);
 
     foreach ([null, $untagged] as $role) {
         $groups = app(RotaBuilder::class)->candidateGroups($rota, $date, $role);
 
-        expect($groups['suggested'])->toBeEmpty()->and($groups['others']->pluck('user.id')->all())->toBe([$a->id, $b->id]);
+        expect($groups['suggested'])->toBeEmpty()->and($groups['others']->pluck('person.id')->all())->toBe([$a->id, $b->id]);
     }
 });
 
@@ -102,13 +100,13 @@ it('excludes non-members, including a manage-all holder who is not a member', fu
     $admin = User::factory()->create();
     Members::add(PortalSection::factory()->create(), $admin, PortalRole::Admin);
 
-    expect(app(RotaBuilder::class)->candidateGroups($rota, $date, null)['others']->pluck('user.id')->all())->toBe([$in->id]);
+    expect(app(RotaBuilder::class)->candidateGroups($rota, $date, null)['others']->pluck('person.id')->all())->toBe([$in->id]);
 });
 
 it('assigns unavailable members', function () {
     [$section, $rota, $date] = fixture();
     $user = member($section, 'Amy');
-    RotaAvailability::create(['rota_date_id' => $date->id, 'user_id' => $user->id, 'status' => AvailabilityStatus::Unavailable]);
+    RotaAvailability::create(['rota_date_id' => $date->id, 'person_id' => $user->id, 'status' => AvailabilityStatus::Unavailable]);
 
     $assignment = app(RotaBuilder::class)->assign($date, $user, null);
 
@@ -134,7 +132,7 @@ it('does not create duplicates, including with a null role, and returns the exis
 it('returns the existing row when the same assignment already exists', function () {
     [$section, , $date] = fixture();
     $user = member($section, 'Amy');
-    $existing = RotaAssignment::create(['rota_date_id' => $date->id, 'user_id' => $user->id, 'rota_role_id' => null]);
+    $existing = RotaAssignment::create(['rota_date_id' => $date->id, 'person_id' => $user->id, 'rota_role_id' => null]);
 
     expect(app(RotaBuilder::class)->assign($date, $user, null)->id)->toBe($existing->id);
 });
@@ -147,7 +145,7 @@ it('refuses past dates, non-members and a role from another rota', function () {
     $otherRole = RotaRole::factory()->for(Rota::factory()->for($section, 'section')->create())->create();
 
     expect(fn () => $builder->assign($past, $user, null))->toThrow(InvalidArgumentException::class)
-        ->and(fn () => $builder->assign($date, User::factory()->create(), null))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $builder->assign($date, Person::factory()->create(), null))->toThrow(InvalidArgumentException::class)
         ->and(fn () => $builder->assign($date, $user, $otherRole))->toThrow(InvalidArgumentException::class)
         ->and(RotaAssignment::count())->toBe(0);
 });
@@ -278,7 +276,7 @@ it('copies role names, tags and order only from a rota in the same section', fun
     $builder->addRole($source, 'Keys', ['Piano']);
     $keys = $source->roles()->first();
     $builder->addRole($source, 'Drums', []);
-    RotaAssignment::query()->create(['rota_date_id' => $date->id, 'rota_role_id' => $keys->id, 'user_id' => User::factory()->create()->id]);
+    RotaAssignment::query()->create(['rota_date_id' => $date->id, 'rota_role_id' => $keys->id, 'person_id' => Person::factory()->create()->id]);
 
     $copy = $builder->createRota($section, ['name' => 'New', 'copy_roles_from' => $source->id]);
 

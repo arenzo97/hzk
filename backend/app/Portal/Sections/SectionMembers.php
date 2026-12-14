@@ -157,10 +157,7 @@ class SectionMembers
         DB::transaction(function () use ($section, $member): void {
             $section->members()->detach($member->getKey());
 
-            // Rota rows are still keyed to users until they move to people.
-            if (($user = $member->user) !== null) {
-                app(RotaCleanup::class)->memberLeft($section, $user);
-            }
+            app(RotaCleanup::class)->memberLeft($section, $member);
 
             app(People::class)->pruneOrphan($member);
         });

@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class RotaPublishedAssignment extends Model
 {
     protected $fillable = [
-        'rota_id', 'user_id', 'rota_date_id', 'rota_role_id',
+        'rota_id', 'person_id', 'rota_date_id', 'rota_role_id',
         'date', 'label', 'notes', 'role_name', 'role_sort',
     ];
 
@@ -25,8 +25,8 @@ class RotaPublishedAssignment extends Model
         return $this->belongsTo(Rota::class);
     }
 
-    public function user(): BelongsTo
+    public function person(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(Person::class);
     }
 }

@@ -33,18 +33,6 @@ class PortalSection extends Model
             ->withTimestamps();
     }
 
-    /**
-     * The members' linked accounts, for rota code that still works on users.
-     * Temporary: removed once the rota tables are keyed to people.
-     */
-    public function memberUsers(): BelongsToMany
-    {
-        return $this->belongsToMany(User::class, 'portal_section_person', 'portal_section_id', 'person_id', 'id', 'person_id')
-            ->using(PortalMembership::class)
-            ->withPivot('role', 'tags', 'invited_by')
-            ->withTimestamps();
-    }
-
     public function pages(): BelongsToMany
     {
         return $this->belongsToMany(Page::class, 'portal_section_page')

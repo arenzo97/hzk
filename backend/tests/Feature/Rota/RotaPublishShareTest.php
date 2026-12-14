@@ -34,7 +34,7 @@ function psAssign(Rota $rota, RotaRole $role, User $user, string $date, ?string 
 {
     $d = RotaDate::query()->firstOrCreate(['rota_id' => $rota->id, 'date' => $date], ['label' => $label]);
 
-    return RotaAssignment::query()->create(['rota_date_id' => $d->id, 'rota_role_id' => $role->id, 'user_id' => $user->id]);
+    return RotaAssignment::query()->create(['rota_date_id' => $d->id, 'rota_role_id' => $role->id, 'person_id' => $user->person_id]);
 }
 
 beforeEach(function () {

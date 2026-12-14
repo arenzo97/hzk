@@ -5,6 +5,7 @@ namespace Tests\Feature\Rota\RotaModelTest;
 use App\Enums\AvailabilityStatus;
 use App\Enums\PortalRole;
 use App\Enums\RotaStatus;
+use App\Models\Person;
 use App\Models\PortalSection;
 use App\Models\PublicShare;
 use App\Models\Rota;
@@ -25,9 +26,9 @@ it('resolves the relations', function () {
     RotaRole::factory()->for($rota)->create(['name' => 'A', 'sort' => 1]);
     $late = RotaDate::factory()->for($rota)->create(['date' => '2026-02-08']);
     $early = RotaDate::factory()->for($rota)->create(['date' => '2026-02-01']);
-    $user = User::factory()->create();
-    RotaAvailability::create(['rota_date_id' => $early->id, 'user_id' => $user->id, 'status' => AvailabilityStatus::Available]);
-    RotaAssignment::create(['rota_date_id' => $early->id, 'user_id' => $user->id, 'rota_role_id' => null]);
+    $person = Person::factory()->create();
+    RotaAvailability::create(['rota_date_id' => $early->id, 'person_id' => $person->id, 'status' => AvailabilityStatus::Available]);
+    RotaAssignment::create(['rota_date_id' => $early->id, 'person_id' => $person->id, 'rota_role_id' => null]);
     $old = PublicShare::create(['shareable_type' => $rota->getMorphClass(), 'shareable_id' => $rota->id, 'token' => str_repeat('a', 64), 'revoked_at' => now()]);
     $live = PublicShare::create(['shareable_type' => $rota->getMorphClass(), 'shareable_id' => $rota->id, 'token' => str_repeat('b', 64)]);
 
@@ -40,6 +41,8 @@ it('resolves the relations', function () {
         ->and($rota->share->is($live))->toBeTrue()
         ->and($early->availabilities)->toHaveCount(1)
         ->and($early->assignments)->toHaveCount(1)
+        ->and($early->assignments->first()->person->is($person))->toBeTrue()
+        ->and($early->availabilities->first()->person->is($person))->toBeTrue()
         ->and($early->availabilities->first()->status)->toBe(AvailabilityStatus::Available)
         ->and($rota->status)->toBe(RotaStatus::Draft)
         ->and($rota->isPublished())->toBeFalse()
@@ -62,9 +65,9 @@ it('cascades deletes from section to rota to its children', function () {
     $rota = Rota::factory()->for($section, 'section')->create();
     $role = RotaRole::factory()->for($rota)->create();
     $date = RotaDate::factory()->for($rota)->create();
-    $user = User::factory()->create();
-    RotaAvailability::create(['rota_date_id' => $date->id, 'user_id' => $user->id, 'status' => AvailabilityStatus::Unavailable]);
-    RotaAssignment::create(['rota_date_id' => $date->id, 'user_id' => $user->id, 'rota_role_id' => $role->id]);
+    $person = Person::factory()->create();
+    RotaAvailability::create(['rota_date_id' => $date->id, 'person_id' => $person->id, 'status' => AvailabilityStatus::Unavailable]);
+    RotaAssignment::create(['rota_date_id' => $date->id, 'person_id' => $person->id, 'rota_role_id' => $role->id]);
 
     $section->delete();
 
@@ -82,12 +85,12 @@ it('enforces one date per rota', function () {
     RotaDate::factory()->for($rota)->create(['date' => '2026-03-01']);
 })->throws(UniqueConstraintViolationException::class);
 
-it('enforces one availability answer per date and user', function () {
+it('enforces one availability answer per date and person', function () {
     $date = RotaDate::factory()->create();
-    $user = User::factory()->create();
-    RotaAvailability::create(['rota_date_id' => $date->id, 'user_id' => $user->id, 'status' => AvailabilityStatus::Available]);
+    $person = Person::factory()->create();
+    RotaAvailability::create(['rota_date_id' => $date->id, 'person_id' => $person->id, 'status' => AvailabilityStatus::Available]);
 
-    RotaAvailability::create(['rota_date_id' => $date->id, 'user_id' => $user->id, 'status' => AvailabilityStatus::Unavailable]);
+    RotaAvailability::create(['rota_date_id' => $date->id, 'person_id' => $person->id, 'status' => AvailabilityStatus::Unavailable]);
 })->throws(UniqueConstraintViolationException::class);
 
 it('round-trips membership tags as an array', function () {

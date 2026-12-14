@@ -14,14 +14,14 @@ final class PublishedRotaTable
 {
     /**
      * @param  list<string>  $roles  column headings, in role order
-     * @param  Collection<int, array{date: CarbonInterface, label: ?string, notes: ?string, cells: array<string, list<array{name: string, user_id: int}>>, future: bool}>  $rows
+     * @param  Collection<int, array{date: CarbonInterface, label: ?string, notes: ?string, cells: array<string, list<array{name: string, person_id: int}>>, future: bool}>  $rows
      */
     public function __construct(public readonly array $roles, public readonly Collection $rows) {}
 
     public static function for(Rota $rota): self
     {
         $today = PortalTime::today()->format('Y-m-d');
-        $assignments = $rota->publishedAssignments()->with('user:id,first_name,last_name')->orderBy('date')->orderBy('role_sort')->get();
+        $assignments = $rota->publishedAssignments()->with('person:id,first_name,last_name')->orderBy('date')->orderBy('role_sort')->get();
 
         $roles = $assignments->sortBy('role_sort')->map(fn ($a): string => (string) $a->role_name)->unique()->values()->all();
 
@@ -33,7 +33,7 @@ final class PublishedRotaTable
                 'label' => $first->label,
                 'notes' => $first->notes,
                 'cells' => $day->groupBy(fn ($a): string => (string) $a->role_name)
-                    ->map(fn (Collection $in): array => $in->map(fn ($a): array => ['name' => (string) $a->user?->name, 'user_id' => $a->user_id])->values()->all())
+                    ->map(fn (Collection $in): array => $in->map(fn ($a): array => ['name' => (string) $a->person?->name, 'person_id' => $a->person_id])->values()->all())
                     ->all(),
                 'future' => $date >= $today,
             ];
@@ -55,8 +55,8 @@ final class PublishedRotaTable
     }
 
     /** @return Collection<int, array<string, mixed>> */
-    public function mine(int $userId): Collection
+    public function mine(int $personId): Collection
     {
-        return $this->upcoming()->filter(fn (array $row): bool => collect($row['cells'])->flatten(1)->contains('user_id', $userId))->values();
+        return $this->upcoming()->filter(fn (array $row): bool => collect($row['cells'])->flatten(1)->contains('person_id', $personId))->values();
     }
 }
