@@ -25,6 +25,13 @@
     </div>
 </dl>
 
+@if ($this->editTeamEntryAction->isVisible())
+    <div class="portal-cal__entry-actions">
+        {{ $this->editTeamEntryAction }}
+        {{ $this->deleteTeamEntryAction }}
+    </div>
+@endif
+
 <div class="portal-cal__blocks">
     @foreach ($blocks as $block)
         @php($module = $block['module'])

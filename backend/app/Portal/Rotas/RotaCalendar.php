@@ -49,6 +49,15 @@ class RotaCalendar
     {
         $this->guard($rota, $entry);
 
+        return $this->insert($rota, $entry);
+    }
+
+    /**
+     * The insert in its own (nested: savepoint) transaction, so a unique violation from a double submit
+     * leaves an outer PostgreSQL transaction usable. wasRecentlyCreated is false for the existing row.
+     */
+    private function insert(Rota $rota, CalendarEntry $entry): RotaDate
+    {
         try {
             return DB::transaction(fn () => $rota->dates()->create(['calendar_entry_id' => $entry->getKey()]));
         } catch (UniqueConstraintViolationException) {
@@ -70,13 +79,9 @@ class RotaCalendar
             ->whereNotIn('id', $rota->dates()->select('calendar_entry_id'))
             ->get();
 
-        return DB::transaction(function () use ($rota, $entries): int {
-            foreach ($entries as $entry) {
-                $rota->dates()->create(['calendar_entry_id' => $entry->getKey()]);
-            }
-
-            return $entries->count();
-        });
+        return DB::transaction(fn (): int => $entries
+            ->filter(fn (CalendarEntry $entry): bool => $this->insert($rota, $entry)->wasRecentlyCreated)
+            ->count());
     }
 
     /**

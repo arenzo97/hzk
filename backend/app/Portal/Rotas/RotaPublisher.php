@@ -157,7 +157,7 @@ class RotaPublisher
 
         $rota->refresh();
 
-        // Account holders only, until people without an account have a public link to answer on.
+        // Account holders only: people without an account are never emailed; they answer on the public rota link.
         foreach ($rota->section->members()->has('user')->with('user')->get() as $member) {
             $this->notifyPerson($member, new RotaAvailabilityRequestNotification($rota));
         }

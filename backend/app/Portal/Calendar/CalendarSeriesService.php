@@ -52,7 +52,7 @@ class CalendarSeriesService
                 'owner_section_id' => $owner?->getKey(),
                 'created_by' => $by->getKey(),
             ]);
-            $series->sections()->sync($this->sectionIds($owner, $data['section_ids'] ?? []));
+            $series->sections()->sync($this->entries->sectionIds($by, CalendarEntryType::Event, $owner, $data['section_ids'] ?? []));
 
             $this->extend($series);
 
@@ -60,15 +60,16 @@ class CalendarSeriesService
         });
     }
 
-    /** Adds entries after the series' last one up to the horizon. Returns how many were added. */
+    /**
+     * Adds entries after the date generated up to (generated_until) up to the horizon, so a deleted
+     * (cancelled) entry is never made again. Returns how many were added.
+     */
     public function extend(CalendarSeries $series): int
     {
         $horizon = PortalTime::today()->addMonthsNoOverflow(self::HORIZON_MONTHS);
         $to = $series->until !== null ? min($horizon, CarbonImmutable::parse($series->until->format('Y-m-d'))) : $horizon;
         $start = CarbonImmutable::parse($series->starts_on->format('Y-m-d'));
-
-        $last = $series->entries()->max('date');
-        $after = $last !== null ? CarbonImmutable::parse(substr((string) $last, 0, 10)) : null;
+        $after = $this->generatedUntil($series);
 
         $sectionIds = $series->sections()->pluck('portal_sections.id')->all();
         $added = 0;
@@ -93,7 +94,23 @@ class CalendarSeriesService
             $added++;
         }
 
+        if ($after === null || $to > $after) {
+            $series->update(['generated_until' => $to->format('Y-m-d')]);
+        }
+
         return $added;
+    }
+
+    /** The cursor; series made before it existed (or by hand) fall back to their last entry. */
+    private function generatedUntil(CalendarSeries $series): ?CarbonImmutable
+    {
+        if ($series->generated_until !== null) {
+            return CarbonImmutable::parse($series->generated_until->format('Y-m-d'));
+        }
+
+        $last = $series->entries()->max('date');
+
+        return $last !== null ? CarbonImmutable::parse(substr((string) $last, 0, 10)) : null;
     }
 
     /**
@@ -120,11 +137,12 @@ class CalendarSeriesService
             'ends_at' => array_key_exists('ends_at', $data) ? $data['ends_at'] : $old->ends_at,
         ]);
 
-        return DB::transaction(function () use ($old, $from, $data, $merged) {
+        return DB::transaction(function () use ($by, $old, $from, $data, $merged) {
             $fromDate = $from->date->format('Y-m-d');
-            $sectionIds = array_key_exists('section_ids', $data)
-                ? $this->sectionIds($old->ownerSection, $data['section_ids'])
-                : $old->sections()->pluck('portal_sections.id')->all();
+            $sectionIds = array_key_exists('section_ids', $data) && $this->entries->holdsManage($by)
+                ? $this->entries->sectionIds($by, CalendarEntryType::Event, $old->ownerSection, $data['section_ids'])
+                : $old->sections()->pluck('portal_sections.id')->map(fn ($id) => (int) $id)->all();
+            $cursor = $this->generatedUntil($old);
 
             $new = CalendarSeries::create([
                 'title' => $merged['title'],
@@ -134,6 +152,7 @@ class CalendarSeriesService
                 'rule' => $old->rule,
                 'starts_on' => $fromDate,
                 'until' => $old->until?->format('Y-m-d'),
+                'generated_until' => $cursor !== null && $cursor->format('Y-m-d') >= $fromDate ? $cursor->format('Y-m-d') : null,
                 'owner_section_id' => $old->owner_section_id,
                 'created_by' => $old->created_by,
             ]);
@@ -152,7 +171,7 @@ class CalendarSeriesService
                         'starts_at' => $merged['starts_at'],
                         'ends_at' => $merged['ends_at'],
                     ]);
-                    $entry->sections()->sync($sectionIds);
+                    $this->entries->syncSections($entry, $sectionIds);
                 });
 
             $old->update(['until' => CarbonImmutable::parse($fromDate)->subDay()->format('Y-m-d')]);
@@ -235,20 +254,5 @@ class CalendarSeriesService
             'rule.interval' => ['required_if:rule.freq,weekly', 'integer', 'min:1', 'max:52'],
             'rule.nth' => ['required_if:rule.freq,monthly', 'integer', 'in:1,2,3,4,-1'],
         ])->validate();
-    }
-
-    /**
-     * @param  array<int, int|string>  $requested
-     * @return list<int>
-     */
-    private function sectionIds(?PortalSection $owner, array $requested): array
-    {
-        $ids = collect($requested)->map(fn ($id) => (int) $id);
-
-        if ($owner !== null) {
-            $ids->push($owner->getKey());
-        }
-
-        return PortalSection::query()->whereIn('id', $ids->unique())->pluck('id')->map(fn ($id) => (int) $id)->all();
     }
 }

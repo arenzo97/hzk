@@ -11,11 +11,15 @@ use App\Models\CalendarEntry;
 use App\Models\CalendarModule;
 use App\Models\CalendarText;
 use App\Models\PortalSection;
+use App\Models\Rota;
+use App\Models\RotaDate;
 use App\Models\User;
+use App\Portal\Calendar\CalendarSeriesService;
 use App\Portal\PortalTime;
 use Filament\Facades\Filament;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\Members;
 
 beforeEach(function () {
@@ -310,4 +314,134 @@ it('settings: another section\'s module id is a 404', function () {
     settings($admin, $this->music)->call('rename', $theirs->id, 'Mine now')->assertNotFound();
 
     expect($theirs->refresh()->name)->toBe('Camera plan');
+});
+
+it('a Portal Admin edits their team entry from the pop-up', function () {
+    $admin = person($this->music, PortalRole::Admin);
+    $entry = entry([$this->music], ['owner_section_id' => $this->music->id, 'date' => $this->today->addDays(3)->format('Y-m-d'), 'title' => 'Rehearsal']);
+    $newDate = $this->today->addDays(5)->format('Y-m-d');
+
+    calendar($admin, $this->music)
+        ->call('openEntry', $entry->id)
+        ->assertActionVisible('editTeamEntry')
+        ->assertActionVisible('deleteTeamEntry')
+        ->assertSee(['Edit entry', 'Delete entry'])
+        ->callAction('editTeamEntry', ['date' => $newDate, 'title' => 'Band practice', 'starts_at' => '18:00', 'ends_at' => '20:00', 'venue' => 'Hall'])
+        ->assertHasNoErrors()
+        ->assertSee('Band practice');
+
+    expect($entry->refresh())
+        ->title->toBe('Band practice')
+        ->venue->toBe('Hall')
+        ->starts_at->toStartWith('18:00')
+        ->and($entry->date->format('Y-m-d'))->toBe($newDate)
+        ->and($entry->sections->pluck('id')->all())->toBe([$this->music->id]);
+});
+
+it('a Portal Admin edits this and following of their team series from the pop-up', function () {
+    $admin = person($this->music, PortalRole::Admin);
+    $series = app(CalendarSeriesService::class)->create($admin, [
+        'title' => 'Practice', 'starts_on' => $this->today->addDay()->format('Y-m-d'),
+        'rule' => ['freq' => 'weekly', 'interval' => 1, 'weekday' => 3], 'section_ids' => [],
+    ], $this->music);
+    $entries = $series->entries()->orderBy('date')->get();
+
+    calendar($admin, $this->music)
+        ->call('openEntry', $entries[1]->id)
+        ->mountAction('editTeamEntry')
+        ->assertFormFieldVisible('scope')
+        ->assertFormFieldVisible('date')
+        ->fillForm(['scope' => 'following'])
+        ->assertFormFieldHidden('date')
+        ->callMountedAction()
+        ->assertHasNoErrors();
+
+    calendar($admin, $this->music)
+        ->call('openEntry', $entries[1]->id)
+        ->callAction('editTeamEntry', ['scope' => 'following', 'title' => 'Evening practice', 'starts_at' => '19:00'])
+        ->assertHasNoErrors();
+
+    expect($entries[0]->refresh()->title)->toBe('Practice')
+        ->and($entries[1]->refresh()->title)->toBe('Evening practice')
+        ->and($entries[2]->refresh()->title)->toBe('Evening practice')
+        ->and($entries[1]->calendar_series_id)->not->toBe($series->id);
+});
+
+it('a Portal Admin deletes their team entry from the pop-up, with its rota dates and notes', function () {
+    $admin = person($this->music, PortalRole::Admin);
+    $entry = entry([$this->music], ['owner_section_id' => $this->music->id, 'date' => $this->today->addDays(3)->format('Y-m-d')]);
+    $rota = Rota::factory()->create(['portal_section_id' => $this->music->id]);
+    RotaDate::create(['rota_id' => $rota->id, 'calendar_entry_id' => $entry->id]);
+    CalendarText::create(['calendar_module_id' => textModule($this->music, 'Setlist')->id, 'calendar_entry_id' => $entry->id, 'body' => '<p>x</p>']);
+
+    calendar($admin, $this->music)
+        ->call('openEntry', $entry->id)
+        ->callAction('deleteTeamEntry')
+        ->assertSet('openEntryId', null);
+
+    expect(CalendarEntry::query()->whereKey($entry->id)->exists())->toBeFalse()
+        ->and(RotaDate::count())->toBe(0)
+        ->and(CalendarText::count())->toBe(0);
+});
+
+it('offers no edit or delete on central, other teams\', past entries or to plain members', function () {
+    $admin = person($this->music, PortalRole::Admin);
+    $member = person($this->music);
+    $central = entry([$this->music], ['owner_section_id' => null, 'date' => $this->today->addDays(3)->format('Y-m-d'), 'title' => 'Central']);
+    $theirs = entry([$this->music, $this->media], ['owner_section_id' => $this->media->id, 'date' => $this->today->addDays(3)->format('Y-m-d'), 'title' => 'Theirs']);
+    $past = entry([$this->music], ['owner_section_id' => $this->music->id, 'date' => $this->today->subDays(3)->format('Y-m-d'), 'title' => 'Past']);
+    $own = entry([$this->music], ['owner_section_id' => $this->music->id, 'date' => $this->today->addDays(3)->format('Y-m-d'), 'title' => 'Own']);
+
+    foreach ([[$admin, $central], [$admin, $theirs], [$admin, $past], [$member, $own]] as [$user, $entry]) {
+        calendar($user, $this->music)
+            ->call('openEntry', $entry->id)
+            ->assertActionHidden('editTeamEntry')
+            ->assertActionHidden('deleteTeamEntry')
+            ->assertDontSee('Edit entry');
+
+        calendar($user, $this->music)->call('openEntry', $entry->id)
+            ->call('updateTeamEntry', ['title' => 'Hacked', 'date' => $entry->date->format('Y-m-d')]);
+        calendar($user, $this->music)->call('openEntry', $entry->id)->call('deleteTeamEntry');
+    }
+
+    expect(CalendarEntry::query()->where('title', 'Hacked')->exists())->toBeFalse()
+        ->and(CalendarEntry::count())->toBe(4);
+});
+
+it('the edit and delete actions refuse without an open entry the section owns', function () {
+    $admin = person($this->music, PortalRole::Admin);
+    $theirs = entry([$this->music, $this->media], ['owner_section_id' => $this->media->id, 'date' => $this->today->addDays(3)->format('Y-m-d')]);
+
+    $component = calendar($admin, $this->music)->call('openEntry', $theirs->id);
+
+    expect(fn () => $component->instance()->updateTeamEntry(['title' => 'Hacked', 'date' => $theirs->date->format('Y-m-d')]))
+        ->toThrow(NotFoundHttpException::class);
+    expect(fn () => $component->instance()->deleteTeamEntry())
+        ->toThrow(NotFoundHttpException::class);
+    expect($theirs->refresh()->title)->not->toBe('Hacked');
+});
+
+it('Esc and clicking outside do not close the pop-up while a text edit or a nested dialog is open', function () {
+    $admin = person($this->music, PortalRole::Admin);
+    $entry = entry([$this->music], ['owner_section_id' => $this->music->id, 'date' => $this->today->addDays(3)->format('Y-m-d')]);
+    $setlist = textModule($this->music, 'Setlist');
+
+    calendar($admin, $this->music)
+        ->call('openEntry', $entry->id)
+        ->assertSeeHtml('x-on:keydown.escape.window="dismissUnlessBusy()" x-on:click.self="dismissUnlessBusy()"')
+        ->call('editText', $setlist->id)
+        ->set('textData.body', '<p>Unsaved</p>')
+        ->call('dismissEntry')
+        ->assertSet('openEntryId', $entry->id)
+        ->assertSet('editingModuleId', $setlist->id)
+        ->call('saveEditing')
+        ->assertSee('Unsaved')
+        ->mountAction('editTeamEntry')
+        ->call('dismissEntry')
+        ->assertSet('openEntryId', $entry->id);
+
+    calendar($admin, $this->music)
+        ->call('openEntry', $entry->id)
+        ->call('dismissEntry')
+        ->assertSet('openEntryId', null);
 });

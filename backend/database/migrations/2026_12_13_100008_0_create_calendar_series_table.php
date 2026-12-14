@@ -17,6 +17,7 @@ return new class extends Migration
             $table->json('rule');
             $table->date('starts_on');
             $table->date('until')->nullable();
+            $table->date('generated_until')->nullable();
             $table->foreignId('owner_section_id')->nullable()->constrained('portal_sections')->nullOnDelete();
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();

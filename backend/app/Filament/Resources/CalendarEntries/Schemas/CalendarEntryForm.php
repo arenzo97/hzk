@@ -24,6 +24,8 @@ use Filament\Schemas\Schema;
 /** The entry fields shared by Admin → Portal → Calendar and the portal Calendar page. */
 class CalendarEntryForm
 {
+    public const REMOVED_TEAMS_WARNING = 'Removing a team deletes its rota dates and notes on this entry.';
+
     public static function configure(Schema $schema, bool $creating = false): Schema
     {
         return $schema->components(self::components($creating));
@@ -34,7 +36,10 @@ class CalendarEntryForm
     {
         return [
             Select::make('type')->required()->native(false)->live()->default('event')
-                ->options(['event' => 'Event', 'holiday' => 'Holiday']),
+                ->options(['event' => 'Event', 'holiday' => 'Holiday'])
+                ->helperText(fn (Get $get): ?string => ! $creating && $get('type') === 'holiday'
+                    ? 'A holiday has no teams: every team\'s rota dates and notes on this entry will be deleted.'
+                    : null),
             Toggle::make('repeat')->label('Repeats')->live()->default(false)
                 ->visible(fn (Get $get): bool => $creating && $get('type') !== 'holiday'),
             DatePicker::make('date')->required()->native(false)
@@ -63,6 +68,7 @@ class CalendarEntryForm
                 ->visible(fn (Get $get): bool => $creating && (bool) $get('repeat')),
             Select::make('section_ids')->label('Teams')->multiple()->native(false)
                 ->options(fn (): array => PortalSection::query()->active()->ordered()->pluck('name', 'id')->all())
+                ->helperText($creating ? null : self::REMOVED_TEAMS_WARNING)
                 ->visible(fn (Get $get): bool => $get('type') !== 'holiday'),
         ];
     }

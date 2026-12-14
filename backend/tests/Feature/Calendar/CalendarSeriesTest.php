@@ -4,8 +4,12 @@ namespace Tests\Feature\Calendar\CalendarSeriesTest;
 
 use App\Enums\PortalRole;
 use App\Models\CalendarEntry;
+use App\Models\CalendarModule;
 use App\Models\CalendarSeries;
+use App\Models\CalendarText;
 use App\Models\PortalSection;
+use App\Models\Rota;
+use App\Models\RotaDate;
 use App\Models\User;
 use App\Portal\Calendar\CalendarSeriesService;
 use Carbon\CarbonImmutable;
@@ -175,4 +179,68 @@ it('extends every series through the command', function () {
 
     expect($series->entries()->count())->toBe(56);
     expect($ended->entries()->count())->toBe(2);
+});
+
+it('this and following removing a team deletes its rota dates and notes on the moved entries', function () {
+    $music = PortalSection::factory()->create();
+    $media = PortalSection::factory()->create();
+    $service = app(CalendarSeriesService::class);
+    $user = manager();
+    $series = $service->create($user, weeklySundays(['until' => '2026-03-01', 'section_ids' => [$music->id, $media->id]]), null);
+    $entries = $series->entries()->orderBy('date')->get();
+    $rota = Rota::factory()->create(['portal_section_id' => $media->id]);
+    $module = CalendarModule::create(['portal_section_id' => $media->id, 'kind' => 'text', 'name' => 'Notes', 'sort' => 5]);
+    foreach ($entries as $entry) {
+        RotaDate::create(['rota_id' => $rota->id, 'calendar_entry_id' => $entry->id]);
+        CalendarText::create(['calendar_module_id' => $module->id, 'calendar_entry_id' => $entry->id, 'body' => '<p>x</p>']);
+    }
+
+    $service->updateFollowing($user, $entries[1], ['section_ids' => [$music->id]]);
+
+    expect(RotaDate::query()->pluck('calendar_entry_id')->all())->toBe([$entries[0]->id]);
+    expect(CalendarText::query()->pluck('calendar_entry_id')->all())->toBe([$entries[0]->id]);
+});
+
+it('links a Portal Admin\'s series to their own section only', function () {
+    $section = PortalSection::factory()->create();
+    $other = PortalSection::factory()->create();
+    $admin = User::factory()->create();
+    Members::add($section, $admin, PortalRole::Admin);
+    $service = app(CalendarSeriesService::class);
+
+    $series = $service->create($admin, weeklySundays(['until' => '2026-02-22', 'section_ids' => [$other->id]]), $section);
+
+    expect($series->sections->pluck('id')->all())->toBe([$section->id]);
+
+    $new = $service->updateFollowing($admin, $series->entries()->orderBy('date')->first(), ['title' => 'New', 'section_ids' => [$other->id]]);
+
+    expect($new->sections->pluck('id')->all())->toBe([$section->id]);
+    expect($new->entries->every(fn ($e) => $e->sections->pluck('id')->all() === [$section->id]))->toBeTrue();
+});
+
+it('does not recreate a deleted last entry when topping up', function () {
+    $service = app(CalendarSeriesService::class);
+    $series = $service->create(manager(), weeklySundays(), null);
+    $series->entries()->whereDate('date', '2027-02-07')->delete();
+
+    expect($service->extend($series->fresh()))->toBe(0);
+    expect(array_slice(dates($series), -1))->toBe(['2027-01-31']);
+
+    Carbon::setTestNow(CarbonImmutable::parse('2026-02-17 12:00', 'Europe/London'));
+
+    expect($service->extend($series->fresh()))->toBe(1);
+    expect(array_slice(dates($series), -2))->toBe(['2027-01-31', '2027-02-14']);
+});
+
+it('keeps the top-up cursor when splitting a series', function () {
+    $service = app(CalendarSeriesService::class);
+    $user = manager();
+    $series = $service->create($user, weeklySundays(), null);
+    $entries = $series->entries()->orderBy('date')->get();
+    $entries->last()->delete();
+
+    $new = $service->updateFollowing($user, $entries[1], ['title' => 'Renamed']);
+
+    expect($service->extend($new->fresh()))->toBe(0);
+    expect($service->extend($series->fresh()))->toBe(0);
 });

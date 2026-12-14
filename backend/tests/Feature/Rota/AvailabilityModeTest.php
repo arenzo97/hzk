@@ -5,7 +5,10 @@ namespace Tests\Feature\Rota\AvailabilityModeTest;
 use App\Enums\AvailabilityMode;
 use App\Enums\AvailabilityStatus;
 use App\Enums\PortalRole;
+use App\Filament\Portal\Pages\RotaPage;
+use App\Filament\Portal\Pages\SectionRotasPage;
 use App\Livewire\Portal\PublicRota;
+use App\Livewire\Portal\RotaBuildGrid;
 use App\Models\Person;
 use App\Models\PortalSection;
 use App\Models\Rota;
@@ -50,14 +53,34 @@ it('unavailable-only offers Not set and Unavailable only', function () {
     expect(Answer::query()->count())->toBe(0);
 });
 
-it('Not set counts as available in the picker', function () {
+it('Not set stays Not set in the picker, and the person is still suggested', function () {
     app(RotaAvailability::class)->set($this->date, $this->bob, AvailabilityStatus::Unavailable);
 
     $groups = app(RotaBuilder::class)->candidateGroups($this->rota, $this->date, $this->role);
     $rows = $groups['suggested']->keyBy(fn ($r) => $r['person']->id);
 
-    expect($rows[$this->ann->id]['availability'])->toBe(AvailabilityStatus::Available)
+    expect($rows[$this->ann->id]['availability'])->toBeNull()
         ->and($rows[$this->bob->id]['availability'])->toBe(AvailabilityStatus::Unavailable);
+
+    $html = Livewire::actingAs($this->admin)->test(RotaBuildGrid::class, ['rotaId' => $this->rota->id])
+        ->call('openPicker', $this->date->id.':'.$this->role->id)
+        ->html();
+    $ann = substr($html, strpos($html, 'pick-'.$this->ann->id), 2000);
+
+    expect($html)->toContain('Suggested for Drums')
+        ->and($ann)->toContain('Not set')
+        ->and($ann)->not->toContain('No answer')
+        ->and(substr($ann, 0, strpos($ann, '</li>')))->not->toMatch('/>\s*Available\s*</');
+});
+
+it('the picker says No answer in available/unavailable mode', function () {
+    $this->rota->update(['availability_mode' => AvailabilityMode::AvailableUnavailable]);
+
+    $html = Livewire::actingAs($this->admin)->test(RotaBuildGrid::class, ['rotaId' => $this->rota->id])
+        ->call('openPicker', $this->date->id.':'.$this->role->id)
+        ->html();
+
+    expect($html)->toContain('No answer')->not->toContain('Not set');
 });
 
 it('stats report unavailable counts in unavailable-only', function () {
@@ -113,13 +136,13 @@ it('the public rota respects the mode', function () {
 });
 
 it('sets the mode on create and in Settings', function () {
-    $create = Livewire::actingAs($this->admin)->test(\App\Filament\Portal\Pages\SectionRotasPage::class, ['slug' => $this->section->slug])
+    $create = Livewire::actingAs($this->admin)->test(SectionRotasPage::class, ['slug' => $this->section->slug])
         ->callAction('newRota', ['name' => 'Choir', 'availability_mode' => 'unavailable_only'])
         ->assertHasNoActionErrors();
     $choir = Rota::query()->where('name', 'Choir')->firstOrFail();
     expect($choir->availability_mode)->toBe(AvailabilityMode::UnavailableOnly);
 
-    Livewire::actingAs($this->admin)->test(\App\Filament\Portal\Pages\RotaPage::class, ['slug' => $this->section->slug, 'rota' => $choir->id])
+    Livewire::actingAs($this->admin)->test(RotaPage::class, ['slug' => $this->section->slug, 'rota' => $choir->id])
         ->callAction('settings', ['availability_mode' => 'available_unavailable'])
         ->assertHasNoActionErrors();
     expect($choir->fresh()->availability_mode)->toBe(AvailabilityMode::AvailableUnavailable);
@@ -129,7 +152,7 @@ it('does not let a non-manager run the rota Settings action', function () {
     $member = User::factory()->create();
     Members::add($this->section, $member);
 
-    Livewire::actingAs($member)->test(\App\Filament\Portal\Pages\RotaPage::class, ['slug' => $this->section->slug, 'rota' => $this->rota->id])
+    Livewire::actingAs($member)->test(RotaPage::class, ['slug' => $this->section->slug, 'rota' => $this->rota->id])
         ->assertActionHidden('settings');
     expect($this->rota->fresh()->availability_mode)->toBe(AvailabilityMode::UnavailableOnly);
 });

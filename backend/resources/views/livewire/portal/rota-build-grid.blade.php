@@ -171,8 +171,9 @@
                                         @foreach ($candidate['tags'] as $tag)
                                             <span class="portal-build__chip">{{ $tag }}</span>
                                         @endforeach
-                                        <span @class(['portal-build__badge', 'is-yes' => $status === 'available', 'is-no' => $status === 'unavailable'])>
-                                            {{ $status === 'available' ? 'Available' : ($status === 'unavailable' ? '⚠ Unavailable' : 'No answer') }}
+                                        @php($assumed = $status === null && $rota->availability_mode === \App\Enums\AvailabilityMode::UnavailableOnly)
+                                        <span @class(['portal-build__badge', 'is-yes' => $status === 'available', 'is-no' => $status === 'unavailable']) @if ($assumed) title="Not set: counts as available" @endif>
+                                            {{ $status === 'available' ? 'Available' : ($status === 'unavailable' ? '⚠ Unavailable' : ($assumed ? 'Not set' : 'No answer')) }}
                                         </span>
                                         @if ($candidate['viaPublicLink'])
                                             <span class="portal-build__public" title="Given through the public link"><x-filament::icon icon="heroicon-m-link" class="portal-build__public-icon" /><span class="sr-only">Given through the public link</span></span>

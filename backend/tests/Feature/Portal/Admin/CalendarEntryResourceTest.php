@@ -9,6 +9,8 @@ use App\Filament\Resources\CalendarEntries\Pages\ListCalendarEntries;
 use App\Models\CalendarEntry;
 use App\Models\CalendarSeries;
 use App\Models\PortalSection;
+use App\Models\Rota;
+use App\Models\RotaDate;
 use App\Models\User;
 use App\Portal\PortalTime;
 use Filament\Facades\Filament;
@@ -71,4 +73,22 @@ it('shows the admin resource to super_admin', function () {
     $this->actingAs(User::factory()->create()->assignRole($role));
 
     $this->get(CalendarEntryResource::getUrl())->assertOk();
+});
+
+it('edit page warns about removed teams and removing one deletes its rota dates and notes', function () {
+    $music = PortalSection::factory()->create();
+    $media = PortalSection::factory()->create();
+    $entry = CalendarEntry::factory()->create(['date' => now()->addDays(3)->format('Y-m-d')]);
+    $entry->sections()->attach([$music->id, $media->id]);
+    $rota = Rota::factory()->create(['portal_section_id' => $media->id]);
+    RotaDate::create(['rota_id' => $rota->id, 'calendar_entry_id' => $entry->id]);
+    $this->actingAs(staff('Manage:CalendarEntry'));
+
+    Livewire::test(EditCalendarEntry::class, ['record' => $entry->getRouteKey()])
+        ->assertSee('Removing a team deletes its rota dates and notes on this entry.')
+        ->fillForm(['section_ids' => [$music->id]])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect(RotaDate::count())->toBe(0);
 });

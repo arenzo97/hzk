@@ -7,6 +7,7 @@ use App\Models\CalendarEntry;
 use App\Models\CalendarSeries;
 use App\Models\PortalSection;
 use App\Models\User;
+use App\Portal\Calendar\CalendarSeriesService;
 use App\Portal\PortalTime;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
@@ -95,7 +96,7 @@ it('creates a monthly-first-Sunday series', function () {
 it('edits this one entry of a series and detaches it', function () {
     $user = holder();
     $this->actingAs($user);
-    $series = app(\App\Portal\Calendar\CalendarSeriesService::class)->create($user, [
+    $series = app(CalendarSeriesService::class)->create($user, [
         'title' => 'Prayer', 'starts_on' => PortalTime::today()->format('Y-m-d'),
         'rule' => ['freq' => 'weekly', 'interval' => 1, 'weekday' => 3], 'section_ids' => [],
     ], null);
@@ -115,7 +116,7 @@ it('edits this one entry of a series and detaches it', function () {
 it('edit this and following splits the series', function () {
     $user = holder();
     $this->actingAs($user);
-    $series = app(\App\Portal\Calendar\CalendarSeriesService::class)->create($user, [
+    $series = app(CalendarSeriesService::class)->create($user, [
         'title' => 'Prayer', 'starts_on' => PortalTime::today()->format('Y-m-d'),
         'rule' => ['freq' => 'weekly', 'interval' => 1, 'weekday' => 3], 'section_ids' => [],
     ], null);
@@ -138,7 +139,7 @@ it('edit this and following splits the series', function () {
 it('deletes an entry and a series future entries', function () {
     $user = holder();
     $this->actingAs($user);
-    $series = app(\App\Portal\Calendar\CalendarSeriesService::class)->create($user, [
+    $series = app(CalendarSeriesService::class)->create($user, [
         'title' => 'Prayer', 'starts_on' => PortalTime::today()->format('Y-m-d'),
         'rule' => ['freq' => 'weekly', 'interval' => 1, 'weekday' => 3], 'section_ids' => [],
     ], null);
@@ -164,4 +165,43 @@ it('filters by team, type and from date', function () {
         ->filterTable('section', $this->music->id)->assertCanSeeTableRecords([$a])->assertCanNotSeeTableRecords([$b, $h])
         ->removeTableFilter('section')
         ->filterTable('type', 'holiday')->assertCanSeeTableRecords([$h])->assertCanNotSeeTableRecords([$a, $b]);
+});
+
+it('hides date and type for this and following, and keeps them for this one', function () {
+    $user = holder();
+    $this->actingAs($user);
+    $series = app(CalendarSeriesService::class)->create($user, [
+        'title' => 'Prayer', 'starts_on' => PortalTime::today()->format('Y-m-d'),
+        'rule' => ['freq' => 'weekly', 'interval' => 1, 'weekday' => 3], 'section_ids' => [],
+    ], null);
+    $from = $series->entries()->orderBy('date')->skip(1)->first();
+
+    Livewire::test(CalendarManager::class)
+        ->mountAction(TestAction::make('edit')->table($from))
+        ->assertFormFieldVisible('date')
+        ->assertFormFieldVisible('type')
+        ->fillForm(['scope' => 'following'])
+        ->assertFormFieldHidden('date')
+        ->assertFormFieldHidden('type')
+        ->assertFormFieldVisible('title');
+});
+
+it('warns in the edit form that removed teams lose their rota dates and notes', function () {
+    $this->actingAs(holder());
+    $entry = CalendarEntry::factory()->create(['date' => PortalTime::today()->addDays(3)->format('Y-m-d')]);
+    $entry->sections()->attach($this->music->id);
+
+    $page = Livewire::test(CalendarManager::class)->mountAction(TestAction::make('edit')->table($entry));
+    $help = function (string $name) use ($page): string {
+        $field = $page->instance()->{$page->instance()->getMountedActionSchemaName()}->getFlatFields()[$name];
+
+        return collect($field->getChildSchema($field::BELOW_CONTENT_SCHEMA_KEY)?->getComponents() ?? [])
+            ->map(fn ($text) => (string) $text->getContent())->implode(' ');
+    };
+
+    expect($help('section_ids'))->toBe('Removing a team deletes its rota dates and notes on this entry.');
+
+    $page->fillForm(['type' => 'holiday']);
+
+    expect($help('type'))->toContain("every team's rota dates and notes on this entry will be deleted");
 });

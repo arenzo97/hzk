@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Portal\Calendar\CalendarDirectory;
 use App\Portal\Calendar\CalendarEntries;
 use App\Portal\Calendar\CalendarModules;
+use App\Portal\Calendar\CalendarSeriesService;
 use App\Portal\PortalTime;
 use App\Portal\Sections\SectionDirectory;
 use Carbon\CarbonImmutable;
@@ -22,6 +23,7 @@ use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Field;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -154,6 +156,20 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
         $this->editingModuleId = null;
     }
 
+    /**
+     * Esc or a click outside the pop-up. Unlike the close button it keeps the pop-up open while a text is
+     * being edited (unsaved changes) or a nested dialog (an action, the editor's link dialog) is open.
+     * The view checks the same on the client first.
+     */
+    public function dismissEntry(): void
+    {
+        if ($this->editingModuleId !== null || $this->mountedActions !== []) {
+            return;
+        }
+
+        $this->closeEntry();
+    }
+
     public function editText(int $moduleId): void
     {
         $section = $this->section();
@@ -272,6 +288,126 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
             ->action(fn (array $data) => $this->createEntry($data, null));
     }
 
+    /** Edit for the owning team's Portal Admins (and calendar managers) on the open team entry. */
+    public function editTeamEntryAction(): Action
+    {
+        return Action::make('editTeamEntry')
+            ->label('Edit entry')
+            ->icon('heroicon-o-pencil-square')
+            ->color('gray')
+            ->size('sm')
+            ->modalHeading('Edit entry')
+            ->modalSubmitActionLabel('Save')
+            ->visible(fn (): bool => $this->manageableTeamEntry() !== null)
+            ->fillForm(function (): array {
+                $entry = $this->manageableTeamEntry();
+
+                return $entry === null ? [] : [
+                    'scope' => 'this',
+                    'date' => $entry->date->format('Y-m-d'),
+                    'title' => $entry->title,
+                    'starts_at' => app(CalendarEntries::class)->time($entry->starts_at),
+                    'ends_at' => app(CalendarEntries::class)->time($entry->ends_at),
+                    'venue' => $entry->venue,
+                ];
+            })
+            ->schema([
+                Radio::make('scope')->label('Apply to')
+                    ->options(['this' => 'This one', 'following' => 'This and following'])
+                    ->default('this')->required()->live()
+                    ->visible(fn (): bool => $this->manageableTeamEntry()?->calendar_series_id !== null),
+                DatePicker::make('date')->required()->native(false)->minDate(fn () => PortalTime::today()->format('Y-m-d'))
+                    ->hidden(fn (Get $get): bool => $get('scope') === 'following'),
+                ...$this->entryFields(),
+            ])
+            ->action(fn (array $data) => $this->updateTeamEntry($data));
+    }
+
+    public function deleteTeamEntryAction(): Action
+    {
+        return Action::make('deleteTeamEntry')
+            ->label('Delete entry')
+            ->icon('heroicon-o-trash')
+            ->color('danger')
+            ->size('sm')
+            ->visible(fn (): bool => $this->manageableTeamEntry() !== null)
+            ->requiresConfirmation()
+            ->modalHeading('Delete entry')
+            ->modalDescription('Deletes this entry from the calendar. Every team\'s rota dates on it (with availability and assignments) and notes on it are deleted too.')
+            ->action(fn () => $this->deleteTeamEntry());
+    }
+
+    /** @param  array<string, mixed>  $data */
+    public function updateTeamEntry(array $data): void
+    {
+        $entry = $this->ownedOpenEntry();
+        $fields = [
+            'title' => $data['title'] ?? null,
+            'starts_at' => $data['starts_at'] ?? null,
+            'ends_at' => $data['ends_at'] ?? null,
+            'venue' => $data['venue'] ?? null,
+        ];
+
+        try {
+            if (($data['scope'] ?? 'this') === 'following' && $entry->calendar_series_id !== null) {
+                app(CalendarSeriesService::class)->updateFollowing($this->user(), $entry, $fields);
+            } else {
+                app(CalendarEntries::class)->update($this->user(), $entry, $fields + [
+                    'date' => filled($data['date'] ?? null) ? CarbonImmutable::parse((string) $data['date'], PortalTime::timezone())->format('Y-m-d') : null,
+                ]);
+            }
+        } catch (InvalidArgumentException|AuthorizationException|ValidationException $e) {
+            $this->refuse($this->reason($e, 'You cannot change this entry.'));
+
+            return;
+        }
+
+        Notification::make()->success()->title('Entry saved')->send();
+    }
+
+    public function deleteTeamEntry(): void
+    {
+        $entry = $this->ownedOpenEntry();
+
+        try {
+            app(CalendarEntries::class)->delete($this->user(), $entry);
+        } catch (InvalidArgumentException|AuthorizationException $e) {
+            $this->refuse($this->reason($e, 'You cannot delete this entry.'));
+
+            return;
+        }
+
+        $this->closeEntry();
+        Notification::make()->success()->title('Entry deleted')->send();
+    }
+
+    /** The open entry, re-resolved; a 404 unless it is a team entry of this section. */
+    private function ownedOpenEntry(): CalendarEntry
+    {
+        abort_if($this->openEntryId === null, 404);
+        $section = $this->section();
+        $entry = $this->directory()->findEntry($this->user(), $section, $this->openEntryId);
+        abort_unless((int) $entry->owner_section_id === (int) $section->getKey(), 404);
+
+        return $entry;
+    }
+
+    /** The open entry when this user may edit or delete it here: a current team entry of this section. */
+    private function manageableTeamEntry(): ?CalendarEntry
+    {
+        if ($this->openEntryId === null) {
+            return null;
+        }
+
+        $section = $this->section();
+        $entry = $this->directory()->findEntry($this->user(), $section, $this->openEntryId);
+
+        return (int) $entry->owner_section_id === (int) $section->getKey()
+            && app(CalendarEntries::class)->canManageEntry($this->user(), $entry)
+            ? $entry
+            : null;
+    }
+
     /** @param  array<string, mixed>  $data */
     private function createEntry(array $data, ?PortalSection $owner): void
     {
@@ -289,7 +425,7 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
             ], $owner);
             Notification::make()->success()->title('Entry added')->send();
         } catch (InvalidArgumentException|AuthorizationException|ValidationException $e) {
-            $this->refuse($this->reason($e));
+            $this->refuse($this->reason($e, 'You cannot create this entry.'));
         }
     }
 
@@ -304,10 +440,10 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
         ];
     }
 
-    private function reason(Throwable $e): string
+    private function reason(Throwable $e, string $forbidden): string
     {
         return match (true) {
-            $e instanceof AuthorizationException => 'You cannot create this entry.',
+            $e instanceof AuthorizationException => $forbidden,
             $e instanceof ValidationException => (string) collect($e->errors())->flatten()->first(),
             default => $e->getMessage(),
         };

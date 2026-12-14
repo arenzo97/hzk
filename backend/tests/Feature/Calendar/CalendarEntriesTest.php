@@ -5,8 +5,12 @@ namespace Tests\Feature\Calendar\CalendarEntriesTest;
 use App\Enums\CalendarEntryType;
 use App\Enums\PortalRole;
 use App\Models\CalendarEntry;
+use App\Models\CalendarModule;
 use App\Models\CalendarSeries;
+use App\Models\CalendarText;
 use App\Models\PortalSection;
+use App\Models\Rota;
+use App\Models\RotaDate;
 use App\Models\User;
 use App\Portal\Calendar\CalendarEntries;
 use Carbon\CarbonImmutable;
@@ -47,7 +51,7 @@ function data(array $extra = []): array
     return array_merge(['type' => 'event', 'date' => '2026-03-01', 'starts_at' => '10:30', 'ends_at' => '12:00', 'title' => 'Rehearsal', 'venue' => 'Studio', 'section_ids' => []], $extra);
 }
 
-it('lets a Portal Admin create a team entry linked to their section', function () {
+it('links a Portal Admin\'s team entry to their own section only', function () {
     $section = PortalSection::factory()->create();
     $other = PortalSection::factory()->create();
     $admin = adminOf($section);
@@ -57,7 +61,59 @@ it('lets a Portal Admin create a team entry linked to their section', function (
     expect($entry->owner_section_id)->toBe($section->id)
         ->and($entry->isCentral())->toBeFalse()
         ->and($entry->created_by)->toBe($admin->id)
-        ->and($entry->sections()->pluck('portal_sections.id')->sort()->values()->all())->toBe([$section->id, $other->id]);
+        ->and($entry->sections()->pluck('portal_sections.id')->all())->toBe([$section->id]);
+
+    $updated = app(CalendarEntries::class)->update($admin, $entry, ['title' => 'Renamed', 'section_ids' => [$other->id]]);
+
+    expect($updated->title)->toBe('Renamed')
+        ->and($updated->sections->pluck('id')->all())->toBe([$section->id]);
+});
+
+it('lets a Manage:CalendarEntry holder link any teams to a team entry', function () {
+    $section = PortalSection::factory()->create();
+    $other = PortalSection::factory()->create();
+
+    $entry = app(CalendarEntries::class)->create(holder(), data(['section_ids' => [$other->id]]), $section);
+
+    expect($entry->sections()->pluck('portal_sections.id')->sort()->values()->all())->toBe([$section->id, $other->id]);
+});
+
+/** A rota date and a text note of $section on $entry. */
+function teamData(PortalSection $section, CalendarEntry $entry): array
+{
+    $rota = Rota::factory()->create(['portal_section_id' => $section->id]);
+    $date = RotaDate::create(['rota_id' => $rota->id, 'calendar_entry_id' => $entry->id]);
+    $module = CalendarModule::create(['portal_section_id' => $section->id, 'kind' => 'text', 'name' => 'Notes', 'sort' => 5]);
+    $text = CalendarText::create(['calendar_module_id' => $module->id, 'calendar_entry_id' => $entry->id, 'body' => '<p>x</p>']);
+
+    return [$date, $text];
+}
+
+it('removing a team in an edit deletes that team\'s rota dates and notes on the entry', function () {
+    $music = PortalSection::factory()->create();
+    $media = PortalSection::factory()->create();
+    $entry = app(CalendarEntries::class)->create(holder(), data(['section_ids' => [$music->id, $media->id]]), null);
+    [$musicDate, $musicText] = teamData($music, $entry);
+    [$mediaDate, $mediaText] = teamData($media, $entry);
+
+    app(CalendarEntries::class)->update(holder(), $entry, ['section_ids' => [$music->id]]);
+
+    expect(RotaDate::query()->whereKey($mediaDate->id)->exists())->toBeFalse()
+        ->and(CalendarText::query()->whereKey($mediaText->id)->exists())->toBeFalse()
+        ->and(RotaDate::query()->whereKey($musicDate->id)->exists())->toBeTrue()
+        ->and(CalendarText::query()->whereKey($musicText->id)->exists())->toBeTrue();
+});
+
+it('turning an event into a holiday deletes every team\'s rota dates and notes on it', function () {
+    $music = PortalSection::factory()->create();
+    $entry = app(CalendarEntries::class)->create(holder(), data(['section_ids' => [$music->id]]), null);
+    [$date, $text] = teamData($music, $entry);
+
+    app(CalendarEntries::class)->update(holder(), $entry, ['type' => 'holiday']);
+
+    expect(RotaDate::query()->whereKey($date->id)->exists())->toBeFalse()
+        ->and(CalendarText::query()->whereKey($text->id)->exists())->toBeFalse()
+        ->and($entry->sections()->count())->toBe(0);
 });
 
 it('refuses a Portal Admin creating for another section or a central entry', function () {
@@ -170,7 +226,7 @@ it('deletes an entry', function () {
 it('unlinks a section from an entry but never the owner', function () {
     $owner = PortalSection::factory()->create();
     $other = PortalSection::factory()->create();
-    $entry = app(CalendarEntries::class)->create(adminOf($owner), data(['section_ids' => [$other->id]]), $owner);
+    $entry = app(CalendarEntries::class)->create(holder(), data(['section_ids' => [$other->id]]), $owner);
     $service = app(CalendarEntries::class);
 
     $service->unlinkSection(holder(), $entry, $other);

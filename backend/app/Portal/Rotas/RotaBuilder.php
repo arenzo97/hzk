@@ -152,6 +152,7 @@ class RotaBuilder
     /**
      * Section members only. "Suggested" shares at least one tag with the role's suggested tags; both groups are
      * alphabetical, with no ranking by matches or availability. Without suggested tags everyone is in "others".
+     * Availability is the effective answer: null is Not set (in unavailable-only mode that means available).
      *
      * @return array{suggested: Collection<int, array{person: Person, tags: array<int, string>, availability: ?AvailabilityStatus, viaPublicLink: bool}>, others: Collection<int, array{person: Person, tags: array<int, string>, availability: ?AvailabilityStatus, viaPublicLink: bool}>}
      */
@@ -164,7 +165,7 @@ class RotaBuilder
             ->map(fn (Person $person): array => [
                 'person' => $person,
                 'tags' => array_values($person->pivot?->tags ?? []),
-                'availability' => $this->availabilityFor($rota, $answers->get($person->getKey())?->status),
+                'availability' => app(AvailabilityService::class)->effective($rota, $answers->get($person->getKey())?->status),
                 'viaPublicLink' => $answers->get($person->getKey())?->source === AvailabilityService::SOURCE_PUBLIC_LINK,
             ])
             ->sort(fn (array $a, array $b): int => [mb_strtolower($a['person']->name), $a['person']->getKey()]
@@ -174,14 +175,6 @@ class RotaBuilder
         [$suggested, $others] = $rows->partition(fn (array $row): bool => array_intersect($wanted, $row['tags']) !== []);
 
         return ['suggested' => $suggested->values(), 'others' => $others->values()];
-    }
-
-    /** Not set counts as available when the rota only asks who is unavailable. */
-    private function availabilityFor(Rota $rota, ?AvailabilityStatus $stored): ?AvailabilityStatus
-    {
-        $effective = app(AvailabilityService::class)->effective($rota, $stored);
-
-        return $effective === null && $rota->availability_mode === AvailabilityMode::UnavailableOnly ? AvailabilityStatus::Available : $effective;
     }
 
     public function setComplete(RotaDate $date, bool $complete): void

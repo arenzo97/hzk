@@ -13,9 +13,12 @@ use App\Portal\Calendar\CalendarSeriesService;
 use Filament\Actions\Action;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
+use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Radio;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Schemas\Components\Component;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Concerns\InteractsWithSchemas;
 use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -61,9 +64,9 @@ class CalendarManager extends Page implements HasActions, HasSchemas, HasTable
                     ->schema(fn (CalendarEntry $record): array => [
                         Radio::make('scope')->label('Apply to')
                             ->options(['this' => 'This one', 'following' => 'This and following'])
-                            ->default('this')->required()
+                            ->default('this')->required()->live()
                             ->visible($record->calendar_series_id !== null),
-                        ...CalendarEntryForm::components(false),
+                        ...$this->editComponents(),
                     ])
                     ->action(fn (CalendarEntry $record, array $data) => $this->guard(function () use ($record, $data): void {
                         if (($data['scope'] ?? 'this') === 'following' && $record->calendar_series_id !== null) {
@@ -95,6 +98,21 @@ class CalendarManager extends Page implements HasActions, HasSchemas, HasTable
                         Notification::make()->success()->title('Series deleted')->send();
                     })),
             ]);
+    }
+
+    /**
+     * The entry fields; Date and Type only apply to "This one", so they hide for "This and following".
+     *
+     * @return list<Component>
+     */
+    private function editComponents(): array
+    {
+        return array_map(
+            fn (Component $component): Component => $component instanceof Field && in_array($component->getName(), ['date', 'type'], true)
+                ? $component->hidden(fn (Get $get): bool => $get('scope') === 'following')
+                : $component,
+            CalendarEntryForm::components(false),
+        );
     }
 
     public function newEntryAction(): Action

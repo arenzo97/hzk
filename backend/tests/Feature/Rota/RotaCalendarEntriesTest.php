@@ -17,6 +17,7 @@ use App\Portal\Rotas\RotaCalendar;
 use App\Portal\Rotas\RotaPublisher;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use InvalidArgumentException;
 use Spatie\Permission\Models\Permission;
@@ -144,6 +145,30 @@ it('addSeries adds the series\' future entries once', function () {
     expect($calendar->addSeries($rota, $series))->toBe(2)
         ->and($rota->dates()->get()->map(fn ($d) => $d->date->format('Y-m-d'))->all())->toBe(['2026-02-15', '2026-03-01'])
         ->and($calendar->addSeries($rota, $series))->toBe(0);
+});
+
+it('addSeries survives a double submit that adds the same entry first', function () {
+    $section = PortalSection::factory()->create();
+    $rota = rotaIn($section);
+    $series = app(CalendarSeriesService::class)->create(holder(), [
+        'title' => 'Sunday Service',
+        'rule' => ['freq' => 'weekly', 'interval' => 1, 'weekday' => 7],
+        'starts_on' => '2026-02-15',
+        'until' => '2026-03-01',
+        'section_ids' => [$section->id],
+    ], null);
+    $first = $series->entries()->orderBy('date')->firstOrFail();
+    $raced = false;
+    // The other submit adds the first entry right after this one has read which entries are missing.
+    DB::listen(function ($query) use (&$raced, $rota, $first) {
+        if (! $raced && str_contains($query->sql, 'calendar_series_id')) {
+            $raced = true;
+            DB::table('rota_dates')->insert(['rota_id' => $rota->id, 'calendar_entry_id' => $first->id, 'created_at' => now(), 'updated_at' => now()]);
+        }
+    });
+
+    expect(app(RotaCalendar::class)->addSeries($rota, $series))->toBe(2)
+        ->and($rota->dates()->count())->toBe(3);
 });
 
 it('createTeamEntry creates an entry owned by and linked to the section', function () {

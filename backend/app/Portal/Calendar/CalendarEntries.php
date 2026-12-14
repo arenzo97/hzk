@@ -6,8 +6,10 @@ namespace App\Portal\Calendar;
 
 use App\Enums\CalendarEntryType;
 use App\Models\CalendarEntry;
+use App\Models\CalendarModule;
 use App\Models\CalendarText;
 use App\Models\PortalSection;
+use App\Models\Rota;
 use App\Models\RotaDate;
 use App\Models\User;
 use App\Portal\PortalTime;
@@ -85,7 +87,7 @@ class CalendarEntries
                 'created_by' => $by->getKey(),
             ]);
 
-            $entry->sections()->sync($this->sectionIds($type, $owner, $data['section_ids'] ?? []));
+            $entry->sections()->sync($this->sectionIds($by, $type, $owner, $data['section_ids'] ?? []));
 
             return $entry->load('sections');
         });
@@ -117,7 +119,7 @@ class CalendarEntries
             throw new InvalidArgumentException('Past entries can only be changed by calendar managers.');
         }
 
-        return DB::transaction(function () use ($entry, $merged, $type, $data) {
+        return DB::transaction(function () use ($by, $entry, $merged, $type, $data) {
             $entry->update([
                 'type' => $type,
                 'date' => $merged['date'],
@@ -129,9 +131,9 @@ class CalendarEntries
             ]);
 
             if ($type === CalendarEntryType::Holiday) {
-                $entry->sections()->sync([]);
-            } elseif (array_key_exists('section_ids', $data)) {
-                $entry->sections()->sync($this->sectionIds($type, $entry->ownerSection, $data['section_ids']));
+                $this->syncSections($entry, []);
+            } elseif (array_key_exists('section_ids', $data) && $this->holdsManage($by)) {
+                $this->syncSections($entry, $this->sectionIds($by, $type, $entry->ownerSection, $data['section_ids']));
             }
 
             return $entry->refresh()->load('sections');
@@ -158,16 +160,51 @@ class CalendarEntries
         }
 
         DB::transaction(function () use ($entry, $section) {
-            RotaDate::query()
-                ->where('calendar_entry_id', $entry->getKey())
-                ->whereIn('rota_id', $section->rotas()->select('rotas.id'))
-                ->delete();
-            CalendarText::query()
-                ->where('calendar_entry_id', $entry->getKey())
-                ->whereIn('calendar_module_id', $section->modules()->select('calendar_modules.id'))
-                ->delete();
+            $this->removeSectionData($entry, [$section->getKey()]);
             $entry->sections()->detach($section->getKey());
         });
+    }
+
+    /**
+     * Sets the entry's teams. Teams taken off lose their rota dates on the entry (with availability and
+     * assignments) and their text notes on it, as unlinkSection() does. Call inside a transaction.
+     *
+     * @param  list<int>  $sectionIds
+     */
+    public function syncSections(CalendarEntry $entry, array $sectionIds): void
+    {
+        $this->removeSectionData($entry, $this->removedSections($entry, $sectionIds));
+        $entry->sections()->sync($sectionIds);
+    }
+
+    /**
+     * The ids of teams that would be taken off the entry by setting its teams to $sectionIds.
+     *
+     * @param  array<int, int|string>  $sectionIds
+     * @return list<int>
+     */
+    public function removedSections(CalendarEntry $entry, array $sectionIds): array
+    {
+        $current = $entry->sections()->pluck('portal_sections.id')->map(fn ($id) => (int) $id)->all();
+
+        return array_values(array_diff($current, array_map('intval', $sectionIds)));
+    }
+
+    /** @param  list<int>  $sectionIds */
+    private function removeSectionData(CalendarEntry $entry, array $sectionIds): void
+    {
+        if ($sectionIds === []) {
+            return;
+        }
+
+        RotaDate::query()
+            ->where('calendar_entry_id', $entry->getKey())
+            ->whereIn('rota_id', Rota::query()->whereIn('portal_section_id', $sectionIds)->select('id'))
+            ->delete();
+        CalendarText::query()
+            ->where('calendar_entry_id', $entry->getKey())
+            ->whereIn('calendar_module_id', CalendarModule::query()->whereIn('portal_section_id', $sectionIds)->select('id'))
+            ->delete();
     }
 
     /** Throws AuthorizationException, or InvalidArgumentException when only the entry being past stops an admin. */
@@ -215,16 +252,19 @@ class CalendarEntries
     }
 
     /**
+     * The teams to link: the owner plus the requested ones. Only Manage:CalendarEntry holders link other
+     * teams; a Portal Admin's team entry is linked to their own section alone.
+     *
      * @param  array<int, int|string>  $requested
      * @return list<int>
      */
-    private function sectionIds(CalendarEntryType $type, ?PortalSection $owner, array $requested): array
+    public function sectionIds(User $by, CalendarEntryType $type, ?PortalSection $owner, array $requested): array
     {
         if ($type === CalendarEntryType::Holiday) {
             return [];
         }
 
-        $ids = collect($requested)->map(fn ($id) => (int) $id);
+        $ids = collect($this->holdsManage($by) ? $requested : [])->map(fn ($id) => (int) $id);
 
         if ($owner !== null) {
             $ids->push($owner->getKey());

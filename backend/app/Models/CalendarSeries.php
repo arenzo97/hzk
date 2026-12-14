@@ -16,7 +16,7 @@ class CalendarSeries extends Model
 
     protected $table = 'calendar_series';
 
-    protected $fillable = ['title', 'venue', 'starts_at', 'ends_at', 'rule', 'starts_on', 'until', 'owner_section_id', 'created_by'];
+    protected $fillable = ['title', 'venue', 'starts_at', 'ends_at', 'rule', 'starts_on', 'until', 'generated_until', 'owner_section_id', 'created_by'];
 
     protected function casts(): array
     {
@@ -24,6 +24,7 @@ class CalendarSeries extends Model
             'rule' => 'array',
             'starts_on' => 'date',
             'until' => 'date',
+            'generated_until' => 'date',
         ];
     }
 

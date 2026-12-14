@@ -95,7 +95,17 @@
 
     @if ($popup !== null)
         @teleport('body')
-        <div class="portal-build__modal portal-cal__modal" role="dialog" aria-modal="true" aria-label="{{ $popup['entry']->title }}" x-on:keydown.escape.window="$wire.closeEntry()" x-on:click.self="$wire.closeEntry()" x-trap.noscroll="true">
+        <div class="portal-build__modal portal-cal__modal" role="dialog" aria-modal="true" aria-label="{{ $popup['entry']->title }}" x-data="{
+                busy() {
+                    return $wire.editingModuleId !== null
+                        || ($wire.mountedActions ?? []).length > 0
+                        || document.querySelector('.fi-modal-open') !== null;
+                },
+                dismissUnlessBusy() {
+                    if (! this.busy()) $wire.dismissEntry();
+                },
+            }"
+            x-on:keydown.escape.window="dismissUnlessBusy()" x-on:click.self="dismissUnlessBusy()" x-trap.noscroll="true">
             <div class="portal-build__panel portal-cal__panel">
                 @include('filament.portal.partials.calendar-entry', ['entry' => $popup['entry'], 'blocks' => $popup['blocks']])
             </div>
