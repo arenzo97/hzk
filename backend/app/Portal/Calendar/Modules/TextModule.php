@@ -7,6 +7,7 @@ use App\Models\CalendarModule;
 use App\Models\CalendarText;
 use App\Portal\Calendar\CalendarHtml;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Collection;
 
 final class TextModule implements CalendarModuleType
 {
@@ -17,14 +18,24 @@ final class TextModule implements CalendarModuleType
 
     public function forEntry(CalendarModule $module, CalendarEntry $entry): ?array
     {
-        $body = CalendarText::query()
-            ->where('calendar_module_id', $module->getKey())
+        return $this->forEntryBatch(collect([$module]), $entry)[$module->getKey()];
+    }
+
+    public function forEntryBatch(Collection $modules, CalendarEntry $entry): array
+    {
+        $bodies = CalendarText::query()
+            ->whereIn('calendar_module_id', $modules->map(fn (CalendarModule $m) => $m->getKey())->all())
             ->where('calendar_entry_id', $entry->getKey())
-            ->value('body');
+            ->pluck('body', 'calendar_module_id');
 
-        $html = CalendarHtml::clean($body);
+        $result = [];
 
-        return $html === null ? null : ['html' => $html];
+        foreach ($modules as $module) {
+            $html = CalendarHtml::clean($bodies[$module->getKey()] ?? null);
+            $result[$module->getKey()] = $html === null ? null : ['html' => $html];
+        }
+
+        return $result;
     }
 
     public function render(CalendarModule $module, CalendarEntry $entry): ?View

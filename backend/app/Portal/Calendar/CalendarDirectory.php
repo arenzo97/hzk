@@ -62,14 +62,15 @@ class CalendarDirectory
         }
 
         $modules = CalendarModule::query()
-            ->with('section:id,name,sort')
+            ->with('section')
             ->whereIn('portal_section_id', $linked)
+            ->whereHas('section', fn ($q) => $q->where('is_active', true))
             ->where(fn ($q) => $q
                 ->where('portal_section_id', $section->getKey())
                 ->orWhereHas('sharedWith', fn ($s) => $s->whereKey($section->getKey())))
             ->get()
             ->sortBy(fn (CalendarModule $m): array => [
-                $m->portal_section_id === $section->getKey() ? 0 : 1,
+                (int) $m->portal_section_id === $section->getKey() ? 0 : 1,
                 $m->section->sort,
                 $m->section->getKey(),
                 $m->sort,
@@ -77,30 +78,34 @@ class CalendarDirectory
             ])
             ->values();
 
+        $data = [];
+
+        foreach ($modules->groupBy(fn (CalendarModule $m) => $m->kind->value) as $group) {
+            $data += ModuleTypes::for($group->first())->forEntryBatch($group, $entry);
+        }
+
         $result = [];
 
         foreach ($modules as $module) {
-            $data = ModuleTypes::for($module)->forEntry($module, $entry);
-
-            if ($data === null) {
+            if ($data[$module->getKey()] === null) {
                 continue;
             }
 
             $result[] = [
                 'module' => $module,
                 'team' => $module->section,
-                'own' => $module->portal_section_id === $section->getKey(),
-                'data' => $data,
+                'own' => (int) $module->portal_section_id === $section->getKey(),
+                'data' => $data[$module->getKey()],
             ];
         }
 
         return $result;
     }
 
-    /** Section visibility as the portal has it, or whoever holds Manage calendar (which grants portal access). */
+    /** Section visibility exactly as SectionDirectory::findForUser has it. */
     private function assertCanView(User $viewer, PortalSection $section): void
     {
-        if ($viewer->cannot('viewInPortal', $section) && $viewer->cannot('Manage:CalendarEntry')) {
+        if ($viewer->cannot('viewInPortal', $section)) {
             throw new NotFoundHttpException;
         }
     }

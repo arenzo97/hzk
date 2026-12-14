@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Portal\Sections;
 
-use App\Models\Page;
 use App\Enums\PageTypesEnum;
 use App\Integrations\Facebook\FacebookPosts;
 use App\Models\FacebookPage;
+use App\Models\Page;
 use App\Models\PortalSection;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;

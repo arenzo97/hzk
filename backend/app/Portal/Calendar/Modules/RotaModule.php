@@ -7,6 +7,7 @@ use App\Models\CalendarEntry;
 use App\Models\CalendarModule;
 use App\Models\RotaPublishedAssignment;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Collection;
 
 /** Reads the published snapshot only, so drafts never reach the calendar. */
 final class RotaModule implements CalendarModuleType
@@ -18,19 +19,33 @@ final class RotaModule implements CalendarModuleType
 
     public function forEntry(CalendarModule $module, CalendarEntry $entry): ?array
     {
-        $assignments = RotaPublishedAssignment::query()
+        return $this->forEntryBatch(collect([$module]), $entry)[$module->getKey()];
+    }
+
+    public function forEntryBatch(Collection $modules, CalendarEntry $entry): array
+    {
+        $bySection = RotaPublishedAssignment::query()
             ->where('calendar_entry_id', $entry->getKey())
             ->whereHas('rota', fn ($q) => $q
-                ->where('portal_section_id', $module->portal_section_id)
+                ->whereIn('portal_section_id', $modules->map(fn (CalendarModule $m) => $m->portal_section_id)->all())
                 ->where('status', RotaStatus::Published->value))
-            ->with(['rota:id,name', 'person:id,first_name,last_name'])
+            ->with(['rota:id,name,portal_section_id', 'person:id,first_name,last_name'])
             ->orderBy('rota_id')->orderBy('role_sort')->orderBy('id')
-            ->get();
+            ->get()
+            ->groupBy(fn ($a): int => (int) $a->rota->portal_section_id);
 
-        if ($assignments->isEmpty()) {
-            return null;
+        $result = [];
+
+        foreach ($modules as $module) {
+            $assignments = $bySection->get((int) $module->portal_section_id);
+            $result[$module->getKey()] = $assignments === null || $assignments->isEmpty() ? null : $this->shape($assignments);
         }
 
+        return $result;
+    }
+
+    private function shape(Collection $assignments): array
+    {
         $rotas = $assignments->groupBy('rota_id')->map(fn ($inRota): array => [
             'name' => (string) $inRota->first()->rota->name,
             'roles' => $inRota->groupBy(fn ($a): string => $a->role_sort.'|'.$a->role_name)->map(fn ($inRole): array => [

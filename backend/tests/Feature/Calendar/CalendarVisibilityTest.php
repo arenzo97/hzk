@@ -5,12 +5,17 @@ namespace Tests\Feature\Calendar\CalendarVisibilityTest;
 use App\Models\CalendarEntry;
 use App\Models\CalendarModule;
 use App\Models\CalendarText;
+use App\Models\Person;
 use App\Models\PortalSection;
 use App\Models\Rota;
+use App\Models\RotaAssignment;
+use App\Models\RotaDate;
 use App\Models\RotaPublishedAssignment;
+use App\Models\RotaRole;
 use App\Models\User;
 use App\Portal\Calendar\CalendarDirectory;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Permission;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\Members;
@@ -62,6 +67,7 @@ it('members see entries linked to their section and holidays only', function () 
     $mine = vEntry([$this->music], ['title' => 'Mine', 'date' => '2026-03-08', 'starts_at' => '10:00']);
     $earlier = vEntry([$this->music], ['title' => 'Earlier', 'date' => '2026-03-08', 'starts_at' => '09:00']);
     vEntry([$this->media], ['title' => 'Theirs']);
+    // Music's auto-created Rota module has no published rows, so it is skipped.
     $holiday = CalendarEntry::factory()->holiday()->create(['title' => 'Bank', 'date' => '2026-03-02']);
     CalendarEntry::factory()->create(['title' => 'Unlinked', 'date' => '2026-03-03']);
     vEntry([$this->music], ['title' => 'Out of range', 'date' => '2027-03-01']);
@@ -113,7 +119,7 @@ it('does not show a shared module on an entry Media is not linked to', function 
 
 it('does not show a module shared with Media when the other team is not linked to the entry', function () {
     $entry = vEntry([$this->media]);
-    $module = vText($this->music, $entry, 'Stale', '<p>m</p>', [$this->media]);
+    vText($this->music, $entry, 'Stale', '<p>m</p>', [$this->media]);
 
     expect($this->dir->modulesFor(vMember($this->media), $this->media, $entry))->toBe([]);
 });
@@ -148,15 +154,57 @@ it('lets ViewAll see the section view', function () {
         ->and(vNames($this->dir->modulesFor($viewer, $this->music, $entry)))->toBe(['Music notes']);
 });
 
-it('shows a Manage calendar holder who is not a member no module content', function () {
+it('404s a Manage calendar holder who is not a member of the section', function () {
+    $entry = vEntry([$this->music]);
+    $viewer = vMember($this->media);
+    $viewer->givePermissionTo(Permission::findOrCreate('Manage:CalendarEntry', 'web'));
+
+    [$from, $to] = vRange();
+    expect(fn () => $this->dir->entriesFor($viewer, $this->music, $from, $to))->toThrow(NotFoundHttpException::class)
+        ->and(fn () => $this->dir->modulesFor($viewer, $this->music, $entry))->toThrow(NotFoundHttpException::class);
+});
+
+it('shows a viewer who can see the section but is not a member entry details and no module content', function () {
     $entry = vEntry([$this->music]);
     vText($this->music, $entry, 'Music notes', '<p>m</p>');
     $viewer = User::factory()->create();
-    $viewer->givePermissionTo(Permission::findOrCreate('Manage:CalendarEntry', 'web'));
+    $viewer->givePermissionTo(Permission::findOrCreate('ManageAllMembers:PortalSection', 'web'));
 
     [$from, $to] = vRange();
     expect($this->dir->entriesFor($viewer, $this->music, $from, $to))->toHaveCount(1)
         ->and($this->dir->modulesFor($viewer, $this->music, $entry))->toBe([]);
+});
+
+it('hides modules shared from a section that is now inactive', function () {
+    $entry = vEntry([$this->music, $this->media]);
+    vText($this->music, $entry, 'Music shared', '<p>m</p>', [$this->media]);
+    $this->music->update(['is_active' => false]);
+
+    expect($this->dir->modulesFor(vMember($this->media), $this->media, $entry))->toBe([]);
+});
+
+it('runs a fixed number of queries however many modules there are', function () {
+    $entry = vEntry([$this->music, $this->media]);
+    $user = vMember($this->music);
+    $count = function () use ($entry, $user): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->dir->modulesFor($user, $this->music, $entry);
+        DB::disableQueryLog();
+
+        return count(DB::getQueryLog());
+    };
+
+    vText($this->music, $entry, 'T1', '<p>1</p>');
+    vText($this->media, $entry, 'S1', '<p>s</p>', [$this->music]);
+    $count();
+    $few = $count();
+    foreach (range(2, 5) as $i) {
+        vText($this->music, $entry, "T$i", "<p>$i</p>");
+        vText($this->media, $entry, "S$i", '<p>s</p>', [$this->music]);
+    }
+
+    expect($count())->toBe($few);
 });
 
 it('404s on a tampered entry id from another section', function () {
@@ -170,6 +218,7 @@ it('404s on a tampered entry id from another section', function () {
 });
 
 it('returns nothing for holidays and skips modules with nothing to show', function () {
+    // Music's auto-created Rota module has no published rows, so it is skipped.
     $holiday = CalendarEntry::factory()->holiday()->create(['date' => '2026-03-02']);
     $user = vMember($this->music);
     expect($this->dir->modulesFor($user, $this->music, $holiday))->toBe([]);
@@ -194,4 +243,20 @@ it('does not show unpublished rota changes', function () {
 
     expect($modules)->toHaveCount(1)
         ->and(json_encode($modules[0]['data']))->toContain('Visible Vic')->not->toContain('Hidden Hal');
+});
+
+it('does not show draft changes made to a published rota after publishing', function () {
+    $entry = vEntry([$this->music]);
+    $rota = Rota::factory()->published()->create(['portal_section_id' => $this->music->id, 'name' => 'Sunday']);
+    RotaPublishedAssignment::create([
+        'rota_id' => $rota->id, 'calendar_entry_id' => $entry->id, 'date' => '2026-03-01', 'label' => 'x',
+        'role_name' => 'Vocals', 'role_sort' => 1, 'person_name' => 'Published Pat',
+    ]);
+    $date = RotaDate::create(['rota_id' => $rota->id, 'calendar_entry_id' => $entry->id]);
+    $role = RotaRole::create(['rota_id' => $rota->id, 'name' => 'Vocals', 'sort' => 1]);
+    RotaAssignment::create(['rota_date_id' => $date->id, 'person_id' => Person::create(['first_name' => 'Draft', 'last_name' => 'Dan'])->id, 'rota_role_id' => $role->id]);
+
+    $modules = $this->dir->modulesFor(vMember($this->music), $this->music, $entry);
+
+    expect(json_encode($modules[0]['data']))->toContain('Published Pat')->not->toContain('Dan');
 });
