@@ -131,11 +131,7 @@ rota_published_assignments person_id instead of user_id, + note?, + calendar_ent
   - **Add without an account**: name, plus optional email and phone. Creates a person only.
 - A non-account person can be **invited later**. The invite creates a user and links it to the same person, so history is kept. A person whose email matches an existing user is linked rather than duplicated. *(My call.)*
 - Portal Admin rights, the "pending user" rule and last-admin protection need an account. Only people with a linked user can be Portal Admins. *(My call.)*
-- **Emails:**
-  - Rota emails (published, changed, withdrawn) go to anyone with an email, account or not.
-  - For non-account people, links point to the rota's public link when it's on, and otherwise there's no link.
-  - The availability-request email goes to non-account people only when the public link is on.
-  - The bell is for account holders only. *(My call.)*
+- **Notifications (owner, revised 2026-12-14):** people **without an account get no notifications**: no emails and no bell. They aren't on the platform, so they see their rota through the public rota link. Account holders are notified as before: the bell plus the existing rota emails.
 - `RotaCleanup::memberLeft` and member removal work on people.
 - A person is only deleted when they're in no section and have no account. Past published rows keep their name. *(My call.)*
 
@@ -286,7 +282,7 @@ Mon 26               Bank holiday                 (holiday)
 - Rota refactor: the existing rota tests pass after being adapted to entries; moving an entry shows up in Publish changes; deleting an entry is reported on the next publish; two entries on one day in one rota.
 - Series: weekly and monthly-nth generation, the 12-month horizon and top-up, this-one versus this-and-following, and deletion.
 - Text: sanitising, allowed links, auto-linking, escaping.
-- People: add without an account, invite later keeps history, email match links rather than duplicates, non-account people in pickers and on the calendar, emails to non-account people with an email, only account holders can be Portal Admins.
+- People: add without an account, invite later keeps history, email match links rather than duplicates, non-account people in pickers and on the calendar, non-account people are never notified, only account holders can be Portal Admins.
 - Assignment notes: set and edit in the grid, shown escaped everywhere the rota is shown, and a note change emails only that person on Publish changes.
 - Availability mode: unavailable-only shows two choices, Not set counts as available in the picker and stats, and switching mode keeps the data.
 - Public rota: the picker lists non-account people only; availability saves with `source = public_link`; the published view only; a revoked token 404s; no account holders, emails or phones leak; rate limit.

@@ -503,7 +503,7 @@ The rota migrations are **edited in place** because nothing has shipped yet (own
   - `…100010_create_rota_availabilities_table.php`: add `source` (string, default `portal`).
   - `app/Portal/Shares/PublicShares.php`: add a `string $kind = 'view'` parameter to `activeFor`, `create` and `regenerate`. `resolve(string $token, string $kind = 'view')`.
   - `app/Portal/Rotas/RotaAvailability.php`: `set(..., string $source = 'portal')`.
-  - `app/Portal/Rotas/RotaPublisher.php`: the availability request emails account-less people with an email when a `public_rota` share is active, using the public link. For account-less people, the published, changed and withdrawn emails link to the public rota link if one is active, and otherwise carry no link.
+  - `app/Portal/Rotas/RotaPublisher.php`: unchanged for notifications. Account-less people are never notified (owner, revised): Portal Admins share the public link themselves.
   - `app/Filament/Portal/Pages/RotaPage.php`: "⋯" menu actions **Make public** / **Copy public link** / **Turn off public link**.
   - `app/Livewire/Portal/RotaBuildGrid.php` and its view: a small marker on public-link availability.
   - `app/Providers/Filament/PortalPanelProvider.php`: route `r/{token}`, with `throttle:60,1`.
@@ -530,7 +530,7 @@ The rota migrations are **edited in place** because nothing has shipped yet (own
   - `a revisit starts at the picker`.
   - `the view share and the public rota link are revoked independently`.
   - `the builder marks public-link availability`.
-  - `availability request emails account-less people with an email when public`.
+  - `account-less people are never notified, even when the rota is public`.
   - `the route is throttled`.
 - [ ] **Step 2:** Run `… test tests/Feature/Rota/PublicRotaTest.php`. Expect FAIL.
 - [ ] **Step 3:** Implement.
