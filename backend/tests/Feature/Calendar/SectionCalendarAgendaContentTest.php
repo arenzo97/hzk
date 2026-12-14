@@ -200,3 +200,65 @@ it('clicking an entry card still opens the pop-up', function () {
         ->call('openEntry', $sunday->id)
         ->assertSet('openEntryId', $sunday->id);
 });
+
+it('month view chips show venue, the viewer\'s roles and a text preview', function () {
+    $member = aMember($this->music);
+    $sunday = aEntry([$this->music, $this->media], ['date' => $this->today->format('Y-m-d'), 'starts_at' => '10:30', 'title' => 'Sunday Service', 'venue' => 'Main hall']);
+    $rota = Rota::factory()->published()->create(['portal_section_id' => $this->music->id]);
+    aAssign($rota, $sunday, 'Bass', 1, $member->person->name, null, $member->person);
+    aAssign($rota, $sunday, 'Vocals', 2, 'Jane Doe');
+    aWrite(aText($this->music, 'Setlist'), $sunday, '<p><strong>Revival</strong> – original key</p><p>'.str_repeat('More songs ', 20).'</p>');
+    aWrite(aText($this->media, 'Media private'), $sunday, '<p>Secret plan</p>');
+
+    $html = agenda($member, $this->music)->set('view', 'month')->html();
+
+    expect($html)->toContain('portal-month__venue')
+        ->toContain('Main hall')
+        ->toContain('You: Bass')
+        ->toContain('Revival – original key')
+        ->not->toContain('<strong>Revival')
+        ->not->toContain('Secret plan')
+        ->not->toContain('Jane Doe')
+        ->not->toContain('portal-cal__badge')
+        ->toContain('wire:click="openEntry('.$sunday->id.')"');
+});
+
+it('month view shows several roles with notes', function () {
+    $member = aMember($this->music);
+    $sunday = aEntry([$this->music], ['date' => $this->today->format('Y-m-d'), 'title' => 'Sunday Service']);
+    $rota = Rota::factory()->published()->create(['portal_section_id' => $this->music->id]);
+    aAssign($rota, $sunday, 'Bass', 1, $member->person->name, null, $member->person);
+    aAssign($rota, $sunday, 'Vocals', 2, $member->person->name, 'harmony', $member->person);
+
+    agenda($member, $this->music)->set('view', 'month')->assertSee('You: Bass, Vocals (harmony)');
+});
+
+it('month view query count does not grow with entries', function () {
+    $member = aMember($this->music);
+    $rota = Rota::factory()->published()->create(['portal_section_id' => $this->music->id]);
+    $setlist = aText($this->music, 'Setlist');
+    $first = $this->today->startOfMonth();
+    $make = function (int $from, int $to) use ($rota, $setlist, $member, $first): void {
+        foreach (range($from, $to) as $i) {
+            $entry = aEntry([$this->music], ['date' => $first->addDays($i % 28)->format('Y-m-d'), 'title' => "Event $i"]);
+            aWrite($setlist, $entry, "<p>Song $i</p>");
+            aAssign($rota, $entry, 'Bass', 1, $member->person->name, null, $member->person);
+        }
+    };
+    $component = agenda($member, $this->music)->set('view', 'month');
+    $count = function () use ($component): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $component->call('$refresh');
+        DB::disableQueryLog();
+
+        return count(DB::getQueryLog());
+    };
+
+    $make(1, 3);
+    $count();
+    $few = $count();
+    $make(4, 12);
+
+    expect($count())->toBe($few);
+});

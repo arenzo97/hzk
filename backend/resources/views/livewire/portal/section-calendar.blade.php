@@ -69,7 +69,7 @@
                     <div class="portal-month__dow">{{ $name }}</div>
                 @endforeach
 
-                @foreach ($weeks as $week)
+                @foreach ($grid['weeks'] as $week)
                     @foreach ($week as $day)
                         <div @class([
                             'portal-month__day',
@@ -81,10 +81,16 @@
                                 <span class="portal-month__number">{{ $day['date']->day }}</span>
                                 @foreach ($day['entries'] as $entry)
                                     @php($time = $entry->starts_at ? substr((string) $entry->starts_at, 0, 5) : null)
+                                    @php($chip = $grid['chips'][$entry->id] ?? ['you' => null, 'preview' => null])
                                     <button type="button" wire:key="chip-{{ $entry->id }}" wire:click="openEntry({{ $entry->id }})"
-                                        @class(['portal-month__chip', 'is-on' => $entry->type !== \App\Enums\CalendarEntryType::Holiday])>
-                                        @if ($time)<span class="portal-month__time">{{ $time }}</span>@endif
-                                        <span class="portal-month__label">{{ $entry->title }}</span>
+                                        @class(['portal-month__chip', 'portal-month__chip--detail', 'is-on' => $entry->type !== \App\Enums\CalendarEntryType::Holiday])>
+                                        <span class="portal-month__head">
+                                            @if ($time)<span class="portal-month__time">{{ $time }}</span>@endif
+                                            <span class="portal-month__label">{{ $entry->title }}</span>
+                                        </span>
+                                        @if (filled($entry->venue))<span class="portal-month__venue">{{ $entry->venue }}</span>@endif
+                                        @if ($chip['you'])<span class="portal-month__you">{{ $chip['you'] }}</span>@endif
+                                        @if ($chip['preview'])<span class="portal-month__preview">{{ $chip['preview'] }}</span>@endif
                                     </button>
                                 @endforeach
                             </div>

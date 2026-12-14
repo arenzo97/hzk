@@ -536,6 +536,12 @@
 .dark .portal-cal__row:hover { background: rgb(255 255 255 / 0.05); }
 .dark .portal-cal__badge { background: rgb(255 255 255 / 0.12); }
 .dark .portal-cal__me { background: rgb(250 204 21 / 0.3); }
+.portal-month__chip--detail { display: grid; gap: 0.05rem; min-width: 0; }
+.portal-month__chip--detail > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.portal-month__chip--detail .portal-month__head { display: flex; gap: 0.25rem; }
+.portal-month__chip--detail .portal-month__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.portal-month__venue, .portal-month__preview { font-weight: 400; opacity: 0.75; }
+.portal-month__you { font-weight: 600; }
 @media (max-width: 640px) {
     .portal-cal__row { grid-template-columns: 3.5rem minmax(0, 1fr); gap: 0.15rem 0.6rem; }
     .portal-cal__date { grid-row: span 2; align-self: start; }
@@ -545,6 +551,7 @@
     .portal-cal__inline .calendar-module { grid-template-columns: minmax(0, 1fr); }
     .portal-cal__inline .calendar-module h4 { grid-row: auto; }
     .portal-cal__inline .calendar-module > :not(h4) { grid-column: 1; }
+    .portal-month__chip--detail .portal-month__venue, .portal-month__chip--detail .portal-month__preview { display: none; }
     .portal-cal__tools { margin-left: 0; }
 }
 

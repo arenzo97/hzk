@@ -36,6 +36,7 @@ use Filament\Schemas\Schema;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Livewire\Attributes\Locked;
@@ -498,16 +499,25 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
             ->values()->all();
     }
 
-    /** @return list<list<array{date: CarbonImmutable, inMonth: bool, isToday: bool, isPast: bool, entries: Collection<int, CalendarEntry>}>> */
-    private function weeks(PortalSection $section): array
+    /**
+     * The month grid, with a one-line summary per entry chip from the same batched module content as the agenda.
+     *
+     * @return array{weeks: list<list<array{date: CarbonImmutable, inMonth: bool, isToday: bool, isPast: bool, entries: Collection<int, CalendarEntry>}>>, chips: array<int, array{you: ?string, preview: ?string}>}
+     */
+    private function monthGrid(PortalSection $section): array
     {
         $first = CarbonImmutable::create($this->year, $this->month, 1, 0, 0, 0, PortalTime::timezone());
         $start = $first->startOfWeek(CarbonInterface::MONDAY);
         $end = $first->endOfMonth()->startOfDay()->endOfWeek(CarbonInterface::SUNDAY)->startOfDay();
         $today = PortalTime::today()->format('Y-m-d');
 
-        $byDay = $this->directory()->entriesFor($this->user(), $section, $start, $end)
-            ->groupBy(fn (CalendarEntry $e): string => $e->date->format('Y-m-d'));
+        $entries = $this->directory()->entriesFor($this->user(), $section, $start, $end);
+        $byDay = $entries->groupBy(fn (CalendarEntry $e): string => $e->date->format('Y-m-d'));
+        $me = $this->user()->person_id === null ? null : (int) $this->user()->person_id;
+        $chips = array_map(
+            fn (array $blocks): array => self::chip(self::agendaOrder($blocks), $me),
+            $this->directory()->modulesForEntries($this->user(), $section, $entries),
+        );
 
         $weeks = [];
         $week = [];
@@ -528,7 +538,43 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
             }
         }
 
-        return $weeks;
+        return ['weeks' => $weeks, 'chips' => $chips];
+    }
+
+    /**
+     * "Bass, Vocals (harmony)" for the viewer's published roles, and a plain-text line from the first text module.
+     *
+     * @param  list<array{module: CalendarModule, team: PortalSection, own: bool, data: array}>  $blocks
+     * @return array{you: ?string, preview: ?string}
+     */
+    private static function chip(array $blocks, ?int $me): array
+    {
+        $roles = [];
+        $preview = null;
+
+        foreach ($blocks as $block) {
+            if ($block['module']->kind === CalendarModuleKind::Rota && $me !== null) {
+                foreach ($block['data']['rotas'] as $rota) {
+                    foreach ($rota['roles'] as $role) {
+                        foreach ($role['people'] as $person) {
+                            if (($person['person_id'] ?? null) === $me) {
+                                $roles[] = $role['name'].(filled($person['note'] ?? null) ? ' ('.$person['note'].')' : '');
+                            }
+                        }
+                    }
+                }
+            }
+
+            if ($preview === null && $block['module']->kind === CalendarModuleKind::Text) {
+                $text = html_entity_decode(strip_tags((string) preg_replace('/<(br|\/p|\/li)\b[^>]*>/i', ' ', $block['data']['html'])), ENT_QUOTES | ENT_HTML5);
+                $text = trim((string) preg_replace('/\s+/u', ' ', $text));
+                $preview = $text === '' ? null : Str::limit($text, 60);
+            }
+        }
+
+        $roles = array_values(array_unique($roles));
+
+        return ['you' => $roles === [] ? null : 'You: '.implode(', ', $roles), 'preview' => $preview];
     }
 
     /** @return array{entry: CalendarEntry, blocks: list<array{module: CalendarModule, team: PortalSection, own: bool, data: ?array, editable: bool}>}|null */
@@ -584,7 +630,7 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
 
         return view('livewire.portal.section-calendar', [
             'agenda' => $this->view === 'agenda' ? $this->agenda($section) : null,
-            'weeks' => $this->view === 'month' ? $this->weeks($section) : null,
+            'grid' => $this->view === 'month' ? $this->monthGrid($section) : null,
             'monthLabel' => CarbonImmutable::create($this->year, $this->month, 1)->format('F Y'),
             'popup' => $this->popup($section),
             'me' => $this->user()->person_id === null ? null : (int) $this->user()->person_id,
