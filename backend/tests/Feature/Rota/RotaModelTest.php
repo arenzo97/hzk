@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Portal\PortalTime;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
+use Tests\Support\Members;
 
 it('resolves the relations', function () {
     $section = PortalSection::factory()->create();
@@ -92,14 +93,14 @@ it('enforces one availability answer per date and user', function () {
 it('round-trips membership tags as an array', function () {
     $section = PortalSection::factory()->create();
     $user = User::factory()->create();
-    $section->members()->attach($user, ['role' => PortalRole::Member->value, 'tags' => ['band', 'tech']]);
+    Members::add($section, $user, PortalRole::Member, ['band', 'tech']);
 
     expect($section->members()->first()->pivot->tags)->toBe(['band', 'tech']);
 
     $other = User::factory()->create();
-    $section->members()->attach($other, ['role' => PortalRole::Member->value]);
+    Members::add($section, $other);
 
-    expect($section->members()->whereKey($other->id)->first()->pivot->tags)->toBe([]);
+    expect($section->members()->whereKey($other->person_id)->first()->pivot->tags)->toBe([]);
 });
 
 it('computes today in the portal timezone', function () {

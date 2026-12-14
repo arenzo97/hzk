@@ -156,7 +156,7 @@
             </x-filament::section>
         @endif
 
-        @if ($this->section()->members()->whereKey(auth()->id())->exists())
+        @if ($this->section()->memberUsers()->whereKey(auth()->id())->exists())
             <x-filament::section :heading="$manager ? 'Your availability' : 'Give your availability'">
                 @livewire(\App\Livewire\Portal\RotaMonthGrid::class, ['rotaId' => $rota->getKey(), 'mode' => 'availability'], key('grid-availability-'.$rota->getKey()))
             </x-filament::section>

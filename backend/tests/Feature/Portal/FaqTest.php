@@ -13,11 +13,12 @@ use Filament\Facades\Filament;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Tests\Support\Members;
 
 function faqMember(): User
 {
     $user = User::factory()->create();
-    $user->portalSections()->attach(PortalSection::factory()->create(), ['role' => 'member']);
+    Members::add(PortalSection::factory()->create(), $user);
 
     return $user;
 }

@@ -45,7 +45,7 @@ class Tags
      */
     public static function suggestionsFor(PortalSection $section): array
     {
-        $member = DB::table('portal_section_user')->where('portal_section_id', $section->getKey())->pluck('tags');
+        $member = DB::table('portal_section_person')->where('portal_section_id', $section->getKey())->pluck('tags');
         $roles = RotaRole::query()->whereHas('rota', fn ($q) => $q->where('portal_section_id', $section->getKey()))->pluck('suggested_tags');
 
         $all = [];

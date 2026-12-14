@@ -139,7 +139,7 @@ class RotaBuildGrid extends Component
         try {
             $date = $rota->dates()->whereKey($dateId)->first() ?? abort(404);
             $role = $roleId ? $this->role($rota, $roleId) : null;
-            $user = $rota->section->members()->whereKey($userId)->first()
+            $user = $rota->section->memberUsers()->whereKey($userId)->first()
                 ?? throw new InvalidArgumentException('Only members of the section can be assigned.');
 
             app(RotaBuilder::class)->assign($date, $user, $role);

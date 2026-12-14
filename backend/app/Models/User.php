@@ -9,6 +9,7 @@ use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -77,11 +78,18 @@ class User extends Authenticatable implements FilamentUser
         return $this->hasMany(SocialiteUser::class);
     }
 
+    /** Who this account serves as in sections; created on demand (People::forUser). */
+    public function person(): BelongsTo
+    {
+        return $this->belongsTo(Person::class);
+    }
+
+    /** Memberships belong to the person, so this goes through person_id. */
     public function portalSections(): BelongsToMany
     {
-        return $this->belongsToMany(PortalSection::class, 'portal_section_user')
+        return $this->belongsToMany(PortalSection::class, 'portal_section_person', 'person_id', 'portal_section_id', 'person_id')
             ->using(PortalMembership::class)
-            ->withPivot('role', 'invited_by')
+            ->withPivot('role', 'tags', 'invited_by')
             ->withTimestamps();
     }
 

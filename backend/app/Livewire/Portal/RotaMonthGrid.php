@@ -244,7 +244,7 @@ class RotaMonthGrid extends Component implements HasActions, HasSchemas
             'answers' => $answers,
             'manager' => $this->canManage(),
             'canAnswer' => $this->mode === 'availability' && $rota->availability_open
-                && $rota->section->members()->whereKey($this->user()->getKey())->exists(),
+                && $rota->section->memberUsers()->whereKey($this->user()->getKey())->exists(),
         ]);
     }
 }

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Filament\Support;
 
 use App\Enums\PortalRole;
+use App\Models\Person;
 use App\Models\PortalSection;
-use App\Models\User;
 use App\Portal\Sections\InviteResult;
 use App\Portal\Sections\SectionMembers;
 use App\Portal\Tags;
@@ -59,13 +59,13 @@ class SectionMemberFields
                 ->label('Role')
                 ->formatStateUsing(fn ($state): string => self::roleOptions()[$state instanceof PortalRole ? $state->value : $state] ?? (string) $state),
             TextColumn::make('status')
-                ->state(fn (User $record): string => $members->isPending($record) ? 'Invited' : 'Active')
+                ->state(fn (Person $record): string => $members->isPendingMember($record) ? 'Invited' : 'Active')
                 ->badge()
                 ->color(fn (string $state): string => $state === 'Invited' ? 'warning' : 'success'),
             TextColumn::make('pivot.tags')
                 ->label('Tags')
                 ->badge()
-                ->state(fn (User $record): array => $record->pivot?->tags ?? []),
+                ->state(fn (Person $record): array => $record->pivot?->tags ?? []),
             TextColumn::make('pivot.created_at')
                 ->label('Joined')
                 ->dateTime(),

@@ -9,12 +9,13 @@ use App\Models\SiteSetting;
 use App\Models\User;
 use Filament\Facades\Filament;
 use Livewire\Livewire;
+use Tests\Support\Members;
 
 beforeEach(function () {
     Filament::setCurrentPanel('portal');
     $this->section = PortalSection::factory()->create();
     $this->member = User::factory()->create();
-    $this->member->portalSections()->attach($this->section, ['role' => PortalRole::Member->value]);
+    Members::add($this->section, $this->member);
 });
 
 function tabsFor(User $user, PortalSection $section, array $params = [])
@@ -60,7 +61,7 @@ it('defaults to the website tab when there are no visible rotas', function () {
 
 it('shows the Rotas tab to a manager with no rotas and no website tab without pages', function () {
     $admin = User::factory()->create();
-    $admin->portalSections()->attach($this->section, ['role' => PortalRole::Admin->value]);
+    Members::add($this->section, $admin, PortalRole::Admin);
 
     $page = tabsFor($admin, $this->section);
     expect(array_keys($page->instance()->tabs()))->toBe(['rotas']);

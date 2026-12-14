@@ -42,7 +42,7 @@ class RotaAvailabilityTable extends Component
     public function render(): View
     {
         $rota = $this->rota();
-        $members = $rota->section->members()->orderBy('users.first_name')->orderBy('users.last_name')->get();
+        $members = $rota->section->memberUsers()->orderBy('users.first_name')->orderBy('users.last_name')->get();
         $dates = $rota->dates()->get();
 
         $answers = Answer::query()

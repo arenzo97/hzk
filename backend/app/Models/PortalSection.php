@@ -27,9 +27,21 @@ class PortalSection extends Model
 
     public function members(): BelongsToMany
     {
-        return $this->belongsToMany(User::class, 'portal_section_user')
+        return $this->belongsToMany(Person::class, 'portal_section_person')
             ->using(PortalMembership::class)
-            ->withPivot('role', 'invited_by', 'tags')
+            ->withPivot('role', 'tags', 'invited_by')
+            ->withTimestamps();
+    }
+
+    /**
+     * The members' linked accounts, for rota code that still works on users.
+     * Temporary: removed once the rota tables are keyed to people.
+     */
+    public function memberUsers(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'portal_section_person', 'portal_section_id', 'person_id', 'id', 'person_id')
+            ->using(PortalMembership::class)
+            ->withPivot('role', 'tags', 'invited_by')
             ->withTimestamps();
     }
 

@@ -100,7 +100,7 @@ class RotaBuilder
             throw new InvalidArgumentException('That role belongs to another rota.');
         }
 
-        if (! $rota->section->members()->whereKey($user->getKey())->exists()) {
+        if (! $rota->section->memberUsers()->whereKey($user->getKey())->exists()) {
             throw new InvalidArgumentException('Only members of the section can be assigned.');
         }
 
@@ -141,7 +141,7 @@ class RotaBuilder
         $wanted = $role?->suggested_tags ?? [];
         $answers = RotaAvailability::query()->where('rota_date_id', $date->getKey())->pluck('status', 'user_id');
 
-        $rows = $rota->section->members()->get()
+        $rows = $rota->section->memberUsers()->get()
             ->map(fn (User $user): array => [
                 'user' => $user,
                 'tags' => array_values($user->pivot?->tags ?? []),

@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Portal\Sections;
 
 use App\Enums\PortalRole;
+use App\Models\Person;
 use App\Models\PortalSection;
 use App\Models\User;
 use App\Notifications\PortalAddedNotification;
 use App\Notifications\PortalInviteNotification;
+use App\Portal\People\People;
 use App\Portal\Rotas\RotaCleanup;
 use App\Portal\Tags;
 use Illuminate\Support\Facades\DB;
@@ -41,7 +43,7 @@ class SectionMembers
             // New accounts get no password and, deliberately, no role: portal only.
             $user = $existing ?? User::create(['first_name' => trim((string) $firstName), 'last_name' => trim((string) $lastName), 'email' => $email]);
 
-            $section->members()->attach($user, ['role' => $role->value, 'invited_by' => $invitedBy->getKey()]);
+            $section->members()->attach(app(People::class)->forUser($user), ['role' => $role->value, 'invited_by' => $invitedBy->getKey()]);
 
             return $user;
         });
@@ -57,21 +59,24 @@ class SectionMembers
         return InviteResult::Invited;
     }
 
-    public function changeRole(PortalSection $section, User $member, PortalRole $role, User $actor, bool $asHzkAdmin = false): void
+    public function changeRole(PortalSection $section, Person $member, PortalRole $role, User $actor, bool $asHzkAdmin = false): void
     {
         $this->guardLastAdmin($section, $member, $actor, $asHzkAdmin);
 
         $section->members()->updateExistingPivot($member->getKey(), ['role' => $role->value]);
     }
 
-    public function remove(PortalSection $section, User $member, User $actor, bool $asHzkAdmin = false): void
+    public function remove(PortalSection $section, Person $member, User $actor, bool $asHzkAdmin = false): void
     {
         $this->guardLastAdmin($section, $member, $actor, $asHzkAdmin);
 
         DB::transaction(function () use ($section, $member): void {
             $section->members()->detach($member->getKey());
 
-            app(RotaCleanup::class)->memberLeft($section, $member);
+            // Rota rows are still keyed to users until they move to people.
+            if (($user = $member->user) !== null) {
+                app(RotaCleanup::class)->memberLeft($section, $user);
+            }
         });
     }
 
@@ -79,7 +84,7 @@ class SectionMembers
      * @param  array<int, mixed>  $tags
      * @return list<string> the tags as stored
      */
-    public function setTags(PortalSection $section, User $member, array $tags): array
+    public function setTags(PortalSection $section, Person $member, array $tags): array
     {
         $tags = Tags::normalise($tags);
 
@@ -89,17 +94,18 @@ class SectionMembers
     }
 
     /** Sends the invite again with a fresh link; the previous link stops working. */
-    public function resendInvite(PortalSection $section, User $member): void
+    public function resendInvite(PortalSection $section, Person $member): void
     {
         $membership = $section->members()->whereKey($member->getKey())->first();
+        $user = $member->user;
 
-        if ($membership === null || ! $this->isPending($member)) {
+        if ($membership === null || $user === null || ! $this->isPending($user)) {
             throw new InvalidArgumentException('Only people who have not yet joined can be sent a new invite.');
         }
 
         $invitedBy = $membership->pivot->invited_by ? User::find($membership->pivot->invited_by) : null;
 
-        $member->notify(new PortalInviteNotification($section, $invitedBy, Password::broker(self::BROKER)->createToken($member)));
+        $user->notify(new PortalInviteNotification($section, $invitedBy, Password::broker(self::BROKER)->createToken($user)));
     }
 
     /** Invited but never signed in, no password set, and no admin-panel role. */
@@ -108,13 +114,19 @@ class SectionMembers
         return $user->last_login_at === null && ! $user->hasPassword() && ! $user->hasHzkRole();
     }
 
-    private function guardLastAdmin(PortalSection $section, User $member, User $actor, bool $asHzkAdmin): void
+    /** A member whose account is still pending. People without an account are never pending. */
+    public function isPendingMember(Person $member): bool
     {
-        if ($asHzkAdmin || ! $actor->is($member)) {
+        return $member->user !== null && $this->isPending($member->user);
+    }
+
+    private function guardLastAdmin(PortalSection $section, Person $member, User $actor, bool $asHzkAdmin): void
+    {
+        if ($asHzkAdmin || $actor->person_id === null || (int) $actor->person_id !== (int) $member->getKey()) {
             return;
         }
 
-        if ($member->portalRoleIn($section) === PortalRole::Admin && $section->admins()->count() <= 1) {
+        if ($actor->portalRoleIn($section) === PortalRole::Admin && $section->admins()->count() <= 1) {
             throw new LastAdminException;
         }
     }

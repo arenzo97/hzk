@@ -10,18 +10,20 @@ use App\Models\PortalSection;
 use App\Models\User;
 use App\Notifications\PortalAddedNotification;
 use App\Notifications\PortalInviteNotification;
+use App\Portal\People\People;
 use App\Portal\Sections\InviteResult;
 use App\Portal\Sections\LastAdminException;
 use App\Portal\Sections\SectionMembers;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Spatie\Permission\Models\Role;
+use Tests\Support\Members;
 
 beforeEach(function () {
     Notification::fake();
     $this->section = PortalSection::factory()->create();
     $this->admin = User::factory()->create();
-    $this->section->members()->attach($this->admin, ['role' => PortalRole::Admin->value]);
+    Members::add($this->section, $this->admin, PortalRole::Admin);
     $this->members = app(SectionMembers::class);
 });
 
@@ -47,7 +49,7 @@ it('requires names only for a new email', function () {
     $result = $this->members->invite($this->section, 'ana@example.com', null, null, PortalRole::Member, $this->admin);
 
     expect($result)->toBe(InviteResult::Added)
-        ->and($existing->portalRoleIn($this->section))->toBe(PortalRole::Member);
+        ->and($existing->fresh()->portalRoleIn($this->section))->toBe(PortalRole::Member);
 });
 
 it('adds an existing user matched case-insensitively', function () {
@@ -63,7 +65,7 @@ it('adds an existing user matched case-insensitively', function () {
 
 it('changes nothing for an existing member', function () {
     $ana = User::factory()->create(['email' => 'ana@example.com']);
-    $this->section->members()->attach($ana, ['role' => PortalRole::Member->value]);
+    Members::add($this->section, $ana);
 
     $result = $this->members->invite($this->section, 'ana@example.com', null, null, PortalRole::Admin, $this->admin);
 
@@ -87,28 +89,28 @@ it('still sends the invite when the template is disabled', function () {
 });
 
 it('refuses to let the last admin remove or demote themselves', function () {
-    expect(fn () => $this->members->remove($this->section, $this->admin, $this->admin))->toThrow(LastAdminException::class);
-    expect(fn () => $this->members->changeRole($this->section, $this->admin, PortalRole::Member, $this->admin))->toThrow(LastAdminException::class);
+    expect(fn () => $this->members->remove($this->section, $this->admin->person, $this->admin))->toThrow(LastAdminException::class);
+    expect(fn () => $this->members->changeRole($this->section, $this->admin->person, PortalRole::Member, $this->admin))->toThrow(LastAdminException::class);
 
     expect($this->admin->portalRoleIn($this->section))->toBe(PortalRole::Admin);
 });
 
 it('lets an HZK admin or a second admin through', function () {
-    $this->members->changeRole($this->section, $this->admin, PortalRole::Member, User::factory()->create(), asHzkAdmin: true);
+    $this->members->changeRole($this->section, $this->admin->person, PortalRole::Member, User::factory()->create(), asHzkAdmin: true);
     expect($this->admin->portalRoleIn($this->section))->toBe(PortalRole::Member);
 
-    $this->members->remove($this->section, $this->admin, $this->admin, asHzkAdmin: true);
+    $this->members->remove($this->section, $this->admin->person, $this->admin, asHzkAdmin: true);
     expect($this->admin->portalRoleIn($this->section))->toBeNull();
 });
 
 it('lets an admin step down when another admin remains, and others remove admins', function () {
     $other = User::factory()->create();
-    $this->section->members()->attach($other, ['role' => PortalRole::Admin->value]);
+    Members::add($this->section, $other, PortalRole::Admin);
 
-    $this->members->changeRole($this->section, $this->admin, PortalRole::Member, $this->admin);
+    $this->members->changeRole($this->section, $this->admin->person, PortalRole::Member, $this->admin);
     expect($this->admin->portalRoleIn($this->section))->toBe(PortalRole::Member);
 
-    $this->members->remove($this->section, $other, $this->admin);
+    $this->members->remove($this->section, $other->person, $this->admin);
     expect($other->portalRoleIn($this->section))->toBeNull();
 });
 
@@ -123,7 +125,7 @@ it('resends with a fresh token and the old one stops working', function () {
     });
 
     Notification::fake();
-    $this->members->resendInvite($this->section, $user);
+    $this->members->resendInvite($this->section, $user->person);
 
     $new = null;
     Notification::assertSentTo($user, PortalInviteNotification::class, function ($n) use (&$new) {
@@ -140,11 +142,11 @@ it('resends with a fresh token and the old one stops working', function () {
 
 it('only resends to pending members of the section', function () {
     $active = User::factory()->create();
-    $this->section->members()->attach($active, ['role' => PortalRole::Member->value]);
+    Members::add($this->section, $active);
     $stranger = User::factory()->create(['password' => null]);
 
-    expect(fn () => $this->members->resendInvite($this->section, $active))->toThrow(\InvalidArgumentException::class);
-    expect(fn () => $this->members->resendInvite($this->section, $stranger))->toThrow(\InvalidArgumentException::class);
+    expect(fn () => $this->members->resendInvite($this->section, $active->person))->toThrow(\InvalidArgumentException::class);
+    expect(fn () => $this->members->resendInvite($this->section, app(People::class)->forUser($stranger)))->toThrow(\InvalidArgumentException::class);
     Notification::assertNothingSent();
 });
 
@@ -158,9 +160,9 @@ it('never treats a role holder as pending, so resend refuses them', function () 
     Role::create(['name' => 'editor', 'guard_name' => 'web']);
     $user = User::factory()->create(['password' => null, 'last_login_at' => null]);
     $user->assignRole('editor');
-    $this->section->members()->attach($user, ['role' => PortalRole::Member->value]);
+    Members::add($this->section, $user);
 
     expect($this->members->isPending($user))->toBeFalse();
-    expect(fn () => $this->members->resendInvite($this->section, $user))->toThrow(\InvalidArgumentException::class);
+    expect(fn () => $this->members->resendInvite($this->section, $user->person))->toThrow(\InvalidArgumentException::class);
     Notification::assertNothingSent();
 });

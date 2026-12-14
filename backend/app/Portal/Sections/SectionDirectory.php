@@ -19,9 +19,13 @@ class SectionDirectory
             return PortalSection::query()->ordered()->get();
         }
 
+        if ($user->person_id === null) {
+            return new Collection;
+        }
+
         return PortalSection::query()
             ->active()
-            ->whereHas('members', fn ($query) => $query->whereKey($user->getKey()))
+            ->whereHas('members', fn ($query) => $query->whereKey($user->person_id))
             ->ordered()
             ->get();
     }

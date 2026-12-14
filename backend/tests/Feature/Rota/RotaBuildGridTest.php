@@ -15,11 +15,12 @@ use App\Portal\PortalTime;
 use Filament\Facades\Filament;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
+use Tests\Support\Members;
 
 function buildMember(PortalSection $section, PortalRole $role = PortalRole::Member, array $tags = []): User
 {
     $user = User::factory()->create();
-    $user->portalSections()->attach($section, ['role' => $role->value, 'tags' => $tags]);
+    Members::add($section, $user, $role, $tags);
 
     return $user;
 }

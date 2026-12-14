@@ -10,13 +10,14 @@ use Filament\Facades\Filament;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Tests\Support\Members;
 
 const PORTAL_PAGES_URL = 'http://portal.hzk.test';
 
 function portalMember(PortalSection $section, PortalRole $role = PortalRole::Member, array $attributes = []): User
 {
     $user = User::factory()->create($attributes);
-    $user->portalSections()->attach($section, ['role' => $role->value]);
+    Members::add($section, $user, $role);
 
     return $user;
 }
@@ -95,7 +96,7 @@ it('badges navigation items', function () {
     $viewed = PortalSection::factory()->create(['name' => 'Viewed']);
     $off = PortalSection::factory()->inactive()->create(['name' => 'Switched Off']);
     $user = userWith('ViewAll:PortalSection');
-    $user->portalSections()->attach($admined, ['role' => PortalRole::Admin->value]);
+    Members::add($admined, $user, PortalRole::Admin);
 
     $this->actingAs($user);
     $html = $this->get(PORTAL_PAGES_URL.'/')->assertOk()->getContent();
@@ -125,7 +126,7 @@ it('answers 404 to a member removed mid-session', function () {
     $section = PortalSection::factory()->create();
     $other = PortalSection::factory()->create();
     $user = portalMember($section);
-    $user->portalSections()->attach($other, ['role' => PortalRole::Member->value]);
+    Members::add($other, $user);
 
     $this->actingAs($user)->get(PORTAL_PAGES_URL.'/sections/'.$section->slug)->assertOk();
     $user->portalSections()->detach($section);
@@ -164,9 +165,9 @@ it('removes a member from the members page', function () {
     $mine = portalMember($section);
     $this->actingAs($admin);
 
-    Livewire::test(SectionMembersPage::class, ['slug' => $section->slug])->callTableAction('remove', $mine);
+    Livewire::test(SectionMembersPage::class, ['slug' => $section->slug])->callTableAction('remove', $mine->person);
 
-    expect($section->members()->pluck('users.id')->all())->toBe([$admin->id]);
+    expect($section->members()->pluck('people.id')->all())->toBe([$admin->person_id]);
 });
 
 it('refuses remove and changeRole on a member of another section', function (string $action, array $data) {
@@ -186,9 +187,9 @@ it('refuses remove and changeRole on a member of another section', function (str
     }
     expect($refused?->getMessage())->toContain('no longer exists');
 
-    expect($b->members()->pluck('users.id')->all())->toBe([$foreign->id]);
+    expect($b->members()->pluck('people.id')->all())->toBe([$foreign->person_id]);
     expect($foreign->portalRoleIn($b))->toBe(PortalRole::Member);
-    expect($a->members()->pluck('users.id')->all())->toBe([$admin->id]);
+    expect($a->members()->pluck('people.id')->all())->toBe([$admin->person_id]);
 })->with([
     'remove' => ['remove', []],
     'changeRole' => ['changeRole', ['role' => 'admin']],
@@ -209,7 +210,7 @@ it('refuses a tampered section slug', function () {
     }
     expect($refused)->toBeInstanceOf(CannotUpdateLockedPropertyException::class);
 
-    expect($b->members()->pluck('users.id')->all())->toBe([$victim->id]);
+    expect($b->members()->pluck('people.id')->all())->toBe([$victim->person_id]);
 });
 
 it('badges each case of a section', function () {
@@ -230,7 +231,7 @@ it('changes a role and invites from the members page', function () {
     $this->actingAs($admin);
 
     $test = Livewire::test(SectionMembersPage::class, ['slug' => $section->slug]);
-    $test->callTableAction('changeRole', $member, data: ['role' => 'admin'])->assertHasNoTableActionErrors();
+    $test->callTableAction('changeRole', $member->person, data: ['role' => 'admin'])->assertHasNoTableActionErrors();
     expect($member->portalRoleIn($section))->toBe(PortalRole::Admin);
 
     $test->callTableAction('invite', data: ['email' => 'new@example.com', 'first_name' => 'N', 'last_name' => 'P', 'role' => 'member'])
@@ -246,8 +247,8 @@ it('shows resend only while an invite is pending', function () {
     $this->actingAs($admin);
 
     Livewire::test(SectionMembersPage::class, ['slug' => $section->slug])
-        ->assertTableActionHidden('resendInvite', $joined)
-        ->assertTableActionVisible('resendInvite', $pending);
+        ->assertTableActionHidden('resendInvite', $joined->person)
+        ->assertTableActionVisible('resendInvite', $pending->person);
 });
 
 it('refuses a lone admin removing themselves with a friendly error', function () {
@@ -256,10 +257,10 @@ it('refuses a lone admin removing themselves with a friendly error', function ()
     $this->actingAs($admin);
 
     Livewire::test(SectionMembersPage::class, ['slug' => $section->slug])
-        ->callTableAction('remove', $admin)
+        ->callTableAction('remove', $admin->person)
         ->assertNotified();
 
-    expect($section->members()->whereKey($admin->id)->exists())->toBeTrue();
+    expect($section->members()->whereKey($admin->person_id)->exists())->toBeTrue();
 });
 
 it('refuses a lone admin demoting themselves', function () {
@@ -268,7 +269,7 @@ it('refuses a lone admin demoting themselves', function () {
     $this->actingAs($admin);
 
     Livewire::test(SectionMembersPage::class, ['slug' => $section->slug])
-        ->callTableAction('changeRole', $admin, data: ['role' => 'member']);
+        ->callTableAction('changeRole', $admin->person, data: ['role' => 'member']);
 
     expect($admin->portalRoleIn($section))->toBe(PortalRole::Admin);
 });
@@ -276,12 +277,12 @@ it('refuses a lone admin demoting themselves', function () {
 it('lets a manage-all holder remove the last admin', function () {
     $section = PortalSection::factory()->create();
     $user = userWith('ManageAllMembers:PortalSection');
-    $user->portalSections()->attach($section, ['role' => PortalRole::Admin->value]);
+    Members::add($section, $user, PortalRole::Admin);
     $this->actingAs($user);
 
-    Livewire::test(SectionMembersPage::class, ['slug' => $section->slug])->callTableAction('remove', $user);
+    Livewire::test(SectionMembersPage::class, ['slug' => $section->slug])->callTableAction('remove', $user->person);
 
-    expect($section->members()->whereKey($user->id)->exists())->toBeFalse();
+    expect($section->members()->whereKey($user->person_id)->exists())->toBeFalse();
 });
 
 it('lists linked website pages on a section page in order', function () {

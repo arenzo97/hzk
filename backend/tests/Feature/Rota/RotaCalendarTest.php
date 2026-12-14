@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Notification;
 use InvalidArgumentException;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Tests\Support\Members;
 
 beforeEach(function () {
     config(['portal.timezone' => 'Europe/London']);
@@ -147,7 +148,7 @@ it('returns a month with no rota dates', function () {
 function memberOf(PortalSection $section, PortalRole $role = PortalRole::Member): User
 {
     $user = User::factory()->create();
-    $user->portalSections()->attach($section, ['role' => $role->value]);
+    Members::add($section, $user, $role);
 
     return $user;
 }
@@ -172,7 +173,7 @@ it('removes only future rows when a member leaves, and sends nothing', function 
         ]);
     }
 
-    app(SectionMembers::class)->remove($section, $user, $actor);
+    app(SectionMembers::class)->remove($section, $user->person, $actor);
 
     expect(RotaAvailability::pluck('rota_date_id')->all())->toEqualCanonicalizing([$past->id, $elsewhere->id])
         ->and(RotaAssignment::pluck('rota_date_id')->all())->toEqualCanonicalizing([$past->id, $elsewhere->id])

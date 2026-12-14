@@ -15,6 +15,7 @@ use App\Portal\Rotas\RotaPublisher;
 use App\Portal\Rotas\RotaStats;
 use Filament\Facades\Filament;
 use Livewire\Livewire;
+use Tests\Support\Members;
 
 beforeEach(function () {
     Filament::setCurrentPanel('portal');
@@ -23,12 +24,12 @@ beforeEach(function () {
     $this->drums = RotaRole::factory()->for($this->rota)->create(['name' => 'Drums']);
     $this->keys = RotaRole::factory()->for($this->rota)->create(['name' => 'Keys']);
     $this->admin = User::factory()->create(['first_name' => 'Ann', 'last_name' => 'Admin']);
-    $this->admin->portalSections()->attach($this->section, ['role' => PortalRole::Admin->value]);
+    Members::add($this->section, $this->admin, PortalRole::Admin);
     $this->pat = User::factory()->create(['first_name' => 'Pat', 'last_name' => 'Player']);
     $this->olive = User::factory()->create(['first_name' => 'Olive', 'last_name' => 'Other']);
     $this->sam = User::factory()->create(['first_name' => 'Sam', 'last_name' => 'Spare']);
     foreach ([$this->pat, $this->olive, $this->sam] as $u) {
-        $u->portalSections()->attach($this->section, ['role' => PortalRole::Member->value]);
+        Members::add($this->section, $u);
     }
     $day = fn (int $n) => PortalTime::today()->addDays($n)->format('Y-m-d');
     $this->d1 = RotaDate::query()->create(['rota_id' => $this->rota->id, 'date' => $day(3), 'label' => 'Easter']);

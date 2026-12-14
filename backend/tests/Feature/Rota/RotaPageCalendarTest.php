@@ -17,11 +17,12 @@ use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
+use Tests\Support\Members;
 
 function pageMember(PortalSection $section, PortalRole $role = PortalRole::Member): User
 {
     $user = User::factory()->create();
-    $user->portalSections()->attach($section, ['role' => $role->value]);
+    Members::add($section, $user, $role);
 
     return $user;
 }

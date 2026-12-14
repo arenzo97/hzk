@@ -6,6 +6,7 @@ namespace App\Filament\Portal\Pages;
 
 use App\Enums\PortalRole;
 use App\Filament\Support\SectionMemberFields;
+use App\Models\Person;
 use App\Models\PortalSection;
 use App\Models\User;
 use App\Portal\Sections\LastAdminException;
@@ -78,7 +79,7 @@ class SectionMembersPage extends Page implements HasActions, HasSchemas, HasTabl
 
         return $table
             ->relationship(fn () => $this->section()->members())
-            ->inverseRelationship('portalSections')
+            ->inverseRelationship('sections')
             ->recordTitleAttribute('name')
             ->columns(SectionMemberFields::columns($members))
             ->headerActions([
@@ -102,8 +103,8 @@ class SectionMembersPage extends Page implements HasActions, HasSchemas, HasTabl
                     ->label('Change role')
                     ->icon('heroicon-o-arrows-right-left')
                     ->schema([SectionMemberFields::roleSelect()])
-                    ->fillForm(fn (User $record): array => ['role' => $record->portalRoleIn($this->section())?->value])
-                    ->action(fn (User $record, array $data) => $this->attempt(function () use ($members, $record, $data): void {
+                    ->fillForm(fn (Person $record): array => ['role' => $record->pivot?->role?->value])
+                    ->action(fn (Person $record, array $data) => $this->attempt(function () use ($members, $record, $data): void {
                         $members->changeRole($this->section(), $record, PortalRole::from($data['role']), auth()->user(), $this->asHzkAdmin());
                         Notification::make()->success()->title('Role updated')->send();
                     })),
@@ -111,17 +112,17 @@ class SectionMembersPage extends Page implements HasActions, HasSchemas, HasTabl
                     ->label('Edit tags')
                     ->icon('heroicon-o-tag')
                     ->schema([SectionMemberFields::tagsInput($this->section())])
-                    ->fillForm(fn (User $record): array => ['tags' => $record->pivot?->tags ?? []])
-                    ->action(fn (User $record, array $data) => $this->attempt(function () use ($members, $record, $data): void {
+                    ->fillForm(fn (Person $record): array => ['tags' => $record->pivot?->tags ?? []])
+                    ->action(fn (Person $record, array $data) => $this->attempt(function () use ($members, $record, $data): void {
                         $members->setTags($this->section(), $record, $data['tags'] ?? []);
                         Notification::make()->success()->title('Tags updated')->send();
                     })),
                 Action::make('resendInvite')
                     ->label('Resend invite')
                     ->icon('heroicon-o-envelope')
-                    ->visible(fn (User $record): bool => $members->isPending($record))
+                    ->visible(fn (Person $record): bool => $members->isPendingMember($record))
                     ->requiresConfirmation()
-                    ->action(fn (User $record) => $this->attempt(function () use ($members, $record): void {
+                    ->action(fn (Person $record) => $this->attempt(function () use ($members, $record): void {
                         $members->resendInvite($this->section(), $record);
                         Notification::make()->success()->title('Invite sent again')->send();
                     })),
@@ -130,7 +131,7 @@ class SectionMembersPage extends Page implements HasActions, HasSchemas, HasTabl
                     ->icon('heroicon-o-user-minus')
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->action(fn (User $record) => $this->attempt(function () use ($members, $record): void {
+                    ->action(fn (Person $record) => $this->attempt(function () use ($members, $record): void {
                         $members->remove($this->section(), $record, auth()->user(), $this->asHzkAdmin());
                         Notification::make()->success()->title('Removed from the section')->send();
                     })),

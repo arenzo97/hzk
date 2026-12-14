@@ -16,6 +16,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use Tests\Support\Members;
 
 beforeEach(function () {
     config(['portal.timezone' => 'Europe/London']);
@@ -27,7 +28,7 @@ afterEach(fn () => Carbon::setTestNow());
 function member(PortalSection $section, string $name, array $tags = []): User
 {
     $user = User::factory()->create(['first_name' => $name, 'last_name' => 'Test']);
-    $user->portalSections()->attach($section, ['role' => PortalRole::Member->value, 'tags' => $tags]);
+    Members::add($section, $user, PortalRole::Member, $tags);
 
     return $user;
 }
@@ -99,7 +100,7 @@ it('excludes non-members, including a manage-all holder who is not a member', fu
     $in = member($section, 'Amy');
     User::factory()->create();
     $admin = User::factory()->create();
-    $admin->portalSections()->attach(PortalSection::factory()->create(), ['role' => PortalRole::Admin->value]);
+    Members::add(PortalSection::factory()->create(), $admin, PortalRole::Admin);
 
     expect(app(RotaBuilder::class)->candidateGroups($rota, $date, null)['others']->pluck('user.id')->all())->toBe([$in->id]);
 });

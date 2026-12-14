@@ -148,7 +148,7 @@ class RotaPublisher
 
         $rota->refresh();
 
-        foreach ($rota->section->members()->get() as $member) {
+        foreach ($rota->section->memberUsers()->get() as $member) {
             $this->notify($member, new RotaAvailabilityRequestNotification($rota));
         }
     }

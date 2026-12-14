@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Rota\RotaPublisherTest;
 
-use App\Enums\PortalRole;
 use App\Enums\RotaStatus;
 use App\Mail\RotaAnnouncementMail;
 use App\Mail\RotaAvailabilityRequestMail;
@@ -29,6 +28,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Notifications\ChannelManager;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
+use Tests\Support\Members;
 
 beforeEach(function () {
     config(['portal.timezone' => 'Europe/London']);
@@ -44,7 +44,7 @@ function pmember(PortalSection $section, string $name, ?string $email = 'auto'):
     if ($email !== 'auto') {
         $user->forceFill(['email' => $email])->save();
     }
-    $user->portalSections()->attach($section, ['role' => PortalRole::Member->value]);
+    Members::add($section, $user);
 
     return $user;
 }

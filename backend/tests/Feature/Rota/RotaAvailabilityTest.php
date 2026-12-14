@@ -3,7 +3,6 @@
 namespace Tests\Feature\Rota\RotaAvailabilityTest;
 
 use App\Enums\AvailabilityStatus;
-use App\Enums\PortalRole;
 use App\Models\PortalSection;
 use App\Models\Rota;
 use App\Models\RotaDate;
@@ -12,6 +11,7 @@ use App\Portal\Rotas\RotaAvailability;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use InvalidArgumentException;
+use Tests\Support\Members;
 
 beforeEach(function () {
     config(['portal.timezone' => 'Europe/London']);
@@ -25,7 +25,7 @@ function setup3(bool $open = true): array
     $section = PortalSection::factory()->create();
     $rota = Rota::factory()->for($section, 'section')->create(['availability_open' => $open]);
     $user = User::factory()->create();
-    $user->portalSections()->attach($section, ['role' => PortalRole::Member->value]);
+    Members::add($section, $user);
 
     return [$section, $rota, $user, RotaDate::factory()->for($rota)->create(['date' => '2026-02-15'])];
 }
@@ -70,7 +70,7 @@ it('summarises answers and counts only section members as unanswered', function 
     $second = User::factory()->create();
     $third = User::factory()->create();
     foreach ([$second, $third] as $m) {
-        $m->portalSections()->attach($section, ['role' => PortalRole::Member->value]);
+        Members::add($section, $m);
     }
     $empty = RotaDate::factory()->for($rota)->create(['date' => '2026-02-22']);
     $service = app(RotaAvailability::class);

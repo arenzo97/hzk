@@ -15,25 +15,26 @@ use Filament\Facades\Filament;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Tests\Support\Members;
 
 function tagsMember(PortalSection $section, PortalRole $role = PortalRole::Member): User
 {
     $user = User::factory()->create();
-    $section->members()->attach($user, ['role' => $role->value]);
+    Members::add($section, $user, $role);
 
     return $user;
 }
 
 function tagsOf(PortalSection $section, User $user): array
 {
-    return $section->members()->whereKey($user->id)->first()->pivot->tags;
+    return $section->members()->whereKey($user->person_id)->first()->pivot->tags;
 }
 
 it('normalises tags on setTags and stores them', function () {
     $section = PortalSection::factory()->create();
     $member = tagsMember($section);
 
-    $result = app(SectionMembers::class)->setTags($section, $member, [' Keys', 'keys', 'Vocals ', '']);
+    $result = app(SectionMembers::class)->setTags($section, $member->person, [' Keys', 'keys', 'Vocals ', '']);
 
     expect($result)->toBe(['keys', 'vocals']);
     expect(tagsOf($section, $member))->toBe(['keys', 'vocals']);
@@ -47,7 +48,7 @@ it('lets a portal admin edit tags and shows them in the table', function () {
     $this->actingAs($admin);
 
     Livewire::test(SectionMembersPage::class, ['slug' => $section->slug])
-        ->callTableAction('editTags', $member, data: ['tags' => ['Keys', 'keys', 'Vocals']])
+        ->callTableAction('editTags', $member->person, data: ['tags' => ['Keys', 'keys', 'Vocals']])
         ->assertHasNoTableActionErrors()
         ->assertSee('vocals');
 
@@ -64,7 +65,7 @@ it('refuses an ordinary member the members page and so the tags action', functio
     $refused = null;
     try {
         Livewire::test(SectionMembersPage::class, ['slug' => $section->slug])
-            ->callTableAction('editTags', $other, data: ['tags' => ['keys']]);
+            ->callTableAction('editTags', $other->person, data: ['tags' => ['keys']]);
     } catch (Throwable $e) {
         $refused = $e;
     }
@@ -84,7 +85,7 @@ it('lets an admin with Update edit tags and shows them in admin', function () {
     $member = tagsMember($section);
 
     Livewire::test(MembersRelationManager::class, ['ownerRecord' => $section, 'pageClass' => EditPortalSection::class])
-        ->callTableAction('editTags', $member, data: ['tags' => ['Drums ']])
+        ->callTableAction('editTags', $member->person, data: ['tags' => ['Drums ']])
         ->assertHasNoTableActionErrors()
         ->assertSee('drums');
 
@@ -102,7 +103,7 @@ it('hides the tags action in admin without Update', function () {
     $refused = null;
     try {
         Livewire::test(MembersRelationManager::class, ['ownerRecord' => $section, 'pageClass' => EditPortalSection::class])
-            ->callTableAction('editTags', $member, data: ['tags' => ['x']]);
+            ->callTableAction('editTags', $member->person, data: ['tags' => ['x']]);
     } catch (Throwable $e) {
         $refused = $e;
     }
@@ -116,10 +117,10 @@ it('suggests the distinct sorted union of member tags and role tags for that sec
     $other = PortalSection::factory()->create();
     $a = tagsMember($section);
     $b = tagsMember($section);
-    $section->members()->updateExistingPivot($a->id, ['tags' => ['Keys', 'vocals']]);
-    $section->members()->updateExistingPivot($b->id, ['tags' => ['keys', 'sound']]);
+    $section->members()->updateExistingPivot($a->person_id, ['tags' => ['Keys', 'vocals']]);
+    $section->members()->updateExistingPivot($b->person_id, ['tags' => ['keys', 'sound']]);
     $outsider = tagsMember($other);
-    $other->members()->updateExistingPivot($outsider->id, ['tags' => ['secret']]);
+    $other->members()->updateExistingPivot($outsider->person_id, ['tags' => ['secret']]);
     RotaRole::factory()->for(Rota::factory()->for($section, 'section'))->create(['suggested_tags' => ['drums', 'Vocals']]);
     RotaRole::factory()->for(Rota::factory()->for($other, 'section'))->create(['suggested_tags' => ['hidden']]);
 
@@ -131,11 +132,11 @@ it('offers section suggestions on the portal Edit tags field', function () {
     $section = PortalSection::factory()->create();
     $admin = tagsMember($section, PortalRole::Admin);
     $member = tagsMember($section);
-    $section->members()->updateExistingPivot($member->id, ['tags' => ['keys']]);
+    $section->members()->updateExistingPivot($member->person_id, ['tags' => ['keys']]);
     $this->actingAs($admin);
 
     Livewire::test(SectionMembersPage::class, ['slug' => $section->slug])
-        ->mountTableAction('editTags', $member)
+        ->mountTableAction('editTags', $member->person)
         ->assertSeeHtml('keys');
     expect(SectionMemberFields::tagsInput($section)->getSuggestions())->toBe(['keys']);
 });
@@ -143,7 +144,7 @@ it('offers section suggestions on the portal Edit tags field', function () {
 it('sorts suggestions as plain strings', function () {
     $section = PortalSection::factory()->create();
     $member = tagsMember($section);
-    $section->members()->updateExistingPivot($member->id, ['tags' => ['9', '10', 'b', 'a']]);
+    $section->members()->updateExistingPivot($member->person_id, ['tags' => ['9', '10', 'b', 'a']]);
 
     expect(Tags::suggestionsFor($section))->toBe(['10', '9', 'a', 'b']);
 });

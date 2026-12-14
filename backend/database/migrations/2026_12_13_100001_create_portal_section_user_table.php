@@ -8,20 +8,20 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('portal_section_user', function (Blueprint $table) {
+        Schema::create('portal_section_person', function (Blueprint $table) {
             $table->id();
             $table->foreignId('portal_section_id')->constrained('portal_sections')->cascadeOnDelete();
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('person_id')->constrained('people')->cascadeOnDelete();
             $table->string('role')->default('member')->comment('member | admin');
             $table->foreignId('invited_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
 
-            $table->unique(['portal_section_id', 'user_id']);
+            $table->unique(['portal_section_id', 'person_id']);
         });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('portal_section_user');
+        Schema::dropIfExists('portal_section_person');
     }
 };

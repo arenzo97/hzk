@@ -9,6 +9,7 @@ use App\Models\User;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as OAuthUser;
 use Spatie\Permission\Models\Role;
+use Tests\Support\Members;
 
 const TENANT = '11111111-1111-1111-1111-111111111111';
 const PORTAL = 'http://portal.hzk.test';
@@ -50,7 +51,7 @@ it('never creates an account on the portal, even with auto-register on', functio
 it('signs a known user in on the portal without assigning a role', function () {
     $user = User::factory()->create(['email' => 'jane@example.org']);
     $section = PortalSection::factory()->create();
-    $section->members()->attach($user);
+    Members::add($section, $user);
 
     $this->get(PORTAL.'/auth/oauth/callback/microsoft')->assertRedirect();
 

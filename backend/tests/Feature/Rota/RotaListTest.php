@@ -9,13 +9,14 @@ use App\Models\User;
 use App\Portal\Rotas\RotaBuilder;
 use Filament\Facades\Filament;
 use Livewire\Livewire;
+use Tests\Support\Members;
 
 const ROTA_LIST_URL = 'http://portal.hzk.test';
 
 function rotaMember(PortalSection $section, PortalRole $role = PortalRole::Member): User
 {
     $user = User::factory()->create();
-    $user->portalSections()->attach($section, ['role' => $role->value]);
+    Members::add($section, $user, $role);
 
     return $user;
 }

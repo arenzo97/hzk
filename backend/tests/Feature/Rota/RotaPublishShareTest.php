@@ -18,13 +18,14 @@ use App\Portal\Shares\PublicShares;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
+use Tests\Support\Members;
 
 const PS_HOST = 'http://portal.hzk.test';
 
 function psMember(PortalSection $section, PortalRole $role = PortalRole::Member, array $attrs = []): User
 {
     $user = User::factory()->create($attrs);
-    $user->portalSections()->attach($section, ['role' => $role->value]);
+    Members::add($section, $user, $role);
 
     return $user;
 }

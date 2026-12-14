@@ -7,6 +7,7 @@ use App\Portal\Sections\SectionDirectory;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Tests\Support\Members;
 
 function viewAllUser(): User
 {
@@ -24,7 +25,7 @@ it('lists a member their active sections in order', function () {
     $other = PortalSection::factory()->create();
     $user = User::factory()->create();
     foreach ([$second, $first, $inactive] as $section) {
-        $user->portalSections()->attach($section, ['role' => PortalRole::Member->value]);
+        Members::add($section, $user);
     }
 
     expect(app(SectionDirectory::class)->visibleTo($user)->pluck('id')->all())
@@ -49,7 +50,7 @@ it('lists nothing to a user with no memberships', function () {
 it('finds a visible section by slug', function () {
     $section = PortalSection::factory()->create();
     $user = User::factory()->create();
-    $user->portalSections()->attach($section, ['role' => PortalRole::Member->value]);
+    Members::add($section, $user);
 
     expect(app(SectionDirectory::class)->findForUser($user, $section->slug)->is($section))->toBeTrue();
     expect(app(SectionDirectory::class)->findForUser(viewAllUser(), $section->slug)->is($section))->toBeTrue();
@@ -59,7 +60,7 @@ it('404s for a non-member, an inactive section and an unknown slug', function ()
     $section = PortalSection::factory()->create();
     $inactive = PortalSection::factory()->inactive()->create();
     $member = User::factory()->create();
-    $member->portalSections()->attach($inactive, ['role' => PortalRole::Member->value]);
+    Members::add($inactive, $member);
     $directory = app(SectionDirectory::class);
 
     expect(fn () => $directory->findForUser(User::factory()->create(), $section->slug))->toThrow(NotFoundHttpException::class);
@@ -110,9 +111,9 @@ it('gives a viewAll holder or an inactive-section admin no member management', f
     $section = PortalSection::factory()->create();
     $inactive = PortalSection::factory()->inactive()->create();
     $admin = User::factory()->create();
-    $admin->portalSections()->attach($inactive, ['role' => PortalRole::Admin->value]);
+    Members::add($inactive, $admin, PortalRole::Admin);
     $member = viewAllUser();
-    $member->portalSections()->attach($section, ['role' => PortalRole::Member->value]);
+    Members::add($section, $member);
 
     expect($directory->canManageMembers(viewAllUser(), $section))->toBeFalse();
     expect($directory->canManageMembers($member, $section))->toBeFalse();

@@ -23,7 +23,7 @@ class RotaAvailability
             throw new InvalidArgumentException('Availability is not being collected for this rota.');
         }
 
-        if (! $rota->section->members()->whereKey($user->getKey())->exists()) {
+        if (! $rota->section->memberUsers()->whereKey($user->getKey())->exists()) {
             throw new InvalidArgumentException('Only members of the section can give availability.');
         }
 
@@ -73,7 +73,7 @@ class RotaAvailability
     /** @return array<int, array{available: int, unavailable: int, unanswered: int}> keyed by rota date id */
     public function summary(Rota $rota): array
     {
-        $memberIds = $rota->section->members()->pluck('users.id')->all();
+        $memberIds = $rota->section->memberUsers()->pluck('users.id')->all();
         $answers = Answer::query()
             ->whereIn('rota_date_id', $rota->dates()->select('rota_dates.id'))
             ->whereIn('user_id', $memberIds)
