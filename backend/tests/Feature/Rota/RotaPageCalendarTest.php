@@ -418,16 +418,21 @@ it('prefills the New entry date when opened from a day and creates the entry the
 it('does not open the New entry form for a past day or for a non-manager', function () {
     $this->rota->update(['status' => 'published']);
     $past = PortalTime::today()->subDays(3)->format('Y-m-d');
+    $entries = CalendarEntry::query()->count();
 
-    Livewire::actingAs(pageMember($this->section, PortalRole::Admin))
+    $grid = Livewire::actingAs(pageMember($this->section, PortalRole::Admin))
         ->test(RotaMonthGrid::class, ['rotaId' => $this->rota->id, 'mode' => 'dates'])
-        ->mountAction('newEntry', ['date' => $past])
-        ->assertActionNotMounted('newEntry');
+        ->mountAction('newEntry', ['date' => $past]);
+    expect($grid->instance()->mountedActions)->toBe([]);
+    $grid->callAction('newEntry', ['date' => $past, 'title' => 'Late']);
 
-    Livewire::actingAs(pageMember($this->section))
+    $member = Livewire::actingAs(pageMember($this->section))
         ->test(RotaMonthGrid::class, ['rotaId' => $this->rota->id, 'mode' => 'dates'])
-        ->mountAction('newEntry', ['date' => $this->future])
-        ->assertActionNotMounted('newEntry');
+        ->mountAction('newEntry', ['date' => $this->future]);
+    expect($member->instance()->mountedActions)->toBe([]);
+
+    expect(CalendarEntry::query()->count())->toBe($entries)
+        ->and($this->rota->dates()->count())->toBe(0);
 });
 
 it('offers add-entry buttons only to managers on non-past days', function () {
