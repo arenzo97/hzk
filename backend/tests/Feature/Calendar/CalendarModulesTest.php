@@ -247,10 +247,10 @@ it('reads only the published snapshot for the module\'s section', function () {
         ->and($data['rotas'][0]['name'])->toBe('Sunday')
         ->and($data['rotas'][0]['roles'])->toHaveCount(2)
         ->and($data['rotas'][0]['roles'][0])->toBe(['name' => 'Vocals', 'people' => [
-            ['name' => 'Ann Lee', 'note' => null],
-            ['name' => 'Bob Guest', 'note' => null],
+            ['person_id' => $ann->id, 'name' => 'Ann Lee', 'note' => null],
+            ['person_id' => null, 'name' => 'Bob Guest', 'note' => null],
         ]])
-        ->and($data['rotas'][0]['roles'][1]['people'])->toBe([['name' => 'Cy Drums', 'note' => null]]);
+        ->and($data['rotas'][0]['roles'][1]['people'])->toBe([['person_id' => null, 'name' => 'Cy Drums', 'note' => null]]);
 
     $empty = linkedEntry($section, ['date' => '2026-03-08']);
     expect((new RotaModule)->forEntry($module, $empty))->toBeNull();

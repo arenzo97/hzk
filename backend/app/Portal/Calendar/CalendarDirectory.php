@@ -13,6 +13,7 @@ use App\Portal\Calendar\Modules\ModuleTypes;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as BaseCollection;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /** The one place the calendar is read from: what a viewer, looking from a section, may see. */
@@ -50,92 +51,75 @@ class CalendarDirectory
     /** @return list<array{module: CalendarModule, team: PortalSection, own: bool, data: array}> */
     public function modulesFor(User $viewer, PortalSection $section, CalendarEntry $entry): array
     {
-        $this->assertCanView($viewer, $section);
-
-        if ($entry->type === CalendarEntryType::Holiday || ! $this->seesModules($viewer, $section)) {
-            return [];
-        }
-
-        $linked = $entry->sections()->pluck('portal_sections.id')->all();
-
-        if (! in_array($section->getKey(), $linked, true)) {
-            return [];
-        }
-
-        $modules = $this->visibleModules($section, $linked);
-
-        $data = [];
-
-        foreach ($modules->groupBy(fn (CalendarModule $m) => $m->kind->value) as $group) {
-            $data += ModuleTypes::for($group->first())->forEntryBatch($group, $entry);
-        }
-
-        $result = [];
-
-        foreach ($modules as $module) {
-            if ($data[$module->getKey()] === null) {
-                continue;
-            }
-
-            $result[] = [
-                'module' => $module,
-                'team' => $module->section,
-                'own' => (int) $module->portal_section_id === $section->getKey(),
-                'data' => $data[$module->getKey()],
-            ];
-        }
-
-        return $result;
+        return $this->modulesForEntries($viewer, $section, collect([$entry]))[$entry->getKey()] ?? [];
     }
 
     /**
-     * For agenda rows: the names of the visible modules with content on each entry, in pop-up order.
+     * modulesFor for a page of entries, with a fixed number of queries however many entries and modules there are.
+     * Entries with nothing visible are left out.
      *
-     * @param  Collection<int, CalendarEntry>  $entries  with their sections loaded
-     * @return array<int, list<string>> entry id => module names
+     * @param  BaseCollection<int, CalendarEntry>  $entries
+     * @return array<int, list<array{module: CalendarModule, team: PortalSection, own: bool, data: array}>> entry id => modules, in pop-up order
      */
-    public function markersFor(User $viewer, PortalSection $section, Collection $entries): array
+    public function modulesForEntries(User $viewer, PortalSection $section, BaseCollection $entries): array
     {
         $this->assertCanView($viewer, $section);
 
-        if (! $this->seesModules($viewer, $section)) {
+        $entryIds = $entries
+            ->reject(fn (CalendarEntry $e): bool => $e->type === CalendarEntryType::Holiday)
+            ->map(fn (CalendarEntry $e): int => (int) $e->getKey())
+            ->values()->all();
+
+        if ($entryIds === [] || ! $this->seesModules($viewer, $section)) {
             return [];
         }
 
-        $linkedById = $entries
-            ->reject(fn (CalendarEntry $e): bool => $e->type === CalendarEntryType::Holiday)
-            ->mapWithKeys(fn (CalendarEntry $e): array => [$e->getKey() => $e->sections->map(fn ($s): int => (int) $s->getKey())->all()])
-            ->filter(fn (array $linked): bool => in_array($section->getKey(), $linked, true));
+        $linkedById = DB::table('calendar_entry_section')
+            ->whereIn('calendar_entry_id', $entryIds)
+            ->get(['calendar_entry_id', 'portal_section_id'])
+            ->groupBy(fn ($row): int => (int) $row->calendar_entry_id)
+            ->map(fn (BaseCollection $rows): array => $rows->map(fn ($row): int => (int) $row->portal_section_id)->all())
+            ->filter(fn (array $linked): bool => in_array((int) $section->getKey(), $linked, true));
 
         if ($linkedById->isEmpty()) {
             return [];
         }
 
         $modules = $this->visibleModules($section, $linkedById->flatten()->unique()->values()->all());
-        $withContent = [];
+        $data = [];
 
         foreach ($modules->groupBy(fn (CalendarModule $m) => $m->kind->value) as $group) {
-            foreach (ModuleTypes::for($group->first())->withContent($group, $linkedById->keys()->all()) as $entryId => $moduleIds) {
-                foreach ($moduleIds as $moduleId) {
-                    $withContent[$entryId][$moduleId] = true;
+            foreach (ModuleTypes::for($group->first())->forEntries($group, $linkedById->keys()->all()) as $entryId => $byModule) {
+                foreach ($byModule as $moduleId => $moduleData) {
+                    $data[$entryId][$moduleId] = $moduleData;
                 }
             }
         }
 
-        $markers = [];
+        $result = [];
 
-        foreach ($linkedById as $entryId => $linked) {
-            $names = $modules
-                ->filter(fn (CalendarModule $m): bool => isset($withContent[$entryId][$m->getKey()]) && in_array((int) $m->portal_section_id, $linked, true))
-                ->map(fn (CalendarModule $m): string => $m->name)
-                ->values()->all();
+        foreach ($entryIds as $entryId) {
+            $linked = $linkedById->get($entryId);
 
-            if ($names !== []) {
-                $markers[$entryId] = $names;
+            if ($linked === null) {
+                continue;
+            }
+
+            foreach ($modules as $module) {
+                if (! isset($data[$entryId][$module->getKey()]) || ! in_array((int) $module->portal_section_id, $linked, true)) {
+                    continue;
+                }
+
+                $result[$entryId][] = [
+                    'module' => $module,
+                    'team' => $module->section,
+                    'own' => (int) $module->portal_section_id === (int) $section->getKey(),
+                    'data' => $data[$entryId][$module->getKey()],
+                ];
             }
         }
 
-        return $markers;
+        return $result;
     }
 
     /**

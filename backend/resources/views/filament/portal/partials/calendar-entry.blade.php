@@ -49,7 +49,7 @@
                 </div>
             @else
                 @if ($block['data'] !== null)
-                    @include('portal.calendar.modules.'.$module->kind->value, ['module' => $module] + $block['data'])
+                    @include('portal.calendar.modules.'.$module->kind->value, ['module' => $module, 'me' => $me ?? null] + $block['data'])
                 @else
                     <h4>{{ $module->name }}</h4>
                     <p class="portal-cal__nothing">Nothing yet.</p>

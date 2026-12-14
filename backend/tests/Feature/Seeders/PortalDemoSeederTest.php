@@ -142,7 +142,7 @@ test('the published Worship rota shows Joseph and Mary on Bass and James\'s note
     $roles = collect($rota['data']['rotas'][0]['roles'])->keyBy('name');
 
     expect(collect($roles['Bass']['people'])->pluck('name')->all())->toBe(['Joseph Smith', 'Mary Jones']);
-    expect($roles['Acoustic G']['people'][0])->toBe(['name' => 'James Brown', 'note' => 'support back up']);
+    expect($roles['Acoustic G']['people'][0])->toMatchArray(['name' => 'James Brown', 'note' => 'support back up']);
 
     $lineup = $roles->map(fn ($r) => collect($r['people'])->map(fn ($p) => $p['note'] ? "{$p['name']} ({$p['note']})" : $p['name'])->all())->all();
     expect($lineup)->toBe([

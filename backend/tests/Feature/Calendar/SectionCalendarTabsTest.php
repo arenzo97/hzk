@@ -87,7 +87,7 @@ it('Calendar settings is only for Portal Admins', function () {
     settings($member, $this->music)->assertForbidden();
 });
 
-it('the agenda lists upcoming entries with time, venue and team badges', function () {
+it('the agenda lists upcoming entries with time, venue and their content', function () {
     $member = person($this->music);
     $date = $this->today->addDays(3);
     $sunday = entry([$this->music, $this->media], [
@@ -102,7 +102,7 @@ it('the agenda lists upcoming entries with time, venue and team badges', functio
     calendar($member, $this->music)
         ->assertSet('view', 'agenda')
         ->assertSee(mb_strtoupper($date->format('F Y')))
-        ->assertSeeInOrder(['10:30–12:30', 'Sunday Service', 'Main hall', 'Music', 'Media', 'Setlist'])
+        ->assertSeeInOrder(['10:30–12:30', 'Sunday Service', 'Main hall', 'Setlist', 'Songs'])
         ->assertSee('Bank holiday')
         ->assertSee('(holiday)')
         ->assertDontSee('Media only')

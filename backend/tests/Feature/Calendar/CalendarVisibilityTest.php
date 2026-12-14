@@ -261,7 +261,7 @@ it('does not show draft changes made to a published rota after publishing', func
     expect(json_encode($modules[0]['data']))->toContain('Published Pat')->not->toContain('Dan');
 });
 
-it('marks which visible modules have content on each entry', function () {
+it('batches the visible modules with content for many entries, as modulesFor has them', function () {
     $one = vEntry([$this->music, $this->media], ['date' => '2026-03-01']);
     $two = vEntry([$this->music], ['date' => '2026-03-08']);
     $empty = vEntry([$this->music], ['date' => '2026-03-15']);
@@ -281,31 +281,54 @@ it('marks which visible modules have content on each entry', function () {
     [$from, $to] = vRange();
     $member = vMember($this->music);
     $entries = $this->dir->entriesFor($member, $this->music, $from, $to);
+    $batched = $this->dir->modulesForEntries($member, $this->music, $entries);
 
-    expect($this->dir->markersFor($member, $this->music, $entries))->toBe([
+    expect(array_map(fn ($m) => vNames($m), $batched))->toBe([
         $one->id => ['Setlist', 'Camera plan'],
         $two->id => ['Rota'],
-    ]);
+    ])
+        ->and($batched[$one->id][0]['data'])->toBe(['html' => '<p>a</p>'])
+        ->and($batched[$one->id][1]['own'])->toBeFalse()
+        ->and($batched[$two->id][0]['data']['rotas'][0]['roles'][0]['people'][0]['name'])->toBe('Pat');
+
+    foreach ([$one, $two, $empty, $holiday] as $entry) {
+        expect(vNames($this->dir->modulesFor($member, $this->music, $entry)))->toBe(vNames($batched[$entry->id] ?? []));
+    }
 
     $viewAllless = User::factory()->create();
     Permission::findOrCreate('ManageAllMembers:PortalSection');
     $viewAllless->givePermissionTo('ManageAllMembers:PortalSection');
-    expect($this->dir->markersFor($viewAllless, $this->music, $entries))->toBe([]);
+    expect($this->dir->modulesForEntries($viewAllless, $this->music, $entries))->toBe([]);
 });
 
-it('marks content with a fixed number of queries', function () {
+it('batches content for many entries with a fixed number of queries', function () {
     [$from, $to] = vRange();
     $member = vMember($this->music);
-    foreach (range(1, 10) as $i) {
-        $entry = vEntry([$this->music], ['date' => sprintf('2026-04-%02d', $i)]);
-        vText($this->music, $entry, 'Notes '.$i, '<p>x</p>');
-    }
-    $entries = $this->dir->entriesFor($member, $this->music, $from, $to);
+    $rota = Rota::factory()->published()->create(['portal_section_id' => $this->music->id]);
+    $make = function (int $from, int $to) use ($rota): void {
+        foreach (range($from, $to) as $i) {
+            $entry = vEntry([$this->music, $this->media], ['date' => sprintf('2026-04-%02d', $i)]);
+            vText($this->music, $entry, 'Notes '.$i, '<p>x</p>');
+            vText($this->media, $entry, 'Shared '.$i, '<p>y</p>', [$this->music]);
+            RotaPublishedAssignment::create([
+                'rota_id' => $rota->id, 'calendar_entry_id' => $entry->id, 'date' => $entry->date->format('Y-m-d'), 'label' => 'x',
+                'role_name' => 'Vocals', 'role_sort' => 1, 'person_name' => 'Pat '.$i,
+            ]);
+        }
+    };
+    $count = function () use ($member, $from, $to): int {
+        $entries = $this->dir->entriesFor($member, $this->music, $from, $to);
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->dir->modulesForEntries($member, $this->music, $entries);
+        DB::disableQueryLog();
 
-    DB::enableQueryLog();
-    $this->dir->markersFor($member, $this->music, $entries);
-    $queries = count(DB::getQueryLog());
-    DB::disableQueryLog();
+        return count(DB::getQueryLog());
+    };
 
-    expect($queries)->toBeLessThan(10);
+    $make(1, 3);
+    $few = $count();
+    $make(4, 10);
+
+    expect($count())->toBe($few);
 });

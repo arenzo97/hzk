@@ -19,47 +19,29 @@ final class RotaModule implements CalendarModuleType
 
     public function forEntry(CalendarModule $module, CalendarEntry $entry): ?array
     {
-        return $this->forEntryBatch(collect([$module]), $entry)[$module->getKey()];
+        return $this->forEntries(collect([$module]), [(int) $entry->getKey()])[$entry->getKey()][$module->getKey()] ?? null;
     }
 
-    public function forEntryBatch(Collection $modules, CalendarEntry $entry): array
+    public function forEntries(Collection $modules, array $entryIds): array
     {
-        $bySection = RotaPublishedAssignment::query()
-            ->where('calendar_entry_id', $entry->getKey())
+        $moduleOfSection = $modules->mapWithKeys(fn (CalendarModule $m): array => [(int) $m->portal_section_id => (int) $m->getKey()]);
+
+        $byEntry = RotaPublishedAssignment::query()
+            ->whereIn('calendar_entry_id', $entryIds)
             ->whereHas('rota', fn ($q) => $q
-                ->whereIn('portal_section_id', $modules->map(fn (CalendarModule $m) => $m->portal_section_id)->all())
+                ->whereIn('portal_section_id', $moduleOfSection->keys()->all())
                 ->where('status', RotaStatus::Published->value))
             ->with(['rota:id,name,portal_section_id', 'person:id,first_name,last_name'])
             ->orderBy('rota_id')->orderBy('role_sort')->orderBy('id')
             ->get()
-            ->groupBy(fn ($a): int => (int) $a->rota->portal_section_id);
+            ->groupBy(fn ($a): int => (int) $a->calendar_entry_id);
 
         $result = [];
 
-        foreach ($modules as $module) {
-            $assignments = $bySection->get((int) $module->portal_section_id);
-            $result[$module->getKey()] = $assignments === null || $assignments->isEmpty() ? null : $this->shape($assignments);
-        }
-
-        return $result;
-    }
-
-    public function withContent(Collection $modules, array $entryIds): array
-    {
-        $moduleOfSection = $modules->mapWithKeys(fn (CalendarModule $m): array => [(int) $m->portal_section_id => (int) $m->getKey()]);
-
-        $pairs = RotaPublishedAssignment::query()
-            ->join('rotas', 'rotas.id', '=', 'rota_published_assignments.rota_id')
-            ->whereIn('rota_published_assignments.calendar_entry_id', $entryIds)
-            ->whereIn('rotas.portal_section_id', $moduleOfSection->keys()->all())
-            ->where('rotas.status', RotaStatus::Published->value)
-            ->distinct()
-            ->get(['rota_published_assignments.calendar_entry_id', 'rotas.portal_section_id']);
-
-        $result = [];
-
-        foreach ($pairs as $pair) {
-            $result[(int) $pair->calendar_entry_id][] = $moduleOfSection[(int) $pair->portal_section_id];
+        foreach ($byEntry as $entryId => $assignments) {
+            foreach ($assignments->groupBy(fn ($a): int => (int) $a->rota->portal_section_id) as $sectionId => $inSection) {
+                $result[(int) $entryId][$moduleOfSection[(int) $sectionId]] = $this->shape($inSection);
+            }
         }
 
         return $result;
@@ -72,6 +54,7 @@ final class RotaModule implements CalendarModuleType
             'roles' => $inRota->groupBy(fn ($a): string => $a->role_sort.'|'.$a->role_name)->map(fn ($inRole): array => [
                 'name' => $inRole->first()->role_name,
                 'people' => $inRole->map(fn ($a): array => [
+                    'person_id' => $a->person_id === null ? null : (int) $a->person_id,
                     'name' => (string) ($a->person?->name ?? $a->person_name),
                     'note' => $a->note,
                 ])->values()->all(),

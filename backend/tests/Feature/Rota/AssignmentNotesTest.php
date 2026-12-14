@@ -59,7 +59,7 @@ it('a note shows as "James (support back up)" on the published rota, the calenda
 
     $module = CalendarModule::query()->where('portal_section_id', $this->section->id)->where('kind', 'rota')->firstOrFail();
     $data = (new RotaModule)->forEntry($module, $this->date->entry);
-    expect($data['rotas'][0]['roles'][0]['people'][0])->toBe(['name' => 'James Lee', 'note' => 'support back up']);
+    expect($data['rotas'][0]['roles'][0]['people'][0])->toMatchArray(['name' => 'James Lee', 'note' => 'support back up']);
     expect((new RotaModule)->render($module, $this->date->entry)->render())->toContain('James Lee (support back up)');
 
     $share = app(PublicShares::class)->create($this->rota, $this->admin);

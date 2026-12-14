@@ -25,26 +25,28 @@
                 <ul class="portal-cal__list">
                     @foreach ($entries as $entry)
                         @php($holiday = $entry->type === \App\Enums\CalendarEntryType::Holiday)
-                        <li wire:key="entry-{{ $entry->id }}">
-                            <button type="button" @class(['portal-cal__row', 'is-holiday' => $holiday]) wire:click="openEntry({{ $entry->id }})">
+                        @php($blocks = $agenda['blocks'][$entry->id] ?? [])
+                        <li wire:key="entry-{{ $entry->id }}" @class(['portal-cal__card', 'is-holiday' => $holiday, 'is-compact' => $blocks === []])>
+                            <button type="button" class="portal-cal__row" wire:click="openEntry({{ $entry->id }})">
                                 <span class="portal-cal__date">{{ $entry->date->format('D j') }}</span>
                                 <span class="portal-cal__time">{{ \App\Livewire\Portal\SectionCalendar::timeLabel($entry) }}</span>
                                 <span class="portal-cal__title">{{ $entry->title }}@if (filled($entry->venue)) <span class="portal-cal__venue">· {{ $entry->venue }}</span>@endif</span>
-                                <span class="portal-cal__teams">
-                                    @if ($holiday)
-                                        <span class="portal-cal__holiday">(holiday)</span>
-                                    @else
-                                        @foreach (\App\Livewire\Portal\SectionCalendar::teams($entry) as $team)
-                                            <span class="portal-cal__badge">{{ $team->name }}</span>
-                                        @endforeach
-                                    @endif
-                                </span>
-                                <span class="portal-cal__markers">
-                                    @foreach ($agenda['markers'][$entry->id] ?? [] as $marker)
-                                        <span class="portal-cal__marker">{{ $marker }}</span>
-                                    @endforeach
-                                </span>
+                                @if ($holiday)
+                                    <span class="portal-cal__holiday">(holiday)</span>
+                                @elseif ($blocks === [])
+                                    <span class="portal-cal__nothing">(nothing added yet)</span>
+                                @endif
                             </button>
+                            @if ($blocks !== [])
+                                <div class="portal-cal__content"
+                                    x-on:click="if (! $event.target.closest('a, button') && ! window.getSelection()?.toString()) $wire.openEntry({{ $entry->id }})">
+                                    @foreach ($blocks as $block)
+                                        <div class="portal-cal__inline" wire:key="entry-{{ $entry->id }}-module-{{ $block['module']->id }}">
+                                            @include('portal.calendar.modules.'.$block['module']->kind->value, ['module' => $block['module'], 'inline' => true, 'me' => $me] + $block['data'])
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @endif
                         </li>
                     @endforeach
                 </ul>

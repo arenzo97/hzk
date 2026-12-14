@@ -43,8 +43,8 @@ use Livewire\Component;
 use Throwable;
 
 /**
- * A section's Calendar tab: an agenda (or month grid) of the entries the section sees, a pop-up per entry
- * with its modules, and inline text editing for the section's Portal Admins. Every id is re-resolved
+ * A section's Calendar tab: an agenda of entry cards with their modules' content inline (or a month grid),
+ * a pop-up per entry with full details, and inline text editing for the section's Portal Admins. Every id is re-resolved
  * through CalendarDirectory, so a tampered id 404s.
  */
 class SectionCalendar extends Component implements HasActions, HasSchemas
@@ -454,7 +454,11 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
         Notification::make()->danger()->title($message)->send();
     }
 
-    /** @return array{months: Collection<string, Collection<int, CalendarEntry>>, hasMore: bool, markers: array<int, list<string>>} */
+    /**
+     * The agenda page, with each entry's visible module content batch-loaded for inline cards.
+     *
+     * @return array{months: Collection<string, Collection<int, CalendarEntry>>, hasMore: bool, blocks: array<int, list<array{module: CalendarModule, team: PortalSection, own: bool, data: array}>>}
+     */
     private function agenda(PortalSection $section): array
     {
         $today = PortalTime::today();
@@ -473,8 +477,25 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
         return [
             'months' => $shown->groupBy(fn (CalendarEntry $e): string => $e->date->format('Y-m')),
             'hasMore' => $entries->count() > $this->limit,
-            'markers' => $this->directory()->markersFor($this->user(), $section, $shown),
+            'blocks' => array_map(self::agendaOrder(...), $this->directory()->modulesForEntries($this->user(), $section, $shown)),
         ];
+    }
+
+    /**
+     * Agenda cards lead with the team's own Rota, then its other modules in settings order, then shared ones.
+     *
+     * @param  list<array{module: CalendarModule, team: PortalSection, own: bool, data: array}>  $blocks
+     * @return list<array{module: CalendarModule, team: PortalSection, own: bool, data: array}>
+     */
+    private static function agendaOrder(array $blocks): array
+    {
+        return collect($blocks)
+            ->sortBy(fn (array $b, int $i): array => [
+                $b['own'] ? 0 : 1,
+                $b['own'] && $b['module']->kind === CalendarModuleKind::Rota ? 0 : 1,
+                $i,
+            ])
+            ->values()->all();
     }
 
     /** @return list<list<array{date: CarbonImmutable, inMonth: bool, isToday: bool, isPast: bool, entries: Collection<int, CalendarEntry>}>> */
@@ -566,6 +587,7 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
             'weeks' => $this->view === 'month' ? $this->weeks($section) : null,
             'monthLabel' => CarbonImmutable::create($this->year, $this->month, 1)->format('F Y'),
             'popup' => $this->popup($section),
+            'me' => $this->user()->person_id === null ? null : (int) $this->user()->person_id,
         ]);
     }
 }

@@ -16,21 +16,13 @@ interface CalendarModuleType
     public function forEntry(CalendarModule $module, CalendarEntry $entry): ?array;
 
     /**
-     * forEntry for many modules of this kind with one query, keyed by module id.
-     *
-     * @param  Collection<int, CalendarModule>  $modules
-     * @return array<int, array|null>
-     */
-    public function forEntryBatch(Collection $modules, CalendarEntry $entry): array;
-
-    /**
-     * Which of these modules (all of this kind) have content on which entries, with one query.
+     * forEntry for many modules of this kind on many entries, with a fixed number of queries.
      *
      * @param  Collection<int, CalendarModule>  $modules
      * @param  list<int>  $entryIds
-     * @return array<int, list<int>> entry id => ids of the modules with content on it
+     * @return array<int, array<int, array>> entry id => module id => data, only where there is something to show
      */
-    public function withContent(Collection $modules, array $entryIds): array;
+    public function forEntries(Collection $modules, array $entryIds): array;
 
     public function render(CalendarModule $module, CalendarEntry $entry): ?View;
 }
