@@ -230,6 +230,22 @@ Thu 8   19:30        Band rehearsal · Studio      Music                    ● 
 Mon 26               Bank holiday                 (holiday)
 ```
 
+**Calendar tab, revised after owner UX review (2026-12-14):** show things from the module itself, not who can see them.
+- Each agenda entry is a **card with its modules' content inline**: the viewer's team's Rota (roles → people with notes), then the team's text modules in settings order, then modules shared from other teams.
+- Modules are headed by **name only**. There are **no team badges and no module markers** on the agenda. *(My call: a shared module shows its name without its source team.)*
+- The **viewer's own name is highlighted** in rota content.
+- Long text is **clamped to a few lines with "Show more"**. An entry with no content shows one compact line. Holidays are one compact line.
+- The **pop-up stays for editing** (Portal Admins) and full details. Reading doesn't need it.
+- Content for the page of entries is **batch-loaded**: a constant number of queries per page, not per entry.
+
+```
+Sun 4 Jan · 10:30–12:30 · Sunday Service · Main hall
+  Rota     Song Leader Jane · Back ups Louis, Stephen, John · Bass Joseph, Mary
+           Acoustic G James (support back up) · Piano Peter, Matthew, Henry (supervising keys)
+  Setlist  Revival – original key ▸ · O come to the altar – D ▸ · I speak Jesus – E ▸
+Thu 8 Jan · 19:30 · Band rehearsal · Studio      (nothing added yet)
+```
+
 **Calendar settings tab:**
 - A list of modules: drag to reorder, rename, delete (with a confirm that names the content lost), and **Add module** (Text).
 - Each row has a **Shared with** multi-select of other active sections, with "Private" when empty.
