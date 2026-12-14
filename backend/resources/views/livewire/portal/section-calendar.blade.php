@@ -1,0 +1,107 @@
+<div class="portal-cal">
+    <div class="portal-cal__bar">
+        <div class="portal-cal__switch" role="group" aria-label="Calendar view">
+            <button type="button" wire:click="$set('view', 'agenda')" aria-pressed="{{ $view === 'agenda' ? 'true' : 'false' }}" @class(['is-active' => $view === 'agenda'])>Agenda</button>
+            <button type="button" wire:click="$set('view', 'month')" aria-pressed="{{ $view === 'month' ? 'true' : 'false' }}" @class(['is-active' => $view === 'month'])>Month</button>
+        </div>
+        @if ($view === 'agenda')
+            <label class="portal-cal__past"><input type="checkbox" wire:model.live="showPast"> Show past</label>
+        @endif
+        <div class="portal-cal__tools">
+            @foreach ([$this->newTeamEntryAction, $this->newEntryAction] as $action)
+                @if ($action->isVisible())
+                    {{ $action }}
+                @endif
+            @endforeach
+        </div>
+    </div>
+
+    @if ($agenda !== null)
+        @if ($agenda['months']->isEmpty())
+            <p class="portal-cal__empty">{{ $showPast ? 'No past entries.' : 'Nothing on the calendar yet.' }}</p>
+        @else
+            @foreach ($agenda['months'] as $monthKey => $entries)
+                <h3 class="portal-cal__month" wire:key="month-{{ $monthKey }}">{{ mb_strtoupper($entries->first()->date->format('F Y')) }}</h3>
+                <ul class="portal-cal__list">
+                    @foreach ($entries as $entry)
+                        @php($holiday = $entry->type === \App\Enums\CalendarEntryType::Holiday)
+                        <li wire:key="entry-{{ $entry->id }}">
+                            <button type="button" @class(['portal-cal__row', 'is-holiday' => $holiday]) wire:click="openEntry({{ $entry->id }})">
+                                <span class="portal-cal__date">{{ $entry->date->format('D j') }}</span>
+                                <span class="portal-cal__time">{{ \App\Livewire\Portal\SectionCalendar::timeLabel($entry) }}</span>
+                                <span class="portal-cal__title">{{ $entry->title }}@if (filled($entry->venue)) <span class="portal-cal__venue">· {{ $entry->venue }}</span>@endif</span>
+                                <span class="portal-cal__teams">
+                                    @if ($holiday)
+                                        <span class="portal-cal__holiday">(holiday)</span>
+                                    @else
+                                        @foreach (\App\Livewire\Portal\SectionCalendar::teams($entry) as $team)
+                                            <span class="portal-cal__badge">{{ $team->name }}</span>
+                                        @endforeach
+                                    @endif
+                                </span>
+                                <span class="portal-cal__markers">
+                                    @foreach ($agenda['markers'][$entry->id] ?? [] as $marker)
+                                        <span class="portal-cal__marker">{{ $marker }}</span>
+                                    @endforeach
+                                </span>
+                            </button>
+                        </li>
+                    @endforeach
+                </ul>
+            @endforeach
+
+            @if ($agenda['hasMore'])
+                <x-filament::button color="gray" wire:click="loadMore" class="portal-cal__more">Load more</x-filament::button>
+            @endif
+        @endif
+    @else
+        <div class="portal-month">
+            <div class="portal-month__bar">
+                <button type="button" class="portal-month__nav" wire:click="previousMonth" aria-label="Previous month">&lsaquo;</button>
+                <strong class="portal-month__title">{{ $monthLabel }}</strong>
+                <button type="button" class="portal-month__nav" wire:click="nextMonth" aria-label="Next month">&rsaquo;</button>
+            </div>
+
+            <div class="portal-month__grid" role="grid">
+                @foreach (['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as $name)
+                    <div class="portal-month__dow">{{ $name }}</div>
+                @endforeach
+
+                @foreach ($weeks as $week)
+                    @foreach ($week as $day)
+                        <div @class([
+                            'portal-month__day',
+                            'is-out' => ! $day['inMonth'],
+                            'is-past' => $day['isPast'],
+                            'is-today' => $day['isToday'],
+                        ]) wire:key="day-{{ $day['date']->format('Y-m-d') }}">
+                            <div class="portal-month__cell portal-month__cell--static">
+                                <span class="portal-month__number">{{ $day['date']->day }}</span>
+                                @foreach ($day['entries'] as $entry)
+                                    @php($time = $entry->starts_at ? substr((string) $entry->starts_at, 0, 5) : null)
+                                    <button type="button" wire:key="chip-{{ $entry->id }}" wire:click="openEntry({{ $entry->id }})"
+                                        @class(['portal-month__chip', 'is-on' => $entry->type !== \App\Enums\CalendarEntryType::Holiday])>
+                                        @if ($time)<span class="portal-month__time">{{ $time }}</span>@endif
+                                        <span class="portal-month__label">{{ $entry->title }}</span>
+                                    </button>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endforeach
+                @endforeach
+            </div>
+        </div>
+    @endif
+
+    @if ($popup !== null)
+        @teleport('body')
+        <div class="portal-build__modal portal-cal__modal" role="dialog" aria-modal="true" aria-label="{{ $popup['entry']->title }}" x-on:keydown.escape.window="$wire.closeEntry()" x-on:click.self="$wire.closeEntry()" x-trap.noscroll="true">
+            <div class="portal-build__panel portal-cal__panel">
+                @include('filament.portal.partials.calendar-entry', ['entry' => $popup['entry'], 'blocks' => $popup['blocks']])
+            </div>
+        </div>
+        @endteleport
+    @endif
+
+    <x-filament-actions::modals />
+</div>

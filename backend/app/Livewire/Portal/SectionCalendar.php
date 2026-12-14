@@ -1,0 +1,435 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Livewire\Portal;
+
+use App\Enums\CalendarEntryType;
+use App\Enums\CalendarModuleKind;
+use App\Models\CalendarEntry;
+use App\Models\CalendarModule;
+use App\Models\PortalSection;
+use App\Models\User;
+use App\Portal\Calendar\CalendarDirectory;
+use App\Portal\Calendar\CalendarEntries;
+use App\Portal\Calendar\CalendarModules;
+use App\Portal\PortalTime;
+use App\Portal\Sections\SectionDirectory;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
+use Filament\Actions\Action;
+use Filament\Actions\Concerns\InteractsWithActions;
+use Filament\Actions\Contracts\HasActions;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Field;
+use Filament\Forms\Components\RichEditor;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\TimePicker;
+use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Concerns\InteractsWithSchemas;
+use Filament\Schemas\Contracts\HasSchemas;
+use Filament\Schemas\Schema;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\View\View;
+use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
+use Livewire\Attributes\Locked;
+use Livewire\Component;
+use Throwable;
+
+/**
+ * A section's Calendar tab: an agenda (or month grid) of the entries the section sees, a pop-up per entry
+ * with its modules, and inline text editing for the section's Portal Admins. Every id is re-resolved
+ * through CalendarDirectory, so a tampered id 404s.
+ */
+class SectionCalendar extends Component implements HasActions, HasSchemas
+{
+    use InteractsWithActions;
+    use InteractsWithSchemas;
+
+    public const PAGE_SIZE = 50;
+
+    /** How far the agenda looks ahead or back. Series are generated 12 months ahead. */
+    private const RANGE_MONTHS = 24;
+
+    #[Locked]
+    public string $sectionSlug = '';
+
+    public string $view = 'agenda';
+
+    public bool $showPast = false;
+
+    #[Locked]
+    public int $limit = self::PAGE_SIZE;
+
+    #[Locked]
+    public int $year = 0;
+
+    #[Locked]
+    public int $month = 0;
+
+    #[Locked]
+    public ?int $openEntryId = null;
+
+    #[Locked]
+    public ?int $editingModuleId = null;
+
+    /** @var array<string, mixed>|null */
+    public ?array $textData = [];
+
+    public function mount(string $sectionSlug): void
+    {
+        $this->sectionSlug = $sectionSlug;
+        $this->section();
+
+        $today = PortalTime::today();
+        $this->year = $today->year;
+        $this->month = $today->month;
+    }
+
+    public function section(): PortalSection
+    {
+        return app(SectionDirectory::class)->findForUser($this->user(), $this->sectionSlug);
+    }
+
+    private function user(): User
+    {
+        /** @var User $user */
+        $user = auth()->user();
+
+        return $user;
+    }
+
+    private function directory(): CalendarDirectory
+    {
+        return app(CalendarDirectory::class);
+    }
+
+    public function updatedView(): void
+    {
+        if (! in_array($this->view, ['agenda', 'month'], true)) {
+            $this->view = 'agenda';
+        }
+    }
+
+    public function updatedShowPast(): void
+    {
+        $this->limit = self::PAGE_SIZE;
+    }
+
+    public function loadMore(): void
+    {
+        $this->limit += self::PAGE_SIZE;
+    }
+
+    public function previousMonth(): void
+    {
+        $this->shiftMonth(-1);
+    }
+
+    public function nextMonth(): void
+    {
+        $this->shiftMonth(1);
+    }
+
+    private function shiftMonth(int $by): void
+    {
+        $first = CarbonImmutable::create($this->year, $this->month, 1)->addMonthsNoOverflow($by);
+        $this->year = $first->year;
+        $this->month = $first->month;
+    }
+
+    public function openEntry(int $entryId): void
+    {
+        $this->openEntryId = $this->directory()->findEntry($this->user(), $this->section(), $entryId)->getKey();
+        $this->editingModuleId = null;
+    }
+
+    public function closeEntry(): void
+    {
+        $this->openEntryId = null;
+        $this->editingModuleId = null;
+    }
+
+    public function editText(int $moduleId): void
+    {
+        $section = $this->section();
+        abort_if($this->openEntryId === null, 404);
+        $entry = $this->directory()->findEntry($this->user(), $section, $this->openEntryId);
+        $module = $this->ownTextModule($section, $moduleId);
+        abort_unless($this->canWriteOn($section, $entry), 403);
+
+        $this->editingModuleId = $module->getKey();
+        $this->textForm->fill([
+            'body' => $module->texts()->where('calendar_entry_id', $entry->getKey())->value('body'),
+        ]);
+    }
+
+    public function cancelEdit(): void
+    {
+        $this->editingModuleId = null;
+    }
+
+    public function saveEditing(): void
+    {
+        if ($this->editingModuleId === null || $this->openEntryId === null) {
+            return;
+        }
+
+        $this->saveText($this->editingModuleId, $this->openEntryId, (string) ($this->textForm->getState()['body'] ?? ''));
+    }
+
+    /** The section's own text module on an entry it sees; CalendarModules decides who may write. */
+    public function saveText(int $moduleId, int $entryId, string $html): void
+    {
+        $section = $this->section();
+        $entry = $this->directory()->findEntry($this->user(), $section, $entryId);
+        $module = $this->ownTextModule($section, $moduleId);
+
+        try {
+            app(CalendarModules::class)->saveText($this->user(), $module, $entry, $html);
+        } catch (AuthorizationException) {
+            abort(403);
+        } catch (InvalidArgumentException $e) {
+            $this->refuse($e->getMessage());
+
+            return;
+        }
+
+        $this->editingModuleId = null;
+        Notification::make()->success()->title('Saved')->send();
+    }
+
+    public function textForm(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                RichEditor::make('body')
+                    ->hiddenLabel()
+                    ->toolbarButtons([['bold', 'italic', 'link'], ['bulletList', 'orderedList']])
+                    ->fileAttachments(false),
+            ])
+            ->statePath('textData');
+    }
+
+    private function ownTextModule(PortalSection $section, int $moduleId): CalendarModule
+    {
+        $module = $section->modules()->where('kind', CalendarModuleKind::Text->value)->whereKey($moduleId)->first();
+        abort_if($module === null, 404);
+        $module->setRelation('section', $section);
+
+        return $module;
+    }
+
+    private function canWriteOn(PortalSection $section, CalendarEntry $entry): bool
+    {
+        return $entry->type !== CalendarEntryType::Holiday
+            && ! $entry->isPast()
+            && app(CalendarModules::class)->canWrite($this->user(), $section)
+            && $entry->sections()->whereKey($section->getKey())->exists();
+    }
+
+    public function newTeamEntryAction(): Action
+    {
+        return Action::make('newTeamEntry')
+            ->label('New team entry')
+            ->icon('heroicon-o-plus')
+            ->modalHeading('New team entry')
+            ->modalDescription('Creates an entry on this team\'s calendar.')
+            ->modalSubmitActionLabel('Create')
+            ->visible(fn (): bool => app(SectionDirectory::class)->canManageRotas($this->user(), $this->section()))
+            ->schema([
+                DatePicker::make('date')->required()->native(false)->minDate(fn () => PortalTime::today()->format('Y-m-d'))
+                    ->default(fn () => PortalTime::today()->format('Y-m-d')),
+                ...$this->entryFields(),
+            ])
+            ->action(fn (array $data) => $this->createEntry($data, $this->section()));
+    }
+
+    public function newEntryAction(): Action
+    {
+        return Action::make('newEntry')
+            ->label('New entry')
+            ->icon('heroicon-o-plus')
+            ->color('gray')
+            ->modalHeading('New entry')
+            ->modalDescription('Creates a calendar entry and links it to the teams you choose.')
+            ->modalSubmitActionLabel('Create')
+            ->visible(fn (): bool => app(CalendarEntries::class)->holdsManage($this->user()))
+            ->schema([
+                Select::make('type')->required()->native(false)->live()->default('event')
+                    ->options(['event' => 'Event', 'holiday' => 'Holiday']),
+                DatePicker::make('date')->required()->native(false)->default(fn () => PortalTime::today()->format('Y-m-d')),
+                ...$this->entryFields(),
+                Select::make('section_ids')->label('Teams')->multiple()->native(false)
+                    ->options(fn (): array => PortalSection::query()->active()->ordered()->pluck('name', 'id')->all())
+                    ->default(fn (): array => [$this->section()->getKey()])
+                    ->visible(fn (Get $get): bool => $get('type') !== 'holiday'),
+            ])
+            ->action(fn (array $data) => $this->createEntry($data, null));
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private function createEntry(array $data, ?PortalSection $owner): void
+    {
+        $this->section();
+
+        try {
+            app(CalendarEntries::class)->create($this->user(), [
+                'type' => $owner === null ? ($data['type'] ?? 'event') : 'event',
+                'date' => filled($data['date'] ?? null) ? CarbonImmutable::parse((string) $data['date'], PortalTime::timezone())->format('Y-m-d') : null,
+                'title' => $data['title'] ?? null,
+                'starts_at' => $data['starts_at'] ?? null,
+                'ends_at' => $data['ends_at'] ?? null,
+                'venue' => $data['venue'] ?? null,
+                'section_ids' => array_map('intval', (array) ($data['section_ids'] ?? [])),
+            ], $owner);
+            Notification::make()->success()->title('Entry added')->send();
+        } catch (InvalidArgumentException|AuthorizationException|ValidationException $e) {
+            $this->refuse($this->reason($e));
+        }
+    }
+
+    /** @return list<Field> */
+    private function entryFields(): array
+    {
+        return [
+            TextInput::make('title')->required()->maxLength(120),
+            TimePicker::make('starts_at')->label('Starts')->seconds(false),
+            TimePicker::make('ends_at')->label('Ends')->seconds(false)->after('starts_at'),
+            TextInput::make('venue')->maxLength(120),
+        ];
+    }
+
+    private function reason(Throwable $e): string
+    {
+        return match (true) {
+            $e instanceof AuthorizationException => 'You cannot create this entry.',
+            $e instanceof ValidationException => (string) collect($e->errors())->flatten()->first(),
+            default => $e->getMessage(),
+        };
+    }
+
+    private function refuse(string $message): void
+    {
+        Notification::make()->danger()->title($message)->send();
+    }
+
+    /** @return array{months: Collection<string, Collection<int, CalendarEntry>>, hasMore: bool, markers: array<int, list<string>>} */
+    private function agenda(PortalSection $section): array
+    {
+        $today = PortalTime::today();
+        [$from, $to] = $this->showPast
+            ? [$today->subMonthsNoOverflow(self::RANGE_MONTHS), $today->subDay()]
+            : [$today, $today->addMonthsNoOverflow(self::RANGE_MONTHS)];
+
+        $entries = $this->directory()->entriesFor($this->user(), $section, $from, $to);
+
+        if ($this->showPast) {
+            $entries = $entries->reverse()->values();
+        }
+
+        $shown = $entries->take($this->limit);
+
+        return [
+            'months' => $shown->groupBy(fn (CalendarEntry $e): string => $e->date->format('Y-m')),
+            'hasMore' => $entries->count() > $this->limit,
+            'markers' => $this->directory()->markersFor($this->user(), $section, $shown),
+        ];
+    }
+
+    /** @return list<list<array{date: CarbonImmutable, inMonth: bool, isToday: bool, isPast: bool, entries: Collection<int, CalendarEntry>}>> */
+    private function weeks(PortalSection $section): array
+    {
+        $first = CarbonImmutable::create($this->year, $this->month, 1, 0, 0, 0, PortalTime::timezone());
+        $start = $first->startOfWeek(CarbonInterface::MONDAY);
+        $end = $first->endOfMonth()->startOfDay()->endOfWeek(CarbonInterface::SUNDAY)->startOfDay();
+        $today = PortalTime::today()->format('Y-m-d');
+
+        $byDay = $this->directory()->entriesFor($this->user(), $section, $start, $end)
+            ->groupBy(fn (CalendarEntry $e): string => $e->date->format('Y-m-d'));
+
+        $weeks = [];
+        $week = [];
+
+        for ($day = $start; $day <= $end; $day = $day->addDay()) {
+            $key = $day->format('Y-m-d');
+            $week[] = [
+                'date' => $day,
+                'inMonth' => $day->month === $this->month,
+                'isToday' => $key === $today,
+                'isPast' => $key < $today,
+                'entries' => $byDay->get($key, collect()),
+            ];
+
+            if (count($week) === 7) {
+                $weeks[] = $week;
+                $week = [];
+            }
+        }
+
+        return $weeks;
+    }
+
+    /** @return array{entry: CalendarEntry, blocks: list<array{module: CalendarModule, team: PortalSection, own: bool, data: ?array, editable: bool}>}|null */
+    private function popup(PortalSection $section): ?array
+    {
+        if ($this->openEntryId === null) {
+            return null;
+        }
+
+        $entry = $this->directory()->findEntry($this->user(), $section, $this->openEntryId);
+        $entry->load('sections');
+        $visible = collect($this->directory()->modulesFor($this->user(), $section, $entry));
+        $canWrite = $this->canWriteOn($section, $entry);
+
+        $own = $visible->where('own', true)->keyBy(fn (array $b): int => $b['module']->getKey());
+
+        if ($canWrite) {
+            foreach ($section->modules()->where('kind', CalendarModuleKind::Text->value)->get() as $module) {
+                if (! $own->has($module->getKey())) {
+                    $own->put($module->getKey(), ['module' => $module, 'team' => $section, 'own' => true, 'data' => null]);
+                }
+            }
+        }
+
+        $blocks = $own->sortBy(fn (array $b): array => [$b['module']->sort, $b['module']->getKey()])->values()
+            ->concat($visible->where('own', false)->values())
+            ->map(fn (array $b): array => $b + [
+                'editable' => $canWrite && $b['own'] && $b['module']->kind === CalendarModuleKind::Text,
+            ])
+            ->all();
+
+        return ['entry' => $entry, 'blocks' => $blocks];
+    }
+
+    /** "10:30–12:30", "19:30", or "" for an all-day entry. */
+    public static function timeLabel(CalendarEntry $entry): string
+    {
+        $start = $entry->starts_at ? substr((string) $entry->starts_at, 0, 5) : null;
+        $end = $entry->ends_at ? substr((string) $entry->ends_at, 0, 5) : null;
+
+        return $start === null ? '' : $start.($end !== null ? '–'.$end : '');
+    }
+
+    /** @return Collection<int, PortalSection> the entry's active teams, in section order */
+    public static function teams(CalendarEntry $entry): Collection
+    {
+        return $entry->sections->where('is_active', true)->sortBy([['sort', 'asc'], ['id', 'asc']])->values();
+    }
+
+    public function render(): View
+    {
+        $section = $this->section();
+
+        return view('livewire.portal.section-calendar', [
+            'agenda' => $this->view === 'agenda' ? $this->agenda($section) : null,
+            'weeks' => $this->view === 'month' ? $this->weeks($section) : null,
+            'monthLabel' => CarbonImmutable::create($this->year, $this->month, 1)->format('F Y'),
+            'popup' => $this->popup($section),
+        ]);
+    }
+}

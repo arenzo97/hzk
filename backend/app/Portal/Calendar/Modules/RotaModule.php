@@ -44,6 +44,27 @@ final class RotaModule implements CalendarModuleType
         return $result;
     }
 
+    public function withContent(Collection $modules, array $entryIds): array
+    {
+        $moduleOfSection = $modules->mapWithKeys(fn (CalendarModule $m): array => [(int) $m->portal_section_id => (int) $m->getKey()]);
+
+        $pairs = RotaPublishedAssignment::query()
+            ->join('rotas', 'rotas.id', '=', 'rota_published_assignments.rota_id')
+            ->whereIn('rota_published_assignments.calendar_entry_id', $entryIds)
+            ->whereIn('rotas.portal_section_id', $moduleOfSection->keys()->all())
+            ->where('rotas.status', RotaStatus::Published->value)
+            ->distinct()
+            ->get(['rota_published_assignments.calendar_entry_id', 'rotas.portal_section_id']);
+
+        $result = [];
+
+        foreach ($pairs as $pair) {
+            $result[(int) $pair->calendar_entry_id][] = $moduleOfSection[(int) $pair->portal_section_id];
+        }
+
+        return $result;
+    }
+
     private function shape(Collection $assignments): array
     {
         $rotas = $assignments->groupBy('rota_id')->map(fn ($inRota): array => [

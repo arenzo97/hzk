@@ -260,3 +260,52 @@ it('does not show draft changes made to a published rota after publishing', func
 
     expect(json_encode($modules[0]['data']))->toContain('Published Pat')->not->toContain('Dan');
 });
+
+it('marks which visible modules have content on each entry', function () {
+    $one = vEntry([$this->music, $this->media], ['date' => '2026-03-01']);
+    $two = vEntry([$this->music], ['date' => '2026-03-08']);
+    $empty = vEntry([$this->music], ['date' => '2026-03-15']);
+    $holiday = CalendarEntry::factory()->holiday()->create(['date' => '2026-03-02']);
+    vText($this->music, $one, 'Setlist', '<p>a</p>');
+    vText($this->media, $one, 'Camera plan', '<p>b</p>', [$this->music]);
+    vText($this->media, $one, 'Media private', '<p>c</p>');
+    $rota = Rota::factory()->published()->create(['portal_section_id' => $this->music->id]);
+    $draft = Rota::factory()->create(['portal_section_id' => $this->music->id]);
+    foreach ([[$rota, $two], [$draft, $empty]] as [$r, $e]) {
+        RotaPublishedAssignment::create([
+            'rota_id' => $r->id, 'calendar_entry_id' => $e->id, 'date' => $e->date->format('Y-m-d'), 'label' => 'x',
+            'role_name' => 'Vocals', 'role_sort' => 1, 'person_name' => 'Pat',
+        ]);
+    }
+
+    [$from, $to] = vRange();
+    $member = vMember($this->music);
+    $entries = $this->dir->entriesFor($member, $this->music, $from, $to);
+
+    expect($this->dir->markersFor($member, $this->music, $entries))->toBe([
+        $one->id => ['Setlist', 'Camera plan'],
+        $two->id => ['Rota'],
+    ]);
+
+    $viewAllless = User::factory()->create();
+    Permission::findOrCreate('ManageAllMembers:PortalSection');
+    $viewAllless->givePermissionTo('ManageAllMembers:PortalSection');
+    expect($this->dir->markersFor($viewAllless, $this->music, $entries))->toBe([]);
+});
+
+it('marks content with a fixed number of queries', function () {
+    [$from, $to] = vRange();
+    $member = vMember($this->music);
+    foreach (range(1, 10) as $i) {
+        $entry = vEntry([$this->music], ['date' => sprintf('2026-04-%02d', $i)]);
+        vText($this->music, $entry, 'Notes '.$i, '<p>x</p>');
+    }
+    $entries = $this->dir->entriesFor($member, $this->music, $from, $to);
+
+    DB::enableQueryLog();
+    $this->dir->markersFor($member, $this->music, $entries);
+    $queries = count(DB::getQueryLog());
+    DB::disableQueryLog();
+
+    expect($queries)->toBeLessThan(10);
+});

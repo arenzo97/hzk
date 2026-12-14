@@ -107,7 +107,7 @@ it('hides New from an ordinary member and refuses a direct call', function () {
     expect(Rota::query()->count())->toBe(0);
 });
 
-it('shows the Rotas header action and strip only when rotas are visible or manageable', function () {
+it('shows the Rotas header action only when rotas are visible or manageable', function () {
     $section = PortalSection::factory()->create();
     $member = rotaMember($section);
     $url = ROTA_LIST_URL.'/sections/'.$section->slug;
@@ -118,23 +118,21 @@ it('shows the Rotas header action and strip only when rotas are visible or manag
     $this->actingAs($member)->get($url)->assertDontSee('/rotas')->assertDontSee('Hidden draft');
 
     Rota::factory()->for($section, 'section')->published()->create(['name' => 'Band rota']);
-    $this->actingAs($member)->get($url)->assertSee('/sections/'.$section->slug.'/rotas')->assertSee('portal-rota-strip')->assertSee('Band rota');
+    $this->actingAs($member)->get($url)->assertSee('/sections/'.$section->slug.'/rotas')->assertDontSee('portal-rota-strip');
 
     $manager = rotaMember(PortalSection::factory()->create(['slug' => 'other']), PortalRole::Admin);
     $this->actingAs($manager)->get(ROTA_LIST_URL.'/sections/other')->assertSee('/sections/other/rotas')->assertDontSee('portal-rota-strip');
 });
 
-it('shows the summary line and description, escaped, in the list and the section strip', function () {
+it('shows the summary line and description, escaped, in the rota list', function () {
     $section = PortalSection::factory()->create();
     $rota = Rota::factory()->for($section, 'section')->published()->create(['name' => 'Band', 'description' => '<b>Bold</b> plan']);
     RotaDate::factory()->for($rota)->on('2026-03-01')->create();
     RotaDate::factory()->for($rota)->on('2026-03-08')->create();
     $member = rotaMember($section);
 
-    foreach (['/rotas', ''] as $suffix) {
-        $page = $this->actingAs($member)->get(ROTA_LIST_URL.'/sections/'.$section->slug.$suffix);
-        $page->assertOk()->assertSee('Every Sunday', false)->assertSee('&lt;b&gt;Bold&lt;/b&gt; plan', false)->assertDontSee('<b>Bold</b>', false);
-    }
+    $this->actingAs($member)->get(ROTA_LIST_URL.'/sections/'.$section->slug.'/rotas')
+        ->assertOk()->assertSee('Every Sunday', false)->assertSee('&lt;b&gt;Bold&lt;/b&gt; plan', false)->assertDontSee('<b>Bold</b>', false);
 });
 
 it('refuses a copy source from another section with a field error', function () {

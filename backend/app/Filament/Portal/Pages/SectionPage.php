@@ -9,6 +9,7 @@ use App\Models\PortalSection;
 use App\Models\Rota;
 use App\Models\SiteSetting;
 use App\Models\User;
+use App\Portal\Calendar\CalendarModules;
 use App\Portal\Rotas\RotaDirectory;
 use App\Portal\Sections\SectionDirectory;
 use App\Portal\Sections\SectionPages;
@@ -45,7 +46,7 @@ class SectionPage extends Page
         $this->resetInvalidTab();
     }
 
-    /** @return array<string, string> only the tabs that have content for this viewer */
+    /** @return array<string, string> the tabs this viewer gets: the website when it has pages, always the calendar */
     public function tabs(): array
     {
         $tabs = [];
@@ -54,8 +55,10 @@ class SectionPage extends Page
             $tabs['website'] = $this->websiteTabLabel();
         }
 
-        if ($this->canManageRotas() || $this->visibleRotas()->isNotEmpty()) {
-            $tabs['rotas'] = 'Rotas';
+        $tabs['calendar'] = 'Calendar';
+
+        if ($this->canManageCalendarModules()) {
+            $tabs['calendar-settings'] = 'Calendar settings';
         }
 
         return $tabs;
@@ -168,6 +171,14 @@ class SectionPage extends Page
         $user = auth()->user();
 
         return app(SectionDirectory::class)->canManageMembers($user, $this->section());
+    }
+
+    public function canManageCalendarModules(): bool
+    {
+        /** @var User $user */
+        $user = auth()->user();
+
+        return app(CalendarModules::class)->canManage($user, $this->section());
     }
 
     public function membersUrl(): string

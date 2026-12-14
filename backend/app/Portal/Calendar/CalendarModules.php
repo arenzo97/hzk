@@ -25,6 +25,12 @@ class CalendarModules
         return $this->sections->canManageMembers($user, $section);
     }
 
+    /** Writing a section's text is for its own Portal Admins only (not ManageAllMembers). */
+    public function canWrite(User $user, PortalSection $section): bool
+    {
+        return $section->is_active && $user->portalRoleIn($section) === PortalRole::Admin;
+    }
+
     public function addText(User $by, PortalSection $section, string $name): CalendarModule
     {
         $this->authorise($by, $section);
@@ -84,9 +90,7 @@ class CalendarModules
     /** Only the module section's Portal Admins, on an upcoming entry that section is linked to. Blank removes the text. */
     public function saveText(User $by, CalendarModule $module, CalendarEntry $entry, ?string $html): void
     {
-        $section = $module->section;
-
-        if (! $section->is_active || $by->portalRoleIn($section) !== PortalRole::Admin) {
+        if (! $this->canWrite($by, $module->section)) {
             throw new AuthorizationException('Only the team\'s Portal Admins can write its text.');
         }
 

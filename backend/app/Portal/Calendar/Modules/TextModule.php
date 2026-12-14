@@ -38,6 +38,21 @@ final class TextModule implements CalendarModuleType
         return $result;
     }
 
+    public function withContent(Collection $modules, array $entryIds): array
+    {
+        $result = [];
+
+        CalendarText::query()
+            ->whereIn('calendar_module_id', $modules->map(fn (CalendarModule $m) => $m->getKey())->all())
+            ->whereIn('calendar_entry_id', $entryIds)
+            ->get(['calendar_module_id', 'calendar_entry_id'])
+            ->each(function (CalendarText $text) use (&$result): void {
+                $result[(int) $text->calendar_entry_id][] = (int) $text->calendar_module_id;
+            });
+
+        return $result;
+    }
+
     public function render(CalendarModule $module, CalendarEntry $entry): ?View
     {
         $data = $this->forEntry($module, $entry);

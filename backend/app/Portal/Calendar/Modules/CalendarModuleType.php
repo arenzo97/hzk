@@ -23,5 +23,14 @@ interface CalendarModuleType
      */
     public function forEntryBatch(Collection $modules, CalendarEntry $entry): array;
 
+    /**
+     * Which of these modules (all of this kind) have content on which entries, with one query.
+     *
+     * @param  Collection<int, CalendarModule>  $modules
+     * @param  list<int>  $entryIds
+     * @return array<int, list<int>> entry id => ids of the modules with content on it
+     */
+    public function withContent(Collection $modules, array $entryIds): array;
+
     public function render(CalendarModule $module, CalendarEntry $entry): ?View;
 }
