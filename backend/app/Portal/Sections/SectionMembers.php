@@ -92,7 +92,9 @@ class SectionMembers
                 'created_by' => $actor->getKey(),
             ]);
 
-            $section->members()->syncWithoutDetaching([$person->getKey() => ['role' => PortalRole::Member->value, 'invited_by' => $actor->getKey()]]);
+            if (! $section->members()->whereKey($person->getKey())->exists()) {
+                $section->members()->attach($person->getKey(), ['role' => PortalRole::Member->value, 'invited_by' => $actor->getKey()]);
+            }
 
             return $person;
         });
@@ -102,6 +104,10 @@ class SectionMembers
     public function inviteExisting(PortalSection $section, Person $person, string $email, User $invitedBy): InviteResult
     {
         $email = mb_strtolower(trim($email));
+
+        if (! $section->members()->whereKey($person->getKey())->exists()) {
+            throw new InvalidArgumentException('That person is not in this section.');
+        }
 
         if ($person->hasAccount()) {
             throw new InvalidArgumentException('That person already has an account.');

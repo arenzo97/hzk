@@ -173,3 +173,22 @@ it('adds someone without an account from the admin relation manager', function (
 
     expect(Person::where('first_name', 'Gran')->firstOrFail()->sections()->whereKey($this->section->id)->exists())->toBeTrue();
 });
+
+it('leaves an existing membership untouched when re-adding the same account-less person', function () {
+    $person = $this->members->addWithoutAccount($this->section, 'Gran', 'Smith', 'gran@example.com', null, $this->admin);
+    $this->section->members()->updateExistingPivot($person->id, ['role' => PortalRole::Admin->value, 'invited_by' => null]);
+
+    $this->members->addWithoutAccount($this->section, 'Gran', 'Smith', 'gran@example.com', null, $this->admin);
+
+    $pivot = $this->section->members()->whereKey($person->id)->first()->pivot;
+    expect($pivot->role)->toBe(PortalRole::Admin)
+        ->and($pivot->invited_by)->toBeNull();
+});
+
+it('refuses to invite a person who is not in the section', function () {
+    $person = Person::factory()->create();
+
+    expect(fn () => $this->members->inviteExisting($this->section, $person, 'x@example.com', $this->admin))
+        ->toThrow(InvalidArgumentException::class);
+    expect(User::where('email', 'x@example.com')->exists())->toBeFalse();
+});
