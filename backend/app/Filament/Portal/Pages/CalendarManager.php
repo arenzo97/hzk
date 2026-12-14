@@ -10,7 +10,9 @@ use App\Models\CalendarEntry;
 use App\Models\User;
 use App\Portal\Calendar\CalendarEntries;
 use App\Portal\Calendar\CalendarSeriesService;
+use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
 use Filament\Forms\Components\Field;
@@ -57,7 +59,7 @@ class CalendarManager extends Page implements HasActions, HasSchemas, HasTable
     public function table(Table $table): Table
     {
         return CalendarEntriesTable::configure($table->query(CalendarEntry::query()))
-            ->recordActions([
+            ->recordActions([ActionGroup::make([
                 Action::make('edit')->label('Edit')->icon('heroicon-o-pencil-square')
                     ->modalHeading('Edit entry')
                     ->fillForm(fn (CalendarEntry $record): array => CalendarEntryForm::fill($record) + ['scope' => 'this'])
@@ -84,20 +86,25 @@ class CalendarManager extends Page implements HasActions, HasSchemas, HasTable
                     })),
                 Action::make('delete')->label('Delete')->icon('heroicon-o-trash')->color('danger')
                     ->requiresConfirmation()
-                    ->modalDescription('Deletes this entry. Its rota dates and notes go with it.')
-                    ->action(fn (CalendarEntry $record) => $this->guard(function () use ($record): void {
+                    ->modalHeading('Delete entry')
+                    ->modalDescription('Rota dates and notes on the deleted entries are removed with them.')
+                    ->schema(fn (CalendarEntry $record): array => [
+                        Radio::make('scope')->label('Delete')
+                            ->options(['this' => 'Just this entry', 'following' => 'This and all following'])
+                            ->default('this')->required()
+                            ->visible($record->calendar_series_id !== null),
+                    ])
+                    ->action(fn (CalendarEntry $record, array $data) => $this->guard(function () use ($record, $data): void {
+                        if (($data['scope'] ?? 'this') === 'following' && $record->calendar_series_id !== null) {
+                            app(CalendarSeriesService::class)->deleteFuture($this->user(), $record->series, CarbonImmutable::parse($record->date->format('Y-m-d'), 'Europe/London'));
+                            Notification::make()->success()->title('Entries deleted')->send();
+
+                            return;
+                        }
                         app(CalendarEntries::class)->delete($this->user(), $record);
                         Notification::make()->success()->title('Entry deleted')->send();
                     })),
-                Action::make('deleteFuture')->label('Delete series from here')->icon('heroicon-o-archive-box-x-mark')->color('danger')
-                    ->visible(fn (CalendarEntry $record): bool => $record->calendar_series_id !== null)
-                    ->requiresConfirmation()
-                    ->modalDescription("Deletes this series' entries from today onward. Past entries stay.")
-                    ->action(fn (CalendarEntry $record) => $this->guard(function () use ($record): void {
-                        app(CalendarSeriesService::class)->deleteFuture($this->user(), $record->series);
-                        Notification::make()->success()->title('Series deleted')->send();
-                    })),
-            ]);
+            ])->icon('heroicon-m-ellipsis-vertical')]);
     }
 
     /**

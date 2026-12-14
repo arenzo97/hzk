@@ -136,21 +136,67 @@ it('edit this and following splits the series', function () {
         ->and($from->series->id)->not->toBe($series->id);
 });
 
-it('deletes an entry and a series future entries', function () {
+it('groups the row actions in one menu', function () {
+    $this->actingAs(holder());
+    $entry = CalendarEntry::factory()->create();
+
+    Livewire::test(CalendarManager::class)
+        ->assertActionExists(TestAction::make('edit')->table($entry))
+        ->assertActionExists(TestAction::make('delete')->table($entry))
+        ->assertActionDoesNotExist(TestAction::make('deleteFuture')->table($entry));
+});
+
+it('deletes a standalone entry', function () {
+    $this->actingAs(holder());
+    $other = CalendarEntry::factory()->create();
+
+    Livewire::test(CalendarManager::class)->callAction(TestAction::make('delete')->table($other));
+
+    expect(CalendarEntry::count())->toBe(0);
+});
+
+function deleteSeries(): array
+{
     $user = holder();
-    $this->actingAs($user);
+    test()->actingAs($user);
     $series = app(CalendarSeriesService::class)->create($user, [
         'title' => 'Prayer', 'starts_on' => PortalTime::today()->format('Y-m-d'),
         'rule' => ['freq' => 'weekly', 'interval' => 1, 'weekday' => 3], 'section_ids' => [],
     ], null);
-    $first = $series->entries()->orderBy('date')->first();
-    $other = CalendarEntry::factory()->create();
+
+    return $series->entries()->orderBy('date')->get()->all();
+}
+
+it('deletes just one series entry', function () {
+    $entries = deleteSeries();
+    $before = CalendarEntry::count();
 
     Livewire::test(CalendarManager::class)
-        ->callAction(TestAction::make('delete')->table($other))
-        ->callAction(TestAction::make('deleteFuture')->table($first));
+        ->callAction(TestAction::make('delete')->table($entries[2]), ['scope' => 'this'])
+        ->assertHasNoActionErrors();
 
-    expect(CalendarEntry::count())->toBe(0);
+    expect(CalendarEntry::count())->toBe($before - 1)
+        ->and(CalendarEntry::find($entries[2]->id))->toBeNull()
+        ->and(CalendarEntry::find($entries[3]->id))->not->toBeNull();
+});
+
+it('deletes a series entry and all following, keeping earlier ones', function () {
+    $entries = deleteSeries();
+
+    Livewire::test(CalendarManager::class)
+        ->callAction(TestAction::make('delete')->table($entries[2]), ['scope' => 'following'])
+        ->assertHasNoActionErrors();
+
+    expect(CalendarEntry::pluck('id')->sort()->values()->all())->toBe(collect([$entries[0]->id, $entries[1]->id])->sort()->values()->all());
+});
+
+it('refuses to delete for a user without the permission', function () {
+    $entry = CalendarEntry::factory()->create();
+    $this->actingAs(User::factory()->create());
+
+    Livewire::test(CalendarManager::class)->assertStatus(404);
+
+    expect(CalendarEntry::find($entry->id))->not->toBeNull();
 });
 
 it('filters by team, type and from date', function () {

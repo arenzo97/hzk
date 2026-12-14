@@ -9,6 +9,7 @@ use App\Filament\Resources\CalendarEntries\Schemas\CalendarEntryForm;
 use App\Filament\Resources\CalendarEntries\Tables\CalendarEntriesTable;
 use App\Models\CalendarEntry;
 use BackedEnum;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Resources\Resource;
@@ -38,7 +39,7 @@ class CalendarEntryResource extends Resource
     public static function table(Table $table): Table
     {
         return CalendarEntriesTable::configure($table)
-            ->recordActions([EditAction::make(), DeleteAction::make()]);
+            ->recordActions([ActionGroup::make([EditAction::make(), DeleteAction::make()])->icon('heroicon-m-ellipsis-vertical')]);
     }
 
     public static function getPages(): array

@@ -189,20 +189,21 @@ class CalendarSeriesService
         });
     }
 
-    /** Deletes today's and later entries and stops the series; past entries stay. */
-    public function deleteFuture(User $by, CalendarSeries $series): void
+    /** Deletes entries from $from (never earlier than today) onward and stops the series; earlier entries stay. */
+    public function deleteFuture(User $by, CalendarSeries $series, ?CarbonImmutable $from = null): void
     {
         if (! $this->entries->canCreateFor($by, $series->ownerSection)) {
             throw new AuthorizationException;
         }
 
         $today = PortalTime::today();
+        $cutoff = $from !== null && $from->greaterThan($today) ? $from : $today;
 
-        DB::transaction(function () use ($series, $today) {
-            $series->entries()->whereDate('date', '>=', $today->format('Y-m-d'))->delete();
+        DB::transaction(function () use ($series, $cutoff) {
+            $series->entries()->whereDate('date', '>=', $cutoff->format('Y-m-d'))->delete();
 
             if ($series->entries()->exists()) {
-                $series->update(['until' => $today->subDay()->format('Y-m-d')]);
+                $series->update(['until' => $cutoff->subDay()->format('Y-m-d')]);
             } else {
                 $series->delete();
             }
