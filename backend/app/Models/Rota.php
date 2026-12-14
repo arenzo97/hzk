@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\AvailabilityMode;
 use App\Enums\RotaStatus;
 use App\Portal\Shares\PublicShares;
 use Database\Factories\RotaFactory;
@@ -19,7 +20,7 @@ class Rota extends Model
 
     protected $fillable = [
         'portal_section_id', 'name', 'description', 'status', 'availability_open',
-        'availability_requested_at', 'published_at', 'changes_published_at', 'announcement', 'published_announcement',
+        'availability_mode', 'availability_requested_at', 'published_at', 'changes_published_at', 'announcement', 'published_announcement',
     ];
 
     protected function casts(): array
@@ -27,6 +28,7 @@ class Rota extends Model
         return [
             'status' => RotaStatus::class,
             'availability_open' => 'boolean',
+            'availability_mode' => AvailabilityMode::class,
             'availability_requested_at' => 'datetime',
             'published_at' => 'datetime',
             'changes_published_at' => 'datetime',

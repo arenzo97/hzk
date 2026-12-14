@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Portal\Rotas;
 
+use App\Enums\AvailabilityMode;
 use App\Enums\AvailabilityStatus;
 use App\Models\Person;
 use App\Models\Rota;
@@ -40,6 +41,10 @@ class RotaAvailability
             throw new InvalidArgumentException('Availability cannot be changed for a past date.');
         }
 
+        if ($status === AvailabilityStatus::Available && $rota->availability_mode === AvailabilityMode::UnavailableOnly) {
+            throw new InvalidArgumentException('This rota only asks who is unavailable.');
+        }
+
         if ($status === null) {
             Answer::query()->where('rota_date_id', $date->getKey())->where('person_id', $person->getKey())->delete();
 
@@ -52,13 +57,25 @@ class RotaAvailability
         );
     }
 
+    /** What the rota shows for a stored answer: in unavailable-only mode, Available reads as Not set. */
+    public function effective(Rota $rota, ?AvailabilityStatus $stored): ?AvailabilityStatus
+    {
+        if ($rota->availability_mode === AvailabilityMode::UnavailableOnly && $stored === AvailabilityStatus::Available) {
+            return null;
+        }
+
+        return $stored;
+    }
+
     /** none, Available, Unavailable, none. */
     public function cycle(RotaDate $date, Person $person): ?AvailabilityStatus
     {
-        $current = Answer::query()->where('rota_date_id', $date->getKey())->where('person_id', $person->getKey())->first()?->status;
+        $stored = Answer::query()->where('rota_date_id', $date->getKey())->where('person_id', $person->getKey())->first()?->status;
+        $unavailableOnly = $date->rota->availability_mode === AvailabilityMode::UnavailableOnly;
+        $current = $this->effective($date->rota, $stored);
 
         $next = match ($current) {
-            null => AvailabilityStatus::Available,
+            null => $unavailableOnly ? AvailabilityStatus::Unavailable : AvailabilityStatus::Available,
             AvailabilityStatus::Available => AvailabilityStatus::Unavailable,
             AvailabilityStatus::Unavailable => null,
         };
@@ -75,7 +92,8 @@ class RotaAvailability
             ->whereIn('rota_date_id', $rota->dates()->select('rota_dates.id'))
             ->where('person_id', $person->getKey())
             ->get()
-            ->mapWithKeys(fn (Answer $answer) => [$answer->rota_date_id => $answer->status])
+            ->mapWithKeys(fn (Answer $answer) => [$answer->rota_date_id => $this->effective($rota, $answer->status)])
+            ->filter()
             ->all();
     }
 

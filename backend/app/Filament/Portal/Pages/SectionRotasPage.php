@@ -12,6 +12,7 @@ use App\Portal\Rotas\RotaDirectory;
 use App\Portal\Sections\SectionDirectory;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Repeater;
+use App\Enums\AvailabilityMode;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\Textarea;
@@ -92,6 +93,12 @@ class SectionRotasPage extends Page
                 ->schema([
                     TextInput::make('name')->required()->maxLength(120),
                     Textarea::make('description')->maxLength(1000),
+                    Select::make('availability_mode')
+                        ->label('Availability')
+                        ->options(collect(AvailabilityMode::cases())->mapWithKeys(fn (AvailabilityMode $m) => [$m->value => $m->label()])->all())
+                        ->default(AvailabilityMode::AvailableUnavailable->value)
+                        ->required()
+                        ->selectablePlaceholder(false),
                     Select::make('copy_roles_from')
                         ->label('Copy roles from…')
                         ->helperText('Copies role names, suggested tags and order. Roles you add below come after.')

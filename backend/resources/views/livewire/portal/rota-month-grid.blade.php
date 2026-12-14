@@ -18,7 +18,7 @@
     @elseif ($mode === 'availability')
         <p class="portal-month__hint">
             @if ($canAnswer)
-                Tap a highlighted entry to set your availability. Each tap cycles: available, unavailable, no answer.
+                Tap a highlighted entry to set your availability. {{ $rota->availability_mode === \App\Enums\AvailabilityMode::UnavailableOnly ? 'Each tap toggles unavailable. Not set means you are available.' : 'Each tap cycles: available, unavailable, no answer.' }}
             @elseif ($rota->availability_open)
                 Only members of the section can give availability.
             @else

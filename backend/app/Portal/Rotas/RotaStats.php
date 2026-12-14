@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Portal\Rotas;
 
+use App\Enums\AvailabilityMode;
 use App\Enums\AvailabilityStatus;
 use App\Models\Person;
 use App\Models\Rota;
@@ -22,6 +23,9 @@ class RotaStats
      *     unavailableAssigned: list<array{person: Person, date: Carbon, role: ?string}>,
      *     unused: list<Person>,
      *     availability: array{answered: int, notAnswered: int},
+     *     mode: AvailabilityMode,
+     *     unavailableByDate: array<int, int>,
+     *     unavailableByPerson: array<int, int>,
      * }
      */
     public function for(Rota $rota): array
@@ -71,12 +75,18 @@ class RotaStats
         $answeredIds = $answers->pluck('person_id')->unique();
         $answered = $members->keys()->filter(fn ($id) => $answeredIds->contains($id))->count();
 
+        $unavailableByDate = $dates->map(fn ($d) => $answers->where('rota_date_id', $d->id)->where('status', AvailabilityStatus::Unavailable)->filter(fn ($a) => $members->has($a->person_id))->count())->all();
+        $unavailableByPerson = $members->map(fn (Person $p) => $answers->where('person_id', $p->id)->where('status', AvailabilityStatus::Unavailable)->count())->all();
+
         return [
             'perMember' => $perMember,
             'unfilled' => $unfilled,
             'unavailableAssigned' => $unavailableAssigned,
             'unused' => $members->filter(fn (Person $p) => ! $byPerson->has($p->id))->values()->all(),
             'availability' => ['answered' => $answered, 'notAnswered' => $members->count() - $answered],
+            'mode' => $rota->availability_mode,
+            'unavailableByDate' => $unavailableByDate,
+            'unavailableByPerson' => $unavailableByPerson,
         ];
     }
 }

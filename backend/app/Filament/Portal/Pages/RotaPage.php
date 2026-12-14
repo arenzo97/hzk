@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Portal\Pages;
 
+use App\Enums\AvailabilityMode;
 use App\Models\PortalSection;
 use App\Models\Rota;
 use App\Models\User;
@@ -16,6 +17,7 @@ use App\Portal\Sections\SectionDirectory;
 use App\Portal\Shares\PublicShares;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Panel;
@@ -194,6 +196,24 @@ class RotaPage extends Page
     {
         return [
             ActionGroup::make([
+                Action::make('settings')
+                    ->label('Settings')
+                    ->icon('heroicon-o-cog-6-tooth')
+                    ->visible(fn (): bool => $this->canManageRotas())
+                    ->authorize(fn (): bool => $this->canManageRotas())
+                    ->fillForm(fn (): array => ['availability_mode' => $this->rota()->availability_mode->value])
+                    ->schema([
+                        Select::make('availability_mode')
+                            ->label('Availability')
+                            ->helperText('Switching keeps every answer. In unavailable-only, Available reads as Not set until you switch back.')
+                            ->options(collect(AvailabilityMode::cases())->mapWithKeys(fn (AvailabilityMode $m) => [$m->value => $m->label()])->all())
+                            ->required()
+                            ->selectablePlaceholder(false),
+                    ])
+                    ->action(function (array $data): void {
+                        $this->guard()->update(['availability_mode' => AvailabilityMode::from($data['availability_mode'])]);
+                        Notification::make()->title('Settings saved')->success()->send();
+                    }),
                 Action::make('makePublic')
                     ->label('Make public')
                     ->icon('heroicon-o-globe-alt')

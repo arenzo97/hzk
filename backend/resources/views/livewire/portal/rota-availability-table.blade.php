@@ -25,7 +25,11 @@
                                     {{ $status === 'available' ? 'Yes' : ($status === 'unavailable' ? 'No' : '–') }}
                                 </td>
                             @endforeach
-                            <td>{{ $summary[$date->id]['available'] }} yes, {{ $summary[$date->id]['unavailable'] }} no, {{ $summary[$date->id]['unanswered'] }} unanswered</td>
+                            @if ($rota->availability_mode === \App\Enums\AvailabilityMode::UnavailableOnly)
+                                <td>{{ $summary[$date->id]['unavailable'] }} unavailable</td>
+                            @else
+                                <td>{{ $summary[$date->id]['available'] }} yes, {{ $summary[$date->id]['unavailable'] }} no, {{ $summary[$date->id]['unanswered'] }} unanswered</td>
+                            @endif
                         </tr>
                     @endforeach
                 </tbody>

@@ -90,7 +90,21 @@
             <div class="portal-rota-stats">
                 <div>
                     <strong>Availability</strong>
-                    <p>{{ $stats['availability']['answered'] }} answered, {{ $stats['availability']['notAnswered'] }} not answered.</p>
+                    @if ($stats['mode'] === \App\Enums\AvailabilityMode::UnavailableOnly)
+                        <p>Not set counts as available.</p>
+                        <ul>
+                            @foreach ($stats['perMember'] as $row)
+                                <li>{{ $row['person']->name }}: {{ $stats['unavailableByPerson'][$row['person']->id] ?? 0 }} unavailable</li>
+                            @endforeach
+                        </ul>
+                        <ul>
+                            @foreach ($rota->dates()->from(\App\Portal\PortalTime::today()->format('Y-m-d'))->get() as $d)
+                                <li>{{ $d->date->format('D j M Y') }}: {{ $stats['unavailableByDate'][$d->id] ?? 0 }} unavailable</li>
+                            @endforeach
+                        </ul>
+                    @else
+                        <p>{{ $stats['availability']['answered'] }} answered, {{ $stats['availability']['notAnswered'] }} not answered.</p>
+                    @endif
                 </div>
                 <div>
                     <strong>Assignments per member</strong>

@@ -48,7 +48,8 @@ class RotaAvailabilityTable extends Component
         $answers = Answer::query()
             ->whereIn('rota_date_id', $dates->modelKeys())
             ->get()
-            ->mapWithKeys(fn (Answer $a) => [$a->rota_date_id.'-'.$a->person_id => $a->status->value]);
+            ->mapWithKeys(fn (Answer $a) => [$a->rota_date_id.'-'.$a->person_id => app(RotaAvailability::class)->effective($rota, $a->status)?->value])
+            ->filter();
 
         return view('livewire.portal.rota-availability-table', [
             'rota' => $rota,

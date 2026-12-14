@@ -67,7 +67,9 @@
                                                 @endif
                                             @else
                                                 <span class="portal-public__choices">
+                                                    @unless ($rota->availability_mode === \App\Enums\AvailabilityMode::UnavailableOnly)
                                                     <button type="button" @class(['is-yes', 'is-on' => $answer === 'available']) aria-pressed="{{ $answer === 'available' ? 'true' : 'false' }}" wire:click="setAvailability({{ $rotaDate->id }}, 'available')">Available</button>
+                                                    @endunless
                                                     <button type="button" @class(['is-no', 'is-on' => $answer === 'unavailable']) aria-pressed="{{ $answer === 'unavailable' ? 'true' : 'false' }}" wire:click="setAvailability({{ $rotaDate->id }}, 'unavailable')">Unavailable</button>
                                                     <button type="button" @class(['is-none', 'is-on' => $answer === null]) aria-pressed="{{ $answer === null ? 'true' : 'false' }}" wire:click="setAvailability({{ $rotaDate->id }}, null)">Not set</button>
                                                 </span>

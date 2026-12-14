@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Portal\Rotas;
 
+use App\Enums\AvailabilityMode;
 use App\Enums\AvailabilityStatus;
 use App\Models\Person;
 use App\Models\PortalSection;
@@ -36,6 +37,7 @@ class RotaBuilder
             $rota = $section->rotas()->create([
                 'name' => trim($data['name']),
                 'description' => filled($data['description'] ?? null) ? trim($data['description']) : null,
+                'availability_mode' => AvailabilityMode::tryFrom((string) ($data['availability_mode'] ?? '')) ?? AvailabilityMode::AvailableUnavailable,
             ]);
 
             $names = [];
@@ -146,7 +148,7 @@ class RotaBuilder
             ->map(fn (Person $person): array => [
                 'person' => $person,
                 'tags' => array_values($person->pivot?->tags ?? []),
-                'availability' => $answers->get($person->getKey())?->status,
+                'availability' => $this->availabilityFor($rota, $answers->get($person->getKey())?->status),
                 'viaPublicLink' => $answers->get($person->getKey())?->source === AvailabilityService::SOURCE_PUBLIC_LINK,
             ])
             ->sort(fn (array $a, array $b): int => [mb_strtolower($a['person']->name), $a['person']->getKey()]
@@ -156,6 +158,14 @@ class RotaBuilder
         [$suggested, $others] = $rows->partition(fn (array $row): bool => array_intersect($wanted, $row['tags']) !== []);
 
         return ['suggested' => $suggested->values(), 'others' => $others->values()];
+    }
+
+    /** Not set counts as available when the rota only asks who is unavailable. */
+    private function availabilityFor(Rota $rota, ?AvailabilityStatus $stored): ?AvailabilityStatus
+    {
+        $effective = app(AvailabilityService::class)->effective($rota, $stored);
+
+        return $effective === null && $rota->availability_mode === AvailabilityMode::UnavailableOnly ? AvailabilityStatus::Available : $effective;
     }
 
     public function setComplete(RotaDate $date, bool $complete): void
