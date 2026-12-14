@@ -9,6 +9,7 @@ use App\Models\CalendarEntry;
 use App\Models\CalendarModule;
 use App\Models\CalendarSeries;
 use App\Models\CalendarText;
+use App\Models\Page;
 use App\Models\Person;
 use App\Models\PortalSection;
 use App\Models\User;
@@ -63,6 +64,7 @@ class PortalDemoSeeder extends Seeder
 
         DB::transaction(function (): void {
             $this->seedSections();
+            $this->seedPages();
             $this->seedPeople();
             $this->seedCalendar();
             $this->seedModules();
@@ -85,6 +87,15 @@ class PortalDemoSeeder extends Seeder
                 ['slug' => $slug],
                 ['name' => $name, 'icon' => $icon, 'sort' => $sort, 'description' => $description, 'is_active' => true],
             );
+        }
+    }
+
+    private function seedPages(): void
+    {
+        $page = Page::query()->where('slug', 'socials')->first();
+
+        if ($page) {
+            $this->sections['eg-worship']->pages()->syncWithoutDetaching([$page->getKey() => ['sort' => 1]]);
         }
     }
 

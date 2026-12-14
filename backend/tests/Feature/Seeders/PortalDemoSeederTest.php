@@ -7,6 +7,7 @@ use App\Enums\RotaStatus;
 use App\Models\CalendarEntry;
 use App\Models\CalendarSeries;
 use App\Models\CalendarText;
+use App\Models\Page;
 use App\Models\Person;
 use App\Models\PortalSection;
 use App\Models\PublicShare;
@@ -269,4 +270,22 @@ test('published snapshots match the assignments', function () {
     expect($assignment->note)->toBe($row->note);
     expect($row->label)->toBe(CalendarEntry::find($row->calendar_entry_id)->title);
     expect($row->person_name)->toBe(Person::find($row->person_id)->name);
+});
+
+test('links the socials page to EG Worship once, however often it is seeded', function () {
+    $page = Page::factory()->create(['slug' => 'socials']);
+
+    seedDemo();
+    (new PortalDemoSeeder)->run();
+
+    expect(DB::table('portal_section_page')->count())->toBe(1);
+    $linked = worship()->pages()->get();
+    expect($linked->pluck('id')->all())->toBe([$page->id]);
+    expect($linked->first()->pivot->sort)->toBe(1);
+});
+
+test('seeds without the socials page and links nothing', function () {
+    seedDemo();
+
+    expect(DB::table('portal_section_page')->count())->toBe(0);
 });
