@@ -89,7 +89,7 @@
                                             <span class="portal-month__label">{{ $entry->title }}</span>
                                         </span>
                                         @if (filled($entry->venue))<span class="portal-month__venue">{{ $entry->venue }}</span>@endif
-                                        @if ($chip['you'])<span class="portal-month__you">{{ $chip['you'] }}</span>@endif
+                                        @if ($chip['you'])<span class="portal-month__you is-me">{{ $chip['you'] }}</span>@endif
                                         @if ($chip['preview'])<span class="portal-month__preview">{{ $chip['preview'] }}</span>@endif
                                     </button>
                                 @endforeach

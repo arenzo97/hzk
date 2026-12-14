@@ -129,6 +129,8 @@ it('the viewer\'s own name is highlighted', function () {
     aAssign($rota, $sunday, 'Vocals', 1, 'Jane Doe', null, $other);
     aAssign($rota, $sunday, 'Bass', 2, $member->person->name, 'late', $member->person);
 
+    expect(substr_count(agenda($member, $this->music)->html(), 'portal-person is-me'))->toBe(1);
+
     agenda($member, $this->music)
         ->assertSeeHtml('portal-person is-me')
         ->assertSeeHtml('<span class="portal-person__name">'.e($member->person->name).'</span>');
@@ -217,6 +219,7 @@ it('month view chips show venue, the viewer\'s roles and a text preview', functi
 
     expect($html)->toContain('portal-month__venue')
         ->toContain('Main hall')
+        ->toContain('portal-month__you is-me')
         ->toContain('You: Bass')
         ->toContain('Revival – original key')
         ->not->toContain('<strong>Revival')
@@ -224,6 +227,15 @@ it('month view chips show venue, the viewer\'s roles and a text preview', functi
         ->not->toContain('Jane Doe')
         ->not->toContain('portal-cal__badge')
         ->toContain('wire:click="openEntry('.$sunday->id.')"');
+});
+
+it('month view has no highlighted line when the viewer is not on the rota', function () {
+    $member = aMember($this->music);
+    $sunday = aEntry([$this->music], ['date' => $this->today->format('Y-m-d'), 'title' => 'Sunday Service']);
+    $rota = Rota::factory()->published()->create(['portal_section_id' => $this->music->id]);
+    aAssign($rota, $sunday, 'Vocals', 1, 'Jane Doe');
+
+    expect(agenda($member, $this->music)->set('view', 'month')->html())->not->toContain('portal-month__you');
 });
 
 it('month view shows several roles with notes', function () {

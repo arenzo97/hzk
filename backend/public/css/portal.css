@@ -517,8 +517,11 @@
 .portal-person__name { font-weight: 600; }
 .portal-person__note { font-size: 0.75rem; opacity: 0.7; }
 .portal-person.is-me { box-shadow: 0 0 0 2px rgb(var(--primary-500, 59 130 246)); }
+.portal-person.is-me, .portal-month__you.is-me { background: var(--warning-100, #fef3c7); color: var(--warning-950, #451a03); }
+.portal-person.is-me .portal-person__note { opacity: 0.85; }
 .portal-person.is-me .portal-person__name { text-decoration: underline; }
 .dark .portal-person { background: rgb(255 255 255 / 0.12); }
+.dark .portal-person.is-me, .dark .portal-month__you.is-me { background: var(--warning-500, #f59e0b); color: var(--warning-950, #451a03); }
 .calendar-module-rota li { display: flex; flex-wrap: wrap; gap: 0.25rem 0.4rem; align-items: center; }
 .portal-cal__me { background: rgb(250 204 21 / 0.45); color: inherit; border-radius: 0.2rem; padding: 0 0.15rem; font-weight: 600; }
 .portal-cal__more { justify-self: start; }
@@ -551,6 +554,7 @@
 .portal-month__chip--detail .portal-month__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .portal-month__venue, .portal-month__preview { font-weight: 400; opacity: 0.75; }
 .portal-month__you { font-weight: 600; }
+.portal-month__you.is-me { display: inline-block; padding: 0 0.4rem; border-radius: 999px; }
 @media (max-width: 640px) {
     .portal-cal__row { grid-template-columns: 3.5rem minmax(0, 1fr); gap: 0.15rem 0.6rem; }
     .portal-cal__date { grid-row: span 2; align-self: start; }
