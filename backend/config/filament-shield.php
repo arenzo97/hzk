@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use App\Filament\Resources\CalendarEntries\CalendarEntryResource;
 use App\Filament\Resources\PageResource;
 use App\Filament\Resources\PortalSections\PortalSectionResource;
 use App\Filament\Resources\Users\UserResource;
@@ -191,6 +192,10 @@ return [
             PortalSectionResource::class => [
                 'viewAll',
                 'manageAllMembers',
+            ],
+            // Adds "Manage:CalendarEntry" (change central calendar entries and holidays). The resource itself arrives with the admin calendar.
+            CalendarEntryResource::class => [
+                'manage',
             ],
         ],
         'exclude' => [
