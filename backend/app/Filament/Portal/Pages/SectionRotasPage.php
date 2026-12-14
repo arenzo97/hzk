@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Portal\Pages;
 
+use App\Enums\AvailabilityMode;
 use App\Models\PortalSection;
 use App\Models\Rota;
 use App\Models\User;
@@ -12,7 +13,6 @@ use App\Portal\Rotas\RotaDirectory;
 use App\Portal\Sections\SectionDirectory;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Repeater;
-use App\Enums\AvailabilityMode;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\Textarea;

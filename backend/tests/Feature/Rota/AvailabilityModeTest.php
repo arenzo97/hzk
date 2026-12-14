@@ -100,7 +100,7 @@ it('the public rota respects the mode', function () {
     Answer::query()->create(['rota_date_id' => $this->date->id, 'person_id' => $guest->id, 'status' => AvailabilityStatus::Available]);
 
     $page = Livewire::test(PublicRota::class, ['token' => $token])->call('pick', $guest->id)
-        ->assertSee('Unavailable')->assertSee('Not set')->assertDontSee("'available'");
+        ->assertSee('Unavailable')->assertSee('Not set')->assertDontSee("setAvailability({$this->date->id}, 'available')", false);
 
     $page->call('setAvailability', $this->date->id, 'available');
     expect(Answer::query()->sole()->status)->toBe(AvailabilityStatus::Available);
@@ -109,7 +109,7 @@ it('the public rota respects the mode', function () {
     expect(Answer::query()->sole()->status)->toBe(AvailabilityStatus::Unavailable);
 
     $this->rota->update(['availability_mode' => AvailabilityMode::AvailableUnavailable]);
-    Livewire::test(PublicRota::class, ['token' => $token])->call('pick', $guest->id)->assertSee("'available'", false);
+    Livewire::test(PublicRota::class, ['token' => $token])->call('pick', $guest->id)->assertSee("setAvailability({$this->date->id}, 'available')", false);
 });
 
 it('sets the mode on create and in Settings', function () {
@@ -123,4 +123,13 @@ it('sets the mode on create and in Settings', function () {
         ->callAction('settings', ['availability_mode' => 'available_unavailable'])
         ->assertHasNoActionErrors();
     expect($choir->fresh()->availability_mode)->toBe(AvailabilityMode::AvailableUnavailable);
+});
+
+it('does not let a non-manager run the rota Settings action', function () {
+    $member = User::factory()->create();
+    Members::add($this->section, $member);
+
+    Livewire::actingAs($member)->test(\App\Filament\Portal\Pages\RotaPage::class, ['slug' => $this->section->slug, 'rota' => $this->rota->id])
+        ->assertActionHidden('settings');
+    expect($this->rota->fresh()->availability_mode)->toBe(AvailabilityMode::UnavailableOnly);
 });
