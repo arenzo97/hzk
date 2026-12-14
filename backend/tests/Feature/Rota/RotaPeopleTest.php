@@ -4,6 +4,7 @@ namespace Tests\Feature\Rota\RotaPeopleTest;
 
 use App\Enums\PortalRole;
 use App\Livewire\Portal\RotaBuildGrid;
+use App\Livewire\Portal\RotaMonthGrid;
 use App\Models\Person;
 use App\Models\PortalSection;
 use App\Models\Rota;
@@ -18,6 +19,7 @@ use App\Notifications\RotaAvailabilityRequestNotification;
 use App\Notifications\RotaChangedNotification;
 use App\Notifications\RotaPublishedNotification;
 use App\Notifications\RotaWithdrawnNotification;
+use App\Portal\Rotas\PublishedRotaTable;
 use App\Portal\Rotas\RotaBuilder;
 use App\Portal\Rotas\RotaCleanup;
 use App\Portal\Rotas\RotaPublisher;
@@ -28,6 +30,7 @@ use Filament\Facades\Filament;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
 use Tests\Support\Members;
 
 beforeEach(function () {
@@ -190,4 +193,82 @@ it('lets a manager pick and assign an account-less person in the build grid', fu
         ->assertSee('Cara Smith');
 
     expect(RotaAssignment::query()->where('person_id', $cara->id)->exists())->toBeTrue();
+});
+
+it('keeps a pruned person\'s past published row with their name', function () {
+    $cara = noAccount($this->section, 'Cara');
+    $admin = User::factory()->create();
+    Members::add($this->section, $admin, PortalRole::Admin);
+    $past = RotaDate::factory()->for($this->rota)->create(['date' => '2026-02-01']);
+    RotaAssignment::query()->create(['rota_date_id' => $past->id, 'person_id' => $cara->id, 'rota_role_id' => $this->role->id]);
+    app(RotaPublisher::class)->publish($this->rota);
+
+    app(SectionMembers::class)->remove($this->section, $cara, $admin);
+
+    expect(Person::query()->whereKey($cara->id)->exists())->toBeFalse();
+    $row = PublishedRotaTable::for($this->rota->fresh())->past()->first();
+    expect($row['cells']['Keys'][0]['name'])->toBe('Cara Smith')
+        ->and($row['cells']['Keys'][0]['person_id'])->toBeNull()
+        ->and(app(RotaPublisher::class)->pendingChanges($this->rota->fresh())->removed)->toBe([]);
+});
+
+it('shows a person\'s current name on published rows', function () {
+    $cara = noAccount($this->section, 'Cara');
+    app(RotaBuilder::class)->assign($this->date, $cara, $this->role);
+    app(RotaPublisher::class)->publish($this->rota);
+
+    $cara->update(['first_name' => 'Carol']);
+
+    expect(PublishedRotaTable::for($this->rota->fresh())->upcoming()->first()['cells']['Keys'][0]['name'])->toBe('Carol Smith');
+});
+
+it('leaves the portal link out of emails to people without an account', function () {
+    $user = User::factory()->create();
+    Members::add($this->section, $user);
+    $cara = noAccount($this->section, 'Cara', 'cara@example.test');
+    app(RotaBuilder::class)->assign($this->date, $user->person, $this->role);
+    app(RotaBuilder::class)->assign($this->date, $cara, $this->role);
+    app(RotaPublisher::class)->setAnnouncement($this->rota, 'Bring music');
+    app(RotaPublisher::class)->publish($this->rota);
+
+    $published = Notification::sent($cara, RotaPublishedNotification::class)->first()->toMail($cara)->render();
+    $holder = Notification::sent($user, RotaPublishedNotification::class)->first()->toMail($user)->render();
+
+    expect($holder)->toContain('See the rota at')->toContain('/rotas/')
+        ->and($published)->toContain('Keys')->not->toContain('See the rota at')->not->toContain('/rotas/');
+
+    Notification::fake();
+    app(RotaBuilder::class)->unassign($this->date, $user->person, $this->role);
+    app(RotaPublisher::class)->setAnnouncement($this->rota, 'Bring more music');
+    app(RotaPublisher::class)->publishChanges($this->rota->fresh());
+    $announcement = Notification::sent($cara, RotaAnnouncementNotification::class)->first()->toMail($cara)->render();
+
+    expect($announcement)->toContain('Bring more music')->not->toContain('See the rota at')->not->toContain('/rotas/');
+});
+
+it('falls back to the person\'s email when the account has none', function () {
+    $user = User::factory()->create();
+    $person = Members::add($this->section, $user);
+    $user->forceFill(['email' => ''])->save();
+    $person->update(['email' => 'kept@example.test']);
+    app(RotaBuilder::class)->assign($this->date, $person, $this->role);
+
+    app(RotaPublisher::class)->publish($this->rota);
+
+    Notification::assertSentTo($person, RotaPublishedNotification::class);
+    Notification::assertNotSentTo($user, RotaPublishedNotification::class);
+});
+
+it('does not create a person when a non-member clicks a day in the availability grid', function () {
+    Filament::setCurrentPanel('portal');
+    $this->rota->update(['availability_open' => true]);
+    Permission::findOrCreate('ViewAll:PortalSection', 'web');
+    $viewer = User::factory()->create();
+    $viewer->givePermissionTo('ViewAll:PortalSection');
+    $people = Person::query()->count();
+
+    Livewire::actingAs($viewer)->test(RotaMonthGrid::class, ['rotaId' => $this->rota->id, 'mode' => 'availability'])
+        ->call('clickDay', '2026-02-15');
+
+    expect(Person::query()->count())->toBe($people)->and($viewer->fresh()->person_id)->toBeNull();
 });

@@ -9,7 +9,7 @@ use App\Models\User;
 /** "You are on the rota": lists the person's future dates. */
 class RotaPublishedMail extends BrandedTemplateMailable
 {
-    public const PLACEHOLDERS = ['first_name', 'rota_name', 'section_name', 'details', 'announcement', 'share_line', 'rota_url', 'site_name'];
+    public const PLACEHOLDERS = ['first_name', 'rota_name', 'section_name', 'details', 'announcement', 'share_line', 'rota_url', 'rota_line', 'site_name'];
 
     public string $first_name;
 
@@ -22,6 +22,8 @@ class RotaPublishedMail extends BrandedTemplateMailable
     public string $share_line;
 
     public string $rota_url;
+
+    public string $rota_line;
 
     public string $section_name;
 
@@ -36,7 +38,8 @@ class RotaPublishedMail extends BrandedTemplateMailable
         $this->announcement = $announcement === null ? '' : '<p>'.nl2br(e($announcement)).'</p>';
         $this->share_line = RotaMailLines::shareLine($shareUrl);
         $this->section_name = $rota->section->name;
-        $this->rota_url = RotaMailLines::rotaUrl($rota);
+        $this->rota_url = RotaMailLines::rotaUrlFor($rota, $recipient);
+        $this->rota_line = RotaMailLines::rotaLine($this->rota_url);
         $this->site_name = self::siteName();
     }
 
@@ -47,6 +50,6 @@ class RotaPublishedMail extends BrandedTemplateMailable
 
     public static function defaultBody(): string
     {
-        return '<p>Hi {{ first_name }},</p><p>The {{ rota_name }} rota has been published. You are down for:</p>{{{ details }}}{{{ announcement }}}<p>See the rota at {{ rota_url }}</p>{{{ share_line }}}';
+        return '<p>Hi {{ first_name }},</p><p>The {{ rota_name }} rota has been published. You are down for:</p>{{{ details }}}{{{ announcement }}}{{{ rota_line }}}{{{ share_line }}}';
     }
 }

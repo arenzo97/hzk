@@ -60,7 +60,9 @@ class RotaPublisher
             ->get()
             ->keyBy(fn (RotaAssignment $a): string => $this->key($a->rota_date_id, $a->person_id, $a->rota_role_id));
 
+        // A row whose person has been deleted is history only: never a removal to tell anyone about.
         $snapshot = $this->futureSnapshot($rota)
+            ->whereNotNull('person_id')
             ->keyBy(fn (RotaPublishedAssignment $s): string => $this->snapshotKey($s));
 
         $added = $current->diffKeys($snapshot)->map(fn (RotaAssignment $a): array => [
@@ -219,11 +221,12 @@ class RotaPublisher
         $now = now();
         $rows = RotaAssignment::query()
             ->whereHas('date', fn ($q) => $q->where('rota_id', $rota->getKey())->when($keepPast, fn ($q) => $q->whereDate('date', '>=', $today)))
-            ->with(['date', 'role'])
+            ->with(['date', 'role', 'person'])
             ->get()
             ->map(fn (RotaAssignment $a): array => [
                 'rota_id' => $rota->getKey(),
                 'person_id' => $a->person_id,
+                'person_name' => $a->person->name,
                 'rota_date_id' => $a->rota_date_id,
                 'rota_role_id' => $a->rota_role_id,
                 'date' => $a->date->date->format('Y-m-d'),
@@ -269,20 +272,17 @@ class RotaPublisher
             .($role ? ' ('.$role.')' : '');
     }
 
-    /** Through their account when they have one (mail and bell); else by email alone when they have one; else not at all. */
+    /**
+     * Through their account when it has an email (mail and bell); else to the person's own email, mail only;
+     * else not at all.
+     */
     public function notifyPerson(Person $person, Notification $notification): void
     {
         $user = $person->user;
 
-        if ($user !== null) {
-            if (trim((string) $user->email) !== '') {
-                $user->notify($notification);
-            }
-
-            return;
-        }
-
-        if (trim((string) $person->email) !== '') {
+        if ($user !== null && trim((string) $user->email) !== '') {
+            $user->notify($notification);
+        } elseif (trim((string) $person->email) !== '') {
             $person->notify($notification);
         }
     }

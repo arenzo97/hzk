@@ -169,7 +169,7 @@ it('removes only future rows when a member leaves, and sends nothing', function 
         RotaAvailability::create(['rota_date_id' => $date->id, 'person_id' => $user->person_id, 'status' => AvailabilityStatus::Available]);
         RotaAssignment::create(['rota_date_id' => $date->id, 'person_id' => $user->person_id, 'rota_role_id' => null]);
         RotaPublishedAssignment::create([
-            'rota_id' => $date->rota_id, 'person_id' => $user->person_id, 'rota_date_id' => $date->id,
+            'rota_id' => $date->rota_id, 'person_id' => $user->person_id, 'person_name' => $user->person->name, 'rota_date_id' => $date->id,
             'date' => $date->date, 'role_name' => 'Door', 'role_sort' => 1,
         ]);
     }

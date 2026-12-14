@@ -11,7 +11,8 @@ return new class extends Migration
         Schema::create('rota_published_assignments', function (Blueprint $table) {
             $table->id();
             $table->foreignId('rota_id')->constrained('rotas')->cascadeOnDelete();
-            $table->foreignId('person_id')->constrained('people')->cascadeOnDelete();
+            $table->foreignId('person_id')->nullable()->constrained('people')->nullOnDelete();
+            $table->string('person_name')->comment('name at publish time, kept when the person is deleted');
             $table->foreignId('rota_date_id')->nullable()->constrained('rota_dates')->nullOnDelete();
             $table->foreignId('rota_role_id')->nullable()->constrained('rota_roles')->nullOnDelete();
             $table->date('date');
