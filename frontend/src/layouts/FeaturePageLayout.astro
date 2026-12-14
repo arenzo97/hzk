@@ -17,7 +17,7 @@ const { title, description, pageId, banner } = Astro.props;
 const featuredLinks = Number.isInteger(pageId) ? await getFeaturedLinks(pageId!) : [];
 ---
 
-<BaseLayout title={title} description={description}>
+<BaseLayout title={title} description={description} image={banner?.url}>
   {featuredLinks.length > 0 ? (
     <PageHeader title={title} banner={banner}>
       <ul class="flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:flex-wrap sm:items-center">
