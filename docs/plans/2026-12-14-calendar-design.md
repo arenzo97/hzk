@@ -220,10 +220,10 @@ All checks are membership- and permission-based in services, **never Gate** (Shi
 - Each row shows the date, time, title, venue, team badges and small markers for which modules have content.
 - Clicking an entry opens a **pop-up** (same pattern as website posts) with the entry details and one block per visible module, in module `sort` order. The team's own modules come first, then shared ones labelled with their team.
 - Portal Admins edit their team's text modules inline in the pop-up, using a rich editor with bold, italic, lists and links.
-- Portal Admins see **New team entry**, and Manage calendar holders see **New entry**.
+- One **New entry** button. Someone who can add both kinds first picks **Add team entry** (Portal Admins: this team's own calendar) or **Add public entry** (Manage calendar holders: linked to the teams they choose). Someone who can add only one kind goes straight to that form.
 
 ```
-Calendar   [Agenda | Month]                          [+ New team entry]
+Calendar   [Agenda | Month]                          [+ New entry]     
 JANUARY
 Sun 4   10:30–12:30  Sunday Service · Main hall   Music · Media · Ushers   ● Rota ● Setlist
 Thu 8   19:30        Band rehearsal · Studio      Music                    ● Setup
@@ -248,7 +248,7 @@ Thu 8 Jan · 19:30 · Band rehearsal · Studio      (nothing added yet)
 
 **Calendar settings tab:**
 - A list of modules: drag to reorder, rename, delete (with a confirm that names the content lost), and **Add module** (Text).
-- Each row has a **Shared with** multi-select of other active sections, with "Private" when empty.
+- Each row has a full-width name field with a small **(Private)** or **(Shared)** pill next to it (Shared lists the teams in its tooltip). Clicking the pill opens a dropdown of the other active sections to tick; Esc or clicking away closes it.
 - The Rota module is created automatically with the section. It can be renamed, reordered and shared, but not deleted, and there's only one per section. It covers **all** the section's rotas.
 
 **Portal Calendar page (Manage calendar holders only):** a top-nav **Calendar** item listing all entries.

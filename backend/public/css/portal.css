@@ -586,14 +586,20 @@
 .portal-cal-settings__name { display: grid; gap: 0.1rem; flex: 1 1 12rem; }
 .portal-cal-settings__name input, .portal-cal-settings__add input { width: 100%; padding: 0.35rem 0.5rem; border: 1px solid rgb(0 0 0 / 0.2); border-radius: 0.375rem; background: transparent; color: inherit; font: inherit; }
 .portal-cal-settings__name small { font-size: 0.75rem; opacity: 0.65; }
-.portal-cal-settings__share { position: relative; font-size: 0.875rem; }
-.portal-cal-settings__share summary { cursor: pointer; padding: 0.3rem 0.6rem; border: 1px solid rgb(0 0 0 / 0.15); border-radius: 0.375rem; list-style: none; }
-.portal-cal-settings__options { position: absolute; right: 0; z-index: 20; display: grid; gap: 0.3rem; min-width: 12rem; max-height: 16rem; overflow-y: auto; margin-top: 0.25rem; padding: 0.5rem 0.75rem; background: #fff; color: #111827; border-radius: 0.5rem; box-shadow: 0 4px 16px rgb(0 0 0 / 0.15), 0 0 0 1px rgb(0 0 0 / 0.08); }
+.portal-cal-settings__line { display: flex; align-items: center; gap: 0.5rem; }
+.portal-cal-settings__line input { flex: 1 1 auto; min-width: 0; }
+.portal-cal-settings__share { position: relative; flex: none; font-size: 0.8rem; }
+.portal-cal-settings__pill { padding: 0.15rem 0.55rem; border: 1px solid rgb(0 0 0 / 0.15); border-radius: 999px; background: transparent; color: inherit; font: inherit; opacity: 0.75; cursor: pointer; white-space: nowrap; }
+.portal-cal-settings__pill:hover, .portal-cal-settings__pill:focus-visible { opacity: 1; }
+.portal-cal-settings__pill.is-shared { opacity: 1; border-color: #93c5fd; color: #1d4ed8; }
+.portal-cal-settings__options { position: absolute; right: 0; z-index: 20; display: grid; gap: 0.3rem; min-width: 12rem; max-height: 16rem; overflow-y: auto; margin-top: 0.25rem; padding: 0.5rem 0.75rem; background: #fff; color: #111827; border-radius: 0.5rem; box-shadow: 0 4px 16px rgb(0 0 0 / 0.15), 0 0 0 1px rgb(0 0 0 / 0.08); font-size: 0.875rem; }
+.portal-cal-settings__options-title { margin: 0; font-size: 0.75rem; font-weight: 600; opacity: 0.7; }
 .portal-cal-settings__options label { display: flex; align-items: center; gap: 0.4rem; cursor: pointer; }
 .portal-cal-settings__delete { padding: 0.3rem 0.6rem; font-size: 0.8rem; border: 1px solid #fca5a5; color: #b91c1c; border-radius: 0.375rem; background: transparent; cursor: pointer; }
 .portal-cal-settings__add { display: flex; gap: 0.5rem; align-items: center; max-width: 28rem; }
 .portal-cal-settings__error { color: #b91c1c; font-size: 0.875rem; margin-top: 0.35rem; }
-.dark .portal-cal-settings__row, .dark .portal-cal-settings__share summary { border-color: rgb(255 255 255 / 0.15); }
+.dark .portal-cal-settings__row, .dark .portal-cal-settings__pill { border-color: rgb(255 255 255 / 0.15); }
+.dark .portal-cal-settings__pill.is-shared { border-color: #1e40af; color: #93c5fd; }
 .dark .portal-cal-settings__name input, .dark .portal-cal-settings__add input { border-color: rgb(255 255 255 / 0.2); }
 .dark .portal-cal-settings__options { background: #1f2937; color: #f3f4f6; box-shadow: 0 4px 16px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.1); }
 .dark .portal-cal-settings__delete { border-color: #7f1d1d; color: #fca5a5; }

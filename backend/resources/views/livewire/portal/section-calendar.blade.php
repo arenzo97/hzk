@@ -8,11 +8,9 @@
             <label class="portal-cal__past"><input type="checkbox" wire:model.live="showPast"> Show past</label>
         @endif
         <div class="portal-cal__tools">
-            @foreach ([$this->newTeamEntryAction, $this->newEntryAction] as $action)
-                @if ($action->isVisible())
-                    {{ $action }}
-                @endif
-            @endforeach
+            @if ($this->newEntryAction->isVisible())
+                {{ $this->newEntryAction }}
+            @endif
         </div>
     </div>
 

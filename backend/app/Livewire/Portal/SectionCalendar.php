@@ -28,6 +28,7 @@ use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
+use Filament\Forms\Components\ToggleButtons;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Concerns\InteractsWithSchemas;
@@ -249,44 +250,88 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
             && $entry->sections()->whereKey($section->getKey())->exists();
     }
 
-    public function newTeamEntryAction(): Action
-    {
-        return Action::make('newTeamEntry')
-            ->label('New team entry')
-            ->icon('heroicon-o-plus')
-            ->modalHeading('New team entry')
-            ->modalDescription('Creates an entry on this team\'s calendar.')
-            ->modalSubmitActionLabel('Create')
-            ->visible(fn (): bool => app(SectionDirectory::class)->canManageRotas($this->user(), $this->section()))
-            ->schema([
-                DatePicker::make('date')->required()->native(false)->minDate(fn () => PortalTime::today()->format('Y-m-d'))
-                    ->default(fn () => PortalTime::today()->format('Y-m-d')),
-                ...$this->entryFields(),
-            ])
-            ->action(fn (array $data) => $this->createEntry($data, $this->section()));
-    }
-
+    /**
+     * One "New entry" button. Users who may add both kinds first pick "Add team entry" (this team's own
+     * calendar) or "Add public entry" (linked to the teams they choose); others go straight to their form.
+     */
     public function newEntryAction(): Action
     {
         return Action::make('newEntry')
             ->label('New entry')
             ->icon('heroicon-o-plus')
-            ->color('gray')
-            ->modalHeading('New entry')
-            ->modalDescription('Creates a calendar entry and links it to the teams you choose.')
+            ->modalHeading(fn (): string => match ($this->onlyEntryKind()) {
+                'team' => 'Add team entry',
+                'public' => 'Add public entry',
+                default => 'New entry',
+            })
+            ->modalDescription(fn (): ?string => match ($this->onlyEntryKind()) {
+                'team' => 'Creates an entry on this team\'s calendar.',
+                'public' => 'Creates a calendar entry and links it to the teams you choose.',
+                default => null,
+            })
             ->modalSubmitActionLabel('Create')
-            ->visible(fn (): bool => app(CalendarEntries::class)->holdsManage($this->user()))
+            ->visible(fn (): bool => $this->entryKinds() !== [])
             ->schema([
+                ToggleButtons::make('kind')->hiddenLabel()->inline()->live()->required()
+                    ->options(['team' => 'Add team entry', 'public' => 'Add public entry'])
+                    ->visible(fn (): bool => count($this->entryKinds()) > 1),
                 Select::make('type')->required()->native(false)->live()->default('event')
-                    ->options(['event' => 'Event', 'holiday' => 'Holiday']),
-                DatePicker::make('date')->required()->native(false)->default(fn () => PortalTime::today()->format('Y-m-d')),
-                ...$this->entryFields(),
+                    ->options(['event' => 'Event', 'holiday' => 'Holiday'])
+                    ->visible(fn (Get $get): bool => $this->chosenEntryKind($get('kind')) === 'public'),
+                DatePicker::make('date')->required()->native(false)
+                    ->minDate(fn (Get $get) => $this->chosenEntryKind($get('kind')) === 'team' ? PortalTime::today()->format('Y-m-d') : null)
+                    ->default(fn () => PortalTime::today()->format('Y-m-d'))
+                    ->visible(fn (Get $get): bool => $this->chosenEntryKind($get('kind')) !== null),
+                ...array_map(
+                    fn (Field $field): Field => $field->visible(fn (Get $get): bool => $this->chosenEntryKind($get('kind')) !== null),
+                    $this->entryFields(),
+                ),
                 Select::make('section_ids')->label('Teams')->multiple()->native(false)
                     ->options(fn (): array => PortalSection::query()->active()->ordered()->pluck('name', 'id')->all())
                     ->default(fn (): array => [$this->section()->getKey()])
-                    ->visible(fn (Get $get): bool => $get('type') !== 'holiday'),
+                    ->visible(fn (Get $get): bool => $this->chosenEntryKind($get('kind')) === 'public' && $get('type') !== 'holiday'),
             ])
-            ->action(fn (array $data) => $this->createEntry($data, null));
+            ->action(function (array $data): void {
+                $kind = $this->chosenEntryKind($data['kind'] ?? null);
+                abort_if($kind === null, 403);
+                $this->createEntry($data, $kind === 'team' ? $this->section() : null);
+            });
+    }
+
+    /**
+     * The kinds of entry this user may add here: a team entry for the section's Portal Admins, a public
+     * (central) entry for Manage:CalendarEntry holders. CalendarEntries re-checks on create.
+     *
+     * @return list<'team'|'public'>
+     */
+    private function entryKinds(): array
+    {
+        $section = $this->section();
+
+        return array_values(array_filter([
+            app(SectionDirectory::class)->canManageRotas($this->user(), $section) ? 'team' : null,
+            app(CalendarEntries::class)->holdsManage($this->user()) ? 'public' : null,
+        ]));
+    }
+
+    /** The one kind this user may add, or null when they may add both (or none). */
+    private function onlyEntryKind(): ?string
+    {
+        $kinds = $this->entryKinds();
+
+        return count($kinds) === 1 ? $kinds[0] : null;
+    }
+
+    /** The kind being added: the user's pick when they have a choice (only an allowed one), else their only kind. */
+    private function chosenEntryKind(mixed $picked): ?string
+    {
+        $kinds = $this->entryKinds();
+
+        if (count($kinds) === 1) {
+            return $kinds[0];
+        }
+
+        return in_array($picked, $kinds, true) ? $picked : null;
     }
 
     /** Edit for the owning team's Portal Admins (and calendar managers) on the open team entry. */

@@ -235,38 +235,122 @@ it('an admin cannot write another team\'s module through their own section', fun
     expect(CalendarText::count())->toBe(0);
 });
 
-it('a new team entry from the tab is linked to the section', function () {
+function calendarManager(array $extra = []): User
+{
+    Permission::findOrCreate('Manage:CalendarEntry');
+    $user = User::factory()->create();
+    $user->givePermissionTo('Manage:CalendarEntry');
+
+    foreach ($extra as $permission) {
+        Permission::findOrCreate($permission);
+        $user->givePermissionTo($permission);
+    }
+
+    return $user;
+}
+
+it('the tab has one New entry button', function () {
+    calendar(person($this->music, PortalRole::Admin), $this->music)
+        ->assertActionVisible('newEntry')
+        ->assertActionHasLabel('newEntry', 'New entry')
+        ->assertActionDoesNotExist('newTeamEntry')
+        ->assertDontSee('New team entry');
+
+    calendar(person($this->music), $this->music)->assertActionHidden('newEntry')->assertDontSee('New entry');
+});
+
+it('a Portal Admin goes straight to the team entry form', function () {
     $admin = person($this->music, PortalRole::Admin);
     $date = $this->today->addDays(4)->format('Y-m-d');
 
     calendar($admin, $this->music)
-        ->assertActionVisible('newTeamEntry')
-        ->assertActionHidden('newEntry')
-        ->callAction('newTeamEntry', ['date' => $date, 'title' => 'Band rehearsal', 'starts_at' => '19:30', 'venue' => 'Studio'])
+        ->mountAction('newEntry')
+        ->assertFormFieldHidden('kind')
+        ->assertFormFieldHidden('type')
+        ->assertFormFieldHidden('section_ids')
+        ->assertFormFieldVisible('title')
+        ->assertMountedActionModalSee('Add team entry')
+        ->assertMountedActionModalDontSee('Add public entry');
+
+    calendar($admin, $this->music)
+        ->callAction('newEntry', ['date' => $date, 'title' => 'Band rehearsal', 'starts_at' => '19:30', 'venue' => 'Studio'])
         ->assertHasNoErrors()
         ->assertSee('Band rehearsal');
 
     $entry = CalendarEntry::query()->where('title', 'Band rehearsal')->firstOrFail();
     expect($entry->owner_section_id)->toBe($this->music->id)
         ->and($entry->sections()->pluck('portal_sections.id')->all())->toBe([$this->music->id]);
-
-    calendar(person($this->music), $this->music)->assertActionHidden('newTeamEntry')->assertDontSee('New team entry');
 });
 
-it('Manage calendar holders get New entry', function () {
-    Permission::findOrCreate('Manage:CalendarEntry');
-    $manager = person($this->music);
-    $manager->givePermissionTo('Manage:CalendarEntry');
+it('a Portal Admin cannot sneak a public entry in', function () {
+    $admin = person($this->music, PortalRole::Admin);
+
+    calendar($admin, $this->music)
+        ->callAction('newEntry', ['kind' => 'public', 'type' => 'holiday', 'date' => $this->today->addDays(4)->format('Y-m-d'), 'title' => 'Sneaky']);
+
+    expect(CalendarEntry::query()->where('title', 'Sneaky')->firstOrFail()->owner_section_id)->toBe($this->music->id);
+});
+
+it('a calendar manager who is not a member goes straight to the public entry form', function () {
+    $manager = calendarManager(['ViewAll:PortalSection']);
     $date = $this->today->addDays(4)->format('Y-m-d');
 
     calendar($manager, $this->music)
-        ->assertActionVisible('newEntry')
+        ->mountAction('newEntry')
+        ->assertFormFieldHidden('kind')
+        ->assertFormFieldVisible('type')
+        ->assertFormFieldVisible('section_ids')
+        ->assertMountedActionModalSee('Add public entry')
+        ->assertMountedActionModalDontSee('Add team entry');
+
+    calendar($manager, $this->music)
         ->callAction('newEntry', ['date' => $date, 'type' => 'event', 'title' => 'All church', 'section_ids' => [$this->music->id, $this->media->id]])
         ->assertHasNoErrors();
 
     $entry = CalendarEntry::query()->where('title', 'All church')->firstOrFail();
     expect($entry->owner_section_id)->toBeNull()
         ->and($entry->sections()->pluck('portal_sections.id')->sort()->values()->all())->toBe([$this->music->id, $this->media->id]);
+});
+
+it('a Portal Admin who manages the calendar chooses team or public first', function () {
+    $both = person($this->music, PortalRole::Admin);
+    $both->givePermissionTo(Permission::findOrCreate('Manage:CalendarEntry'));
+    $date = $this->today->addDays(4)->format('Y-m-d');
+
+    calendar($both, $this->music)
+        ->mountAction('newEntry')
+        ->assertFormFieldVisible('kind')
+        ->assertFormFieldHidden('title')
+        ->fillForm(['kind' => 'team'])
+        ->assertFormFieldVisible('title')
+        ->assertFormFieldHidden('type')
+        ->fillForm(['kind' => 'public'])
+        ->assertFormFieldVisible('type')
+        ->assertFormFieldVisible('section_ids')
+        ->assertSchemaStateSet(['type' => 'event', 'date' => $this->today->format('Y-m-d'), 'section_ids' => [$this->music->id]])
+        ->assertMountedActionModalSee(['New entry', 'Add team entry', 'Add public entry']);
+
+    calendar($both, $this->music)
+        ->callAction('newEntry', ['title' => 'No choice', 'date' => $date])
+        ->assertHasActionErrors(['kind' => 'required']);
+
+    calendar($both, $this->music)
+        ->callAction('newEntry', ['kind' => 'team', 'date' => $date, 'title' => 'Team night'])
+        ->assertHasNoErrors();
+    calendar($both, $this->music)
+        ->callAction('newEntry', ['kind' => 'public', 'type' => 'event', 'date' => $date, 'title' => 'Church night', 'section_ids' => [$this->media->id]])
+        ->assertHasNoErrors();
+
+    expect(CalendarEntry::query()->where('title', 'Team night')->firstOrFail()->owner_section_id)->toBe($this->music->id)
+        ->and(CalendarEntry::query()->where('title', 'Church night')->firstOrFail()->owner_section_id)->toBeNull();
+});
+
+it('a team entry keeps today as the earliest date', function () {
+    calendar(person($this->music, PortalRole::Admin), $this->music)
+        ->callAction('newEntry', ['date' => $this->today->subDay()->format('Y-m-d'), 'title' => 'Yesterday'])
+        ->assertHasActionErrors(['date']);
+
+    expect(CalendarEntry::query()->where('title', 'Yesterday')->exists())->toBeFalse();
 });
 
 it('settings: add, rename, reorder, delete and share a module', function () {
@@ -286,14 +370,33 @@ it('settings: add, rename, reorder, delete and share a module', function () {
 
     $page->call('share', $setlist->id, [$this->media->id]);
     expect($setlist->sharedWith()->pluck('portal_sections.id')->all())->toBe([$this->media->id]);
-    $page->assertSee('Shared with Media');
+    $page->assertSee('(Shared)')->assertSeeHtml('Shared with Media');
 
     $page->call('share', $setlist->id, []);
     expect($setlist->sharedWith()->count())->toBe(0);
-    $page->assertSee('Private');
+    $page->assertSee('(Private)');
 
     $page->call('delete', $setlist->id);
     expect(CalendarModule::find($setlist->id))->toBeNull();
+});
+
+it('settings: sharing is a pill that opens a team list', function () {
+    $admin = person($this->music, PortalRole::Admin);
+    $youth = PortalSection::factory()->create(['name' => 'Youth', 'sort' => 3]);
+    $rota = $this->music->modules()->where('kind', CalendarModuleKind::Rota->value)->firstOrFail();
+    $setlist = textModule($this->music, 'Setlist', [$this->media, $youth]);
+
+    $page = settings($admin, $this->music)
+        ->assertDontSeeHtml('<details')
+        ->assertSeeHtml('aria-label="Sharing for Setlist: shared with Media, Youth"')
+        ->assertSeeHtml('aria-label="Sharing for Rota: private"')
+        ->assertSeeHtml('aria-haspopup="true"')
+        ->assertSeeHtml('x-on:keydown.escape')
+        ->assertSeeHtml('wire:key="share-'.$setlist->id.'"');
+
+    $page->call('share', $rota->id, [$youth->id]);
+    expect($rota->sharedWith()->pluck('portal_sections.id')->all())->toBe([$youth->id]);
+    $page->assertSeeHtml('aria-label="Sharing for Rota: shared with Youth"');
 });
 
 it('settings: the Rota module has no delete', function () {
