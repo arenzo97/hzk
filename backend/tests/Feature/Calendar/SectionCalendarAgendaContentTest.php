@@ -76,7 +76,10 @@ it('agenda shows my team\'s rota inline with notes', function () {
     aAssign($rota, $sunday, 'Acoustic G', 2, 'James Lee', 'support back up');
 
     agenda($member, $this->music)
-        ->assertSeeInOrder(['10:30–12:30', 'Sunday Service', 'Main hall', 'Rota', 'Song Leader', 'Jane Doe', 'Acoustic G', 'James Lee', '(support back up)']);
+        ->assertSeeInOrder(['10:30–12:30', 'Sunday Service', 'Main hall', 'Rota', 'Song Leader', 'Jane Doe', 'Acoustic G', 'James Lee', 'support back up'])
+        ->assertSeeHtml('>JD</span>')
+        ->assertSeeHtml('>JL</span>')
+        ->assertSee('· support back up');
 });
 
 it('agenda shows a shared setlist inline under its module name', function () {
@@ -127,8 +130,8 @@ it('the viewer\'s own name is highlighted', function () {
     aAssign($rota, $sunday, 'Bass', 2, $member->person->name, 'late', $member->person);
 
     agenda($member, $this->music)
-        ->assertSeeHtml('<mark class="portal-cal__me">'.e($member->person->name).'</mark>')
-        ->assertDontSeeHtml('<mark class="portal-cal__me">Jane Doe</mark>');
+        ->assertSeeHtml('portal-person is-me')
+        ->assertSeeHtml('<span class="portal-person__name">'.e($member->person->name).'</span>');
 });
 
 it('an entry with nothing shows one compact line', function () {

@@ -1,10 +1,6 @@
 @php
     $inline = $inline ?? false;
     $me = $me ?? null;
-    $people = fn (array $role): string => collect($role['people'])
-        ->map(fn (array $p): string => ($me !== null && ($p['person_id'] ?? null) === $me ? '<mark class="portal-cal__me">'.e($p['name']).'</mark>' : e($p['name']))
-            .(filled($p['note'] ?? null) ? ' ('.e($p['note']).')' : ''))
-        ->join(', ');
 @endphp
 <div @class(['calendar-module', 'calendar-module-rota', 'is-inline' => $inline])>
     <h4>{{ $module->name }}</h4>
@@ -14,7 +10,7 @@
         @endif
         <ul>
             @foreach ($rota['roles'] as $role)
-                <li><span class="calendar-module__role">{{ $role['name'] }}</span>@unless ($inline):@endunless {!! $people($role) !!}</li>
+                <li><span class="calendar-module__role">{{ $role['name'] }}</span>@foreach ($role['people'] as $p)<x-portal.person-badge :name="$p['name']" :note="$p['note'] ?? null" :highlight="$me !== null && ($p['person_id'] ?? null) === $me" />@endforeach</li>
             @endforeach
         </ul>
     @endforeach

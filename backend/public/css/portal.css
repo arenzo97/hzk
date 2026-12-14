@@ -500,9 +500,9 @@
 .portal-cal__inline .calendar-module { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: 0 0.75rem; align-items: start; }
 .portal-cal__inline .calendar-module h4 { grid-column: 1; grid-row: 1 / span 20; margin: 0; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.65; overflow-wrap: anywhere; }
 .portal-cal__inline .calendar-module > :not(h4) { grid-column: 2; margin: 0; }
-.portal-cal__inline .calendar-module-rota ul { display: flex; flex-wrap: wrap; gap: 0 0.4rem; list-style: none; margin: 0; padding: 0; }
-.portal-cal__inline .calendar-module-rota li:not(:last-child)::after { content: "·"; margin-left: 0.4rem; opacity: 0.5; }
-.calendar-module__role { font-weight: 600; }
+.portal-cal__inline .calendar-module-rota ul { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; list-style: none; margin: 0; padding: 0; }
+.calendar-module__role { font-weight: 400; opacity: 0.7; }
+.portal-person .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 .portal-cal__inline .calendar-module__role { margin-right: 0.25rem; }
 .portal-cal__inline .calendar-module__clamp { max-height: 6em; line-height: 1.5; overflow: hidden; }
 .portal-cal__inline .calendar-module__clamp.is-open { max-height: none; }
@@ -511,6 +511,15 @@
 .portal-cal__inline .calendar-module__clamp ol { list-style: decimal; padding-left: 1.25rem; margin: 0; }
 .portal-cal__inline .calendar-module__clamp a { text-decoration: underline; }
 .calendar-module__toggle { justify-self: start; padding: 0; border: 0; background: transparent; font-size: 0.8rem; text-decoration: underline; cursor: pointer; color: inherit; opacity: 0.8; }
+.portal-person { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.1rem 0.5rem 0.1rem 0.15rem; border-radius: 999px; background: rgb(0 0 0 / 0.06); font-size: 0.85rem; line-height: 1.3; }
+.portal-person__avatar { width: 1.4rem; height: 1.4rem; border-radius: 50%; object-fit: cover; flex: none; }
+.portal-person__avatar.is-initials { display: inline-flex; align-items: center; justify-content: center; background: hsl(var(--hue) 55% 28%); color: #fff; font-size: 0.65rem; font-weight: 700; }
+.portal-person__name { font-weight: 600; }
+.portal-person__note { font-size: 0.75rem; opacity: 0.7; }
+.portal-person.is-me { box-shadow: 0 0 0 2px rgb(var(--primary-500, 59 130 246)); }
+.portal-person.is-me .portal-person__name { text-decoration: underline; }
+.dark .portal-person { background: rgb(255 255 255 / 0.12); }
+.calendar-module-rota li { display: flex; flex-wrap: wrap; gap: 0.25rem 0.4rem; align-items: center; }
 .portal-cal__me { background: rgb(250 204 21 / 0.45); color: inherit; border-radius: 0.2rem; padding: 0 0.15rem; font-weight: 600; }
 .portal-cal__more { justify-self: start; }
 .portal-cal__modal { z-index: 35; }

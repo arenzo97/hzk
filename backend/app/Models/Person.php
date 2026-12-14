@@ -33,6 +33,14 @@ class Person extends Model
             ->withTimestamps();
     }
 
+    /**
+     * Profile picture URL, or null to show initials. Hook for a later Microsoft 365 photo sync.
+     */
+    public function avatarUrl(): ?string
+    {
+        return null;
+    }
+
     public function hasAccount(): bool
     {
         return $this->user()->exists();
