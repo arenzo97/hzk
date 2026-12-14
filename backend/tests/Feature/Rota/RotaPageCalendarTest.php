@@ -15,6 +15,7 @@ use App\Models\RotaDate;
 use App\Models\User;
 use App\Notifications\RotaAvailabilityRequestNotification;
 use App\Portal\PortalTime;
+use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
@@ -274,6 +275,7 @@ it('hides the availability prompt and grid from a ViewAll non-member', function 
 
 it('refuses availability on a past rota date with a notification', function () {
     $this->rota->update(['availability_open' => true]);
+    $this->rota->update(['status' => 'published']);
     $past = PortalTime::today()->subDays(3)->format('Y-m-d');
     $date = RotaDate::factory()->for($this->rota)->on($past)->create();
 
@@ -396,4 +398,53 @@ it('leaves dates mode clickable on every non-past section entry', function () {
         ->test(RotaMonthGrid::class, ['rotaId' => $this->rota->id, 'mode' => 'dates'])->html();
 
     expect(wireClicks($html, 'toggleEntry'))->toBe(2)->and($html)->not->toContain('Tap a highlighted entry');
+});
+
+it('prefills the New entry date when opened from a day and creates the entry there', function () {
+    $component = Livewire::actingAs(pageMember($this->section, PortalRole::Admin))
+        ->test(RotaMonthGrid::class, ['rotaId' => $this->rota->id, 'mode' => 'dates'])
+        ->mountAction('newEntry', ['date' => $this->future])
+        ->assertActionMounted('newEntry')
+        ->assertSchemaStateSet(['date' => $this->future]);
+
+    $component->setActionData(['title' => 'Picnic'])->callMountedAction()->assertNotified();
+
+    $date = $this->rota->dates()->sole();
+    expect($date->entry->date->format('Y-m-d'))->toBe($this->future)
+        ->and($date->entry->owner_section_id)->toBe($this->section->id)
+        ->and($date->entry->sections->pluck('id')->all())->toContain($this->section->id);
+});
+
+it('does not open the New entry form for a past day or for a non-manager', function () {
+    $this->rota->update(['status' => 'published']);
+    $past = PortalTime::today()->subDays(3)->format('Y-m-d');
+
+    Livewire::actingAs(pageMember($this->section, PortalRole::Admin))
+        ->test(RotaMonthGrid::class, ['rotaId' => $this->rota->id, 'mode' => 'dates'])
+        ->mountAction('newEntry', ['date' => $past])
+        ->assertActionNotMounted('newEntry');
+
+    Livewire::actingAs(pageMember($this->section))
+        ->test(RotaMonthGrid::class, ['rotaId' => $this->rota->id, 'mode' => 'dates'])
+        ->mountAction('newEntry', ['date' => $this->future])
+        ->assertActionNotMounted('newEntry');
+});
+
+it('offers add-entry buttons only to managers on non-past days', function () {
+    $this->rota->update(['status' => 'published']);
+    $past = PortalTime::today()->subDays(1)->format('Y-m-d');
+    $label = 'Add entry on '.CarbonImmutable::parse($this->future)->format('l j F');
+    $showFuture = fn ($grid) => CarbonImmutable::parse($this->future)->month === PortalTime::today()->month ? $grid : $grid->call('nextMonth');
+
+    $showFuture(Livewire::actingAs(pageMember($this->section, PortalRole::Admin))
+        ->test(RotaMonthGrid::class, ['rotaId' => $this->rota->id, 'mode' => 'dates']))
+        ->assertSeeHtml('aria-label="'.$label.'"');
+
+    $showFuture(Livewire::actingAs(pageMember($this->section))
+        ->test(RotaMonthGrid::class, ['rotaId' => $this->rota->id, 'mode' => 'dates']))
+        ->assertDontSeeHtml('aria-label="'.$label.'"');
+
+    Livewire::actingAs(pageMember($this->section, PortalRole::Admin))
+        ->test(RotaMonthGrid::class, ['rotaId' => $this->rota->id, 'mode' => 'dates'])
+        ->assertDontSeeHtml('aria-label="Add entry on '.CarbonImmutable::parse($past)->format('l j F').'"');
 });

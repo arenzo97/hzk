@@ -42,8 +42,16 @@
                     'is-today' => $day['isToday'],
                     'is-rota' => collect($day['entries'])->contains(fn ($i) => $i['rotaDate'] !== null),
                 ]) wire:key="day-{{ $day['date']->format('Y-m-d') }}">
+                    @php($canAdd = $mode === 'dates' && $manager && ! $day['isPast'])
+                    @php($addLabel = 'Add entry on '.$day['date']->format('l j F'))
                     <div class="portal-month__cell portal-month__cell--static">
+                        @if ($canAdd)
+                            <button type="button" class="portal-month__fill" wire:click="mountAction('newEntry', { date: '{{ $day['date']->format('Y-m-d') }}' })" aria-label="{{ $addLabel }}"></button>
+                        @endif
                         <span class="portal-month__number">{{ $day['date']->day }}</span>
+                        @if ($canAdd && count($items) > 0)
+                            <button type="button" class="portal-month__add" wire:click="mountAction('newEntry', { date: '{{ $day['date']->format('Y-m-d') }}' })" aria-label="{{ $addLabel }}" title="{{ $addLabel }}">+</button>
+                        @endif
                         @foreach ($items as $item)
                             @php($entry = $item['entry'])
                             @php($rotaDate = $item['rotaDate'])

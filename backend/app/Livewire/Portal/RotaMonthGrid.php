@@ -25,6 +25,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Schema;
 use Filament\Schemas\Concerns\InteractsWithSchemas;
 use Filament\Schemas\Contracts\HasSchemas;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -197,9 +198,17 @@ class RotaMonthGrid extends Component implements HasActions, HasSchemas
             ->modalHeading('New team entry')
             ->modalDescription('Creates an entry on this team\'s calendar and adds it to the rota.')
             ->modalSubmitActionLabel('Create and add')
+            ->mountUsing(function (Schema $schema, array $arguments, Action $action): void {
+                $date = $this->ymd($arguments['date'] ?? null) ?? PortalTime::today()->format('Y-m-d');
+
+                if (! $this->canManage() || $this->mode !== 'dates' || $date < PortalTime::today()->format('Y-m-d')) {
+                    $action->halt();
+                }
+
+                $schema->fill(['date' => $date]);
+            })
             ->schema([
-                DatePicker::make('date')->required()->native(false)->minDate(fn () => PortalTime::today()->format('Y-m-d'))
-                    ->default(fn () => PortalTime::today()->format('Y-m-d')),
+                DatePicker::make('date')->required()->native(false)->minDate(fn () => PortalTime::today()->format('Y-m-d')),
                 ...$this->entryFields(),
             ])
             ->action(function (array $data): void {
