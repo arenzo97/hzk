@@ -3,6 +3,7 @@
 namespace App\Portal\Calendar;
 
 use App\Enums\CalendarModuleKind;
+use App\Enums\PortalRole;
 use App\Models\CalendarEntry;
 use App\Models\CalendarModule;
 use App\Models\CalendarText;
@@ -83,7 +84,11 @@ class CalendarModules
     /** Only the module section's Portal Admins, on an upcoming entry that section is linked to. Blank removes the text. */
     public function saveText(User $by, CalendarModule $module, CalendarEntry $entry, ?string $html): void
     {
-        $this->authorise($by, $module->section);
+        $section = $module->section;
+
+        if (! $section->is_active || $by->portalRoleIn($section) !== PortalRole::Admin) {
+            throw new AuthorizationException('Only the team\'s Portal Admins can write its text.');
+        }
 
         if ($module->kind !== CalendarModuleKind::Text) {
             throw new InvalidArgumentException('Only text modules hold text.');

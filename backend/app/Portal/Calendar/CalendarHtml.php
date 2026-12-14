@@ -14,6 +14,8 @@ final class CalendarHtml
 {
     private const ALLOWED = ['p', 'br', 'strong', 'em', 'ul', 'ol', 'li', 'a'];
 
+    private const BLOCKS = ['div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre', 'table', 'thead', 'tbody', 'tr', 'td', 'th', 'section', 'article', 'header', 'footer', 'dl', 'dt', 'dd', 'figure', 'figcaption'];
+
     private const SCHEMES = ['http', 'https', 'mailto'];
 
     public static function clean(?string $html): ?string
@@ -25,9 +27,10 @@ final class CalendarHtml
         $sanitised = Str::sanitizeHtml($html);
 
         $dom = new DOMDocument;
-        libxml_use_internal_errors(true);
+        $previous = libxml_use_internal_errors(true);
         $dom->loadHTML('<?xml encoding="utf-8"?><div id="root">'.$sanitised.'</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
         libxml_clear_errors();
+        libxml_use_internal_errors($previous);
 
         $root = $dom->getElementById('root') ?? $dom->documentElement;
 
@@ -40,7 +43,7 @@ final class CalendarHtml
         }
         $out = trim($out);
 
-        return trim(strip_tags($out)) === '' && ! str_contains($out, '<a') ? null : $out;
+        return trim(html_entity_decode(strip_tags($out), ENT_QUOTES | ENT_HTML5, 'UTF-8')) === '' ? null : $out;
     }
 
     private static function restrict(DOMNode $node): void
@@ -60,6 +63,15 @@ final class CalendarHtml
 
                     continue;
                 }
+                if (in_array($tag, self::BLOCKS, true)) {
+                    $paragraph = $child->ownerDocument->createElement('p');
+                    while ($child->firstChild) {
+                        $paragraph->appendChild($child->firstChild);
+                    }
+                    $node->replaceChild($paragraph, $child);
+
+                    continue;
+                }
                 while ($child->firstChild) {
                     $node->insertBefore($child->firstChild, $child);
                 }
@@ -75,7 +87,7 @@ final class CalendarHtml
             }
 
             if ($tag === 'a') {
-                if ($href === null) {
+                if ($href === null || trim($child->textContent) === '') {
                     while ($child->firstChild) {
                         $node->insertBefore($child->firstChild, $child);
                     }

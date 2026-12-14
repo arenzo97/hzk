@@ -20,7 +20,7 @@ return new class extends Migration
             $table->index(['portal_section_id', 'sort']);
         });
 
-        // One Rota module per section. SQLite partial indexes work too, but the service also checks it.
+        // One Rota module per section. SQLite and PostgreSQL both support partial unique indexes.
         DB::statement("CREATE UNIQUE INDEX calendar_modules_one_rota_per_section ON calendar_modules (portal_section_id) WHERE kind = 'rota'");
     }
 

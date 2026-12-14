@@ -269,3 +269,60 @@ it('returns cleaned html from the text module', function () {
     expect(ModuleTypes::for($module))->toBeInstanceOf(TextModule::class);
     expect((new TextModule)->forEntry($module, linkedEntry($section, ['date' => '2026-04-01'])))->toBeNull();
 });
+
+it('lets ManageAllMembers holders manage modules but not write text', function () {
+    $section = PortalSection::factory()->create();
+    $user = User::factory()->create();
+    $user->givePermissionTo(Permission::findOrCreate('ManageAllMembers:PortalSection', 'web'));
+    $svc = app(CalendarModules::class);
+
+    $module = $svc->addText($user, $section, 'Notes');
+    $svc->rename($user, $module, 'Renamed');
+    $svc->shareWith($user, $module, [PortalSection::factory()->create()->id]);
+
+    expect(fn () => $svc->saveText($user, $module, linkedEntry($section), '<p>x</p>'))->toThrow(AuthorizationException::class);
+});
+
+it('keeps words apart when block tags are removed', function () {
+    $html = CalendarHtml::clean('<div>b</div>c<h2>Heading</h2><table><tr><td>t</td></tr></table>');
+
+    expect(strip_tags(str_replace('</p>', ' ', $html)))->toContain('b')->not->toContain('bc')->not->toContain('Headingt');
+    expect($html)->not->toContain('<div')->not->toContain('<h2')->not->toContain('<table');
+});
+
+it('drops empty links and treats content with no visible text as blank', function () {
+    expect(CalendarHtml::clean('<p><a href="https://a.test"></a></p>'))->toBeNull();
+    expect(CalendarHtml::clean('<p>Hi <a href="https://a.test"> </a></p>'))->not->toContain('<a');
+
+    $section = PortalSection::factory()->create();
+    $module = textModule($section);
+    $entry = linkedEntry($section);
+    $admin = adminOf($section);
+    app(CalendarModules::class)->saveText($admin, $module, $entry, '<p>Hi</p>');
+    app(CalendarModules::class)->saveText($admin, $module, $entry, '<a href="https://a.test"></a>');
+
+    expect(CalendarText::count())->toBe(0);
+});
+
+it('restores the libxml error setting', function () {
+    libxml_use_internal_errors(false);
+    CalendarHtml::clean('<p>x</p>');
+
+    expect(libxml_use_internal_errors())->toBeFalse();
+});
+
+it('is not fooled by encoded schemes, case, data urls, style or nested links', function () {
+    foreach (['&#106;avascript:alert(1)', 'JAVASCRIPT:alert(1)', 'java&#x09;script:alert(1)', 'data:text/html,<b>x</b>'] as $href) {
+        $html = CalendarHtml::clean('<p><a href="'.$href.'">click</a></p>');
+        expect($html)->not->toContain('href')->toContain('click');
+    }
+
+    expect(CalendarHtml::clean('<p style="background:url(javascript:x)">a</p>'))->toBe('<p>a</p>');
+
+    $nested = CalendarHtml::clean('<a href="https://a.test"><a href="https://b.test">x</a></a>');
+    expect(substr_count($nested, '<a '))->toBe(substr_count($nested, '</a>'));
+    expect(preg_match('~<a [^>]*>[^<]*<a ~', $nested))->toBe(0);
+
+    $linked = CalendarHtml::clean('<p><a href="https://a.test">see https://b.test</a></p>');
+    expect(substr_count($linked, '<a '))->toBe(1);
+});
