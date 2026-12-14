@@ -370,17 +370,17 @@ it('settings: add, rename, reorder, delete and share a module', function () {
 
     $page->call('share', $setlist->id, [$this->media->id]);
     expect($setlist->sharedWith()->pluck('portal_sections.id')->all())->toBe([$this->media->id]);
-    $page->assertSee('(Shared)')->assertSeeHtml('Shared with Media');
+    $page->assertSeeHtml('Shared with Media')->assertSeeHtml('M15 12a3 3 0 1 1-6 0')->assertSee('Shared');
 
     $page->call('share', $setlist->id, []);
     expect($setlist->sharedWith()->count())->toBe(0);
-    $page->assertSee('(Private)');
+    $page->assertSeeHtml('M6.228 6.228 3 3')->assertSee('Private')->assertDontSee('Shared with');
 
     $page->call('delete', $setlist->id);
     expect(CalendarModule::find($setlist->id))->toBeNull();
 });
 
-it('settings: sharing is a pill that opens a team list', function () {
+it('settings: sharing is a button that opens a team list', function () {
     $admin = person($this->music, PortalRole::Admin);
     $youth = PortalSection::factory()->create(['name' => 'Youth', 'sort' => 3]);
     $rota = $this->music->modules()->where('kind', CalendarModuleKind::Rota->value)->firstOrFail();
@@ -405,6 +405,7 @@ it('settings: the Rota module has no delete', function () {
 
     settings($admin, $this->music)
         ->assertDontSeeHtml('wire:click="delete('.$rota->id.')"')
+        ->assertSeeHtml('portal-cal-settings__delete-slot')
         ->call('delete', $rota->id);
 
     expect(CalendarModule::find($rota->id))->not->toBeNull();

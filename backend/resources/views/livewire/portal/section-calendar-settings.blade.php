@@ -8,39 +8,40 @@
                     <span class="portal-cal-settings__handle" x-sortable-handle title="Drag to reorder" aria-hidden="true">⠿</span>
                     @php($sharing = $shared->isEmpty() ? 'private' : 'shared with '.$shared->pluck('name')->join(', '))
                     <div class="portal-cal-settings__name">
-                        <div class="portal-cal-settings__line">
-                            <input type="text" value="{{ $module->name }}" maxlength="60" aria-label="Name of {{ $module->name }}"
-                                x-on:change="$wire.rename({{ $module->id }}, $event.target.value)" x-on:keydown.enter.prevent="$event.target.blur()">
-                            <div class="portal-cal-settings__share" wire:key="share-{{ $module->id }}"
-                                x-data="{ open: false, selected: @js($shared->pluck('id')->map(fn ($id) => (string) $id)->values()) }"
-                                x-on:keydown.escape.prevent.stop="if (open) { open = false; $refs.pill.focus() }"
-                                x-on:click.outside="open = false" x-on:focusout="if (! $el.contains($event.relatedTarget)) open = false">
-                                <button type="button" x-ref="pill" @class(['portal-cal-settings__pill', 'is-shared' => $shared->isNotEmpty()])
-                                    aria-haspopup="true" x-bind:aria-expanded="open" aria-controls="share-{{ $module->id }}"
-                                    aria-label="Sharing for {{ $module->name }}: {{ $sharing }}" title="{{ ucfirst($sharing) }}"
-                                    x-on:click="open = ! open; if (open) $nextTick(() => $refs.panel.querySelector('input')?.focus())">
-                                    ({{ $shared->isEmpty() ? 'Private' : 'Shared' }})
-                                </button>
-                                <div class="portal-cal-settings__options" id="share-{{ $module->id }}" x-ref="panel" x-show="open" x-cloak x-transition.opacity
-                                    role="group" aria-label="Share {{ $module->name }} with">
-                                    <p class="portal-cal-settings__options-title">Share with</p>
-                                    @forelse ($others as $other)
-                                        <label>
-                                            <input type="checkbox" value="{{ $other->id }}" x-model="selected" x-on:change="$wire.share({{ $module->id }}, selected.map(Number))">
-                                            {{ $other->name }}
-                                        </label>
-                                    @empty
-                                        <p>There are no other teams to share with.</p>
-                                    @endforelse
-                                </div>
-                            </div>
-                        </div>
+                        <input type="text" value="{{ $module->name }}" maxlength="60" aria-label="Name of {{ $module->name }}"
+                            x-on:change="$wire.rename({{ $module->id }}, $event.target.value)" x-on:keydown.enter.prevent="$event.target.blur()">
                         <small>{{ $isRota ? 'Rota: shows the team\'s published rotas' : 'Text' }}</small>
                     </div>
-                    @unless ($isRota)
-                        <button type="button" class="portal-cal-settings__delete" wire:click="delete({{ $module->id }})"
-                            wire:confirm="Delete “{{ $module->name }}”? Its notes on every entry will be deleted." aria-label="Delete {{ $module->name }}">Delete</button>
-                    @endunless
+                    <div class="portal-cal-settings__share" wire:key="share-{{ $module->id }}"
+                        x-data="{ open: false, selected: @js($shared->pluck('id')->map(fn ($id) => (string) $id)->values()) }"
+                        x-on:keydown.escape.prevent.stop="if (open) { open = false; $refs.pill.focus() }"
+                        x-on:click.outside="open = false" x-on:focusout="if (! $el.contains($event.relatedTarget)) open = false">
+                        <x-filament::button type="button" size="sm" color="gray" outlined x-ref="pill"
+                            :icon="$shared->isEmpty() ? 'heroicon-o-eye-slash' : 'heroicon-o-eye'"
+                            aria-haspopup="true" x-bind:aria-expanded="open" aria-controls="share-{{ $module->id }}"
+                            aria-label="Sharing for {{ $module->name }}: {{ $sharing }}" title="{{ ucfirst($sharing) }}"
+                            x-on:click="open = ! open; if (open) $nextTick(() => $refs.panel.querySelector('input')?.focus())">
+                            {{ $shared->isEmpty() ? 'Private' : 'Shared' }}
+                        </x-filament::button>
+                        <div class="portal-cal-settings__options" id="share-{{ $module->id }}" x-ref="panel" x-show="open" x-cloak x-transition.opacity
+                            role="group" aria-label="Share {{ $module->name }} with">
+                            <p class="portal-cal-settings__options-title">Share with</p>
+                            @forelse ($others as $other)
+                                <label>
+                                    <input type="checkbox" value="{{ $other->id }}" x-model="selected" x-on:change="$wire.share({{ $module->id }}, selected.map(Number))">
+                                    {{ $other->name }}
+                                </label>
+                            @empty
+                                <p>There are no other teams to share with.</p>
+                            @endforelse
+                        </div>
+                    </div>
+                    <div class="portal-cal-settings__delete-slot">
+                        @unless ($isRota)
+                            <x-filament::button type="button" size="sm" color="danger" outlined wire:click="delete({{ $module->id }})"
+                                wire:confirm="Delete “{{ $module->name }}”? Its notes on every entry will be deleted." aria-label="Delete {{ $module->name }}">Delete</x-filament::button>
+                        @endunless
+                    </div>
                 </li>
             @endforeach
         </ul>
