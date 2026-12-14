@@ -49,6 +49,23 @@ class SectionMemberFields
         ];
     }
 
+    /** @return array<int, mixed> */
+    public static function withoutAccountSchema(): array
+    {
+        return [
+            TextInput::make('first_name')->required(),
+            TextInput::make('last_name')->required(),
+            TextInput::make('email')->email()->helperText('Optional. Lets you invite them later.'),
+            TextInput::make('phone')->tel(),
+        ];
+    }
+
+    /** @return array<int, mixed> */
+    public static function inviteExistingSchema(): array
+    {
+        return [TextInput::make('email')->email()->required()];
+    }
+
     /** @return array<int, TextColumn> */
     public static function columns(SectionMembers $members): array
     {
@@ -59,9 +76,13 @@ class SectionMemberFields
                 ->label('Role')
                 ->formatStateUsing(fn ($state): string => self::roleOptions()[$state instanceof PortalRole ? $state->value : $state] ?? (string) $state),
             TextColumn::make('status')
-                ->state(fn (Person $record): string => $members->isPendingMember($record) ? 'Invited' : 'Active')
+                ->state(fn (Person $record): string => $record->user === null ? 'No account' : ($members->isPendingMember($record) ? 'Invited' : 'Active'))
                 ->badge()
-                ->color(fn (string $state): string => $state === 'Invited' ? 'warning' : 'success'),
+                ->color(fn (string $state): string => match ($state) {
+                    'No account' => 'gray',
+                    'Invited' => 'warning',
+                    default => 'success',
+                }),
             TextColumn::make('pivot.tags')
                 ->label('Tags')
                 ->badge()

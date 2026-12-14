@@ -50,6 +50,14 @@ class People
         return $person;
     }
 
+    /** Deletes a person who is in no section and has no account. */
+    public function pruneOrphan(Person $person): void
+    {
+        if (! $person->sections()->exists() && ! $person->hasAccount()) {
+            $person->delete();
+        }
+    }
+
     public function findByEmail(string $email): ?Person
     {
         $email = $this->normaliseEmail($email);

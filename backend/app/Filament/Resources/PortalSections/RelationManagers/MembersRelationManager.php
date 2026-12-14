@@ -61,6 +61,23 @@ class MembersRelationManager extends RelationManager
 
                         SectionMemberFields::notifyInvite($result);
                     }),
+                Action::make('addWithoutAccount')
+                    ->label('Add without account')
+                    ->icon('heroicon-o-user')
+                    ->visible(fn (): bool => self::canManage())
+                    ->authorize(fn (): bool => self::canManage())
+                    ->schema(SectionMemberFields::withoutAccountSchema())
+                    ->action(function (array $data) use ($members): void {
+                        try {
+                            $members->addWithoutAccount($this->getOwnerRecord(), $data['first_name'], $data['last_name'], $data['email'] ?? null, $data['phone'] ?? null, auth()->user());
+                        } catch (InvalidArgumentException $e) {
+                            Notification::make()->danger()->title($e->getMessage())->send();
+
+                            return;
+                        }
+
+                        Notification::make()->success()->title('Added to the section')->send();
+                    }),
             ])
             ->recordActions([
                 Action::make('changeRole')
@@ -82,6 +99,24 @@ class MembersRelationManager extends RelationManager
                     ->action(function (Person $record, array $data) use ($members): void {
                         $members->setTags($this->getOwnerRecord(), $record, $data['tags'] ?? []);
                         Notification::make()->success()->title('Tags updated')->send();
+                    }),
+                Action::make('inviteExisting')
+                    ->label('Invite')
+                    ->icon('heroicon-o-envelope')
+                    ->authorize(fn (): bool => self::canManage())
+                    ->visible(fn (Person $record): bool => self::canManage() && $record->user === null)
+                    ->schema(SectionMemberFields::inviteExistingSchema())
+                    ->fillForm(fn (Person $record): array => ['email' => $record->email])
+                    ->action(function (Person $record, array $data) use ($members): void {
+                        try {
+                            $result = $members->inviteExisting($this->getOwnerRecord(), $record, $data['email'], auth()->user());
+                        } catch (InvalidArgumentException $e) {
+                            Notification::make()->danger()->title($e->getMessage())->send();
+
+                            return;
+                        }
+
+                        SectionMemberFields::notifyInvite($result);
                     }),
                 Action::make('resendInvite')
                     ->label('Resend invite')

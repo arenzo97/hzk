@@ -97,6 +97,14 @@ class SectionMembersPage extends Page implements HasActions, HasSchemas, HasTabl
                             auth()->user(),
                         )));
                     }),
+                Action::make('addWithoutAccount')
+                    ->label('Add without account')
+                    ->icon('heroicon-o-user')
+                    ->schema(SectionMemberFields::withoutAccountSchema())
+                    ->action(fn (array $data) => $this->attempt(function () use ($members, $data): void {
+                        $members->addWithoutAccount($this->section(), $data['first_name'], $data['last_name'], $data['email'] ?? null, $data['phone'] ?? null, auth()->user());
+                        Notification::make()->success()->title('Added to the section')->send();
+                    })),
             ])
             ->recordActions([
                 Action::make('changeRole')
@@ -116,6 +124,15 @@ class SectionMembersPage extends Page implements HasActions, HasSchemas, HasTabl
                     ->action(fn (Person $record, array $data) => $this->attempt(function () use ($members, $record, $data): void {
                         $members->setTags($this->section(), $record, $data['tags'] ?? []);
                         Notification::make()->success()->title('Tags updated')->send();
+                    })),
+                Action::make('inviteExisting')
+                    ->label('Invite')
+                    ->icon('heroicon-o-envelope')
+                    ->visible(fn (Person $record): bool => $record->user === null)
+                    ->schema(SectionMemberFields::inviteExistingSchema())
+                    ->fillForm(fn (Person $record): array => ['email' => $record->email])
+                    ->action(fn (Person $record, array $data) => $this->attempt(function () use ($members, $record, $data): void {
+                        SectionMemberFields::notifyInvite($members->inviteExisting($this->section(), $record, $data['email'], auth()->user()));
                     })),
                 Action::make('resendInvite')
                     ->label('Resend invite')
