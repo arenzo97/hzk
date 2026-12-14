@@ -240,7 +240,7 @@ Notes on the commands above:
 - `curl -s -o /dev/null -w '%{http_code}\n' https://admin.example.org/up`: 200
 - `dc exec backend php artisan queue:failed`: "No failed jobs found"
 
-After `shield:generate`, grant `ViewAll:PortalSection`, `ManageAllMembers:PortalSection` and the new Portal resource permissions to the right roles (admin > Roles). Add the third redirect URI `https://portal.example.org/auth/oauth/callback/microsoft` to the Entra app registration. Check `https://portal.example.org/` shows the portal login.
+After `shield:generate`, grant `ViewAll:PortalSection`, `ManageAllMembers:PortalSection`, `Manage:CalendarEntry` (shows the portal Calendar page and Admin > Portal > Calendar) and the new Portal resource permissions to the right roles (admin > Roles). Add the third redirect URI `https://portal.example.org/auth/oauth/callback/microsoft` to the Entra app registration. Check `https://portal.example.org/` shows the portal login.
 
 Then click through: home page, one content page, Filament login, edit and save a page.
 

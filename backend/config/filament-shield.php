@@ -193,7 +193,7 @@ return [
                 'viewAll',
                 'manageAllMembers',
             ],
-            // Adds "Manage:CalendarEntry" (change central calendar entries and holidays). The resource itself arrives with the admin calendar.
+            // Adds "Manage:CalendarEntry" (change central calendar entries and holidays). 
             CalendarEntryResource::class => [
                 'manage',
             ],
