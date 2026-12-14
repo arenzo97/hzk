@@ -6,6 +6,7 @@ namespace App\Portal\Calendar;
 
 use App\Enums\CalendarEntryType;
 use App\Models\CalendarEntry;
+use App\Models\CalendarText;
 use App\Models\PortalSection;
 use App\Models\RotaDate;
 use App\Models\User;
@@ -160,6 +161,10 @@ class CalendarEntries
             RotaDate::query()
                 ->where('calendar_entry_id', $entry->getKey())
                 ->whereIn('rota_id', $section->rotas()->select('rotas.id'))
+                ->delete();
+            CalendarText::query()
+                ->where('calendar_entry_id', $entry->getKey())
+                ->whereIn('calendar_module_id', $section->modules()->select('calendar_modules.id'))
                 ->delete();
             $entry->sections()->detach($section->getKey());
         });

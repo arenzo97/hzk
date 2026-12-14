@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\CalendarModuleKind;
 use App\Enums\PortalRole;
 use Database\Factories\PortalSectionFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -23,6 +24,18 @@ class PortalSection extends Model
             'sort' => 'integer',
             'is_active' => 'boolean',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::created(function (PortalSection $section): void {
+            $section->modules()->create(['kind' => CalendarModuleKind::Rota, 'name' => 'Rota', 'sort' => 0]);
+        });
+    }
+
+    public function modules(): HasMany
+    {
+        return $this->hasMany(CalendarModule::class)->orderBy('sort')->orderBy('id');
     }
 
     public function members(): BelongsToMany
