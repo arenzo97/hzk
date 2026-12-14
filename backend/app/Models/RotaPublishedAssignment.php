@@ -8,8 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class RotaPublishedAssignment extends Model
 {
     protected $fillable = [
-        'rota_id', 'person_id', 'person_name', 'rota_date_id', 'rota_role_id',
-        'date', 'label', 'notes', 'role_name', 'role_sort',
+        'rota_id', 'person_id', 'person_name', 'rota_date_id', 'rota_role_id', 'calendar_entry_id',
+        'date', 'label', 'role_name', 'role_sort',
     ];
 
     protected function casts(): array

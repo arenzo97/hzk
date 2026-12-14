@@ -14,24 +14,25 @@ final class PublishedRotaTable
 {
     /**
      * @param  list<string>  $roles  column headings, in role order
-     * @param  Collection<int, array{date: CarbonInterface, label: ?string, notes: ?string, cells: array<string, list<array{name: string, person_id: ?int}>>, future: bool}>  $rows
+     * @param  Collection<int, array{date: CarbonInterface, label: ?string, cells: array<string, list<array{name: string, person_id: ?int}>>, future: bool}>  $rows
      */
     public function __construct(public readonly array $roles, public readonly Collection $rows) {}
 
     public static function for(Rota $rota): self
     {
         $today = PortalTime::today()->format('Y-m-d');
-        $assignments = $rota->publishedAssignments()->with('person:id,first_name,last_name')->orderBy('date')->orderBy('role_sort')->get();
+        $assignments = $rota->publishedAssignments()->with('person:id,first_name,last_name')->orderBy('date')->orderBy('rota_date_id')->orderBy('role_sort')->get();
 
         $roles = $assignments->sortBy('role_sort')->map(fn ($a): string => (string) $a->role_name)->unique()->values()->all();
 
-        $rows = $assignments->groupBy(fn ($a): string => $a->date->format('Y-m-d'))->map(function (Collection $day, string $date) use ($today): array {
+        // One row per covered entry (a day can have two); rows whose rota date has gone group by date and label.
+        $rows = $assignments->groupBy(fn ($a): string => $a->date->format('Y-m-d').'|'.($a->rota_date_id ?? 'gone:'.$a->label))->map(function (Collection $day) use ($today): array {
             $first = $day->first();
+            $date = $first->date->format('Y-m-d');
 
             return [
                 'date' => $first->date,
                 'label' => $first->label,
-                'notes' => $first->notes,
                 'cells' => $day->groupBy(fn ($a): string => (string) $a->role_name)
                     ->map(fn (Collection $in): array => $in->map(fn ($a): array => ['name' => (string) ($a->person?->name ?? $a->person_name), 'person_id' => $a->person_id])->values()->all())
                     ->all(),

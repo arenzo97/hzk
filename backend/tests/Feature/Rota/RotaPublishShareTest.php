@@ -32,7 +32,8 @@ function psMember(PortalSection $section, PortalRole $role = PortalRole::Member,
 
 function psAssign(Rota $rota, RotaRole $role, User $user, string $date, ?string $label = null): RotaAssignment
 {
-    $d = RotaDate::query()->firstOrCreate(['rota_id' => $rota->id, 'date' => $date], ['label' => $label]);
+    $d = $rota->dates()->get()->first(fn (RotaDate $d) => $d->date->format('Y-m-d') === $date)
+        ?? RotaDate::factory()->for($rota)->on($date, $label)->create();
 
     return RotaAssignment::query()->create(['rota_date_id' => $d->id, 'rota_role_id' => $role->id, 'person_id' => $user->person_id]);
 }

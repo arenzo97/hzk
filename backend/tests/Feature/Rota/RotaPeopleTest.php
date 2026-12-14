@@ -40,7 +40,7 @@ beforeEach(function () {
 
     $this->section = PortalSection::factory()->create();
     $this->rota = Rota::factory()->for($this->section, 'section')->create();
-    $this->date = RotaDate::factory()->for($this->rota)->create(['date' => '2026-02-15']);
+    $this->date = RotaDate::factory()->for($this->rota)->on('2026-02-15')->create();
     $this->role = RotaRole::factory()->for($this->rota)->create(['name' => 'Keys', 'sort' => 1]);
 });
 
@@ -117,7 +117,7 @@ it('the share page lists account-less people by name', function () {
 
 it('memberLeft clears a person\'s future rows', function () {
     $person = noAccount($this->section, 'Cara');
-    $past = RotaDate::factory()->for($this->rota)->create(['date' => '2026-02-01']);
+    $past = RotaDate::factory()->for($this->rota)->on('2026-02-01')->create();
     RotaAssignment::query()->create(['rota_date_id' => $past->id, 'person_id' => $person->id, 'rota_role_id' => $this->role->id]);
     app(RotaBuilder::class)->assign($this->date, $person, $this->role);
     RotaAvailability::query()->create(['rota_date_id' => $this->date->id, 'person_id' => $person->id, 'status' => 'available']);
@@ -199,7 +199,7 @@ it('keeps a pruned person\'s past published row with their name', function () {
     $cara = noAccount($this->section, 'Cara');
     $admin = User::factory()->create();
     Members::add($this->section, $admin, PortalRole::Admin);
-    $past = RotaDate::factory()->for($this->rota)->create(['date' => '2026-02-01']);
+    $past = RotaDate::factory()->for($this->rota)->on('2026-02-01')->create();
     RotaAssignment::query()->create(['rota_date_id' => $past->id, 'person_id' => $cara->id, 'rota_role_id' => $this->role->id]);
     app(RotaPublisher::class)->publish($this->rota);
 
@@ -259,7 +259,7 @@ it('falls back to the person\'s email when the account has none', function () {
     Notification::assertNotSentTo($user, RotaPublishedNotification::class);
 });
 
-it('does not create a person when a non-member clicks a day in the availability grid', function () {
+it('does not create a person when a non-member answers in the availability grid', function () {
     Filament::setCurrentPanel('portal');
     $this->rota->update(['availability_open' => true]);
     Permission::findOrCreate('ViewAll:PortalSection', 'web');
@@ -268,7 +268,7 @@ it('does not create a person when a non-member clicks a day in the availability 
     $people = Person::query()->count();
 
     Livewire::actingAs($viewer)->test(RotaMonthGrid::class, ['rotaId' => $this->rota->id, 'mode' => 'availability'])
-        ->call('clickDay', '2026-02-15');
+        ->call('answer', $this->date->id);
 
     expect(Person::query()->count())->toBe($people)->and($viewer->fresh()->person_id)->toBeNull();
 });

@@ -44,7 +44,7 @@ class Rota extends Model
 
     public function dates(): HasMany
     {
-        return $this->hasMany(RotaDate::class)->orderBy('date');
+        return $this->hasMany(RotaDate::class)->ordered();
     }
 
     public function assignments(): HasManyThrough

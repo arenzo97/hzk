@@ -7,6 +7,7 @@ namespace App\Portal\Calendar;
 use App\Enums\CalendarEntryType;
 use App\Models\CalendarEntry;
 use App\Models\PortalSection;
+use App\Models\RotaDate;
 use App\Models\User;
 use App\Portal\PortalTime;
 use App\Portal\Sections\SectionDirectory;
@@ -144,8 +145,8 @@ class CalendarEntries
     }
 
     /**
-     * Takes a team off an entry. The owning team can't be unlinked: delete the entry instead.
-     * Tasks that add per-team entry content (rota dates, text modules) clean it up here.
+     * Takes a team off an entry, removing that team's rota dates on it (with their availability and
+     * assignments). The owning team can't be unlinked: delete the entry instead.
      */
     public function unlinkSection(User $by, CalendarEntry $entry, PortalSection $section): void
     {
@@ -156,6 +157,10 @@ class CalendarEntries
         }
 
         DB::transaction(function () use ($entry, $section) {
+            RotaDate::query()
+                ->where('calendar_entry_id', $entry->getKey())
+                ->whereIn('rota_id', $section->rotas()->select('rotas.id'))
+                ->delete();
             $entry->sections()->detach($section->getKey());
         });
     }

@@ -24,8 +24,8 @@ it('resolves the relations', function () {
     $rota = Rota::factory()->for($section, 'section')->create();
     RotaRole::factory()->for($rota)->create(['name' => 'B', 'sort' => 2]);
     RotaRole::factory()->for($rota)->create(['name' => 'A', 'sort' => 1]);
-    $late = RotaDate::factory()->for($rota)->create(['date' => '2026-02-08']);
-    $early = RotaDate::factory()->for($rota)->create(['date' => '2026-02-01']);
+    $late = RotaDate::factory()->for($rota)->on('2026-02-08')->create();
+    $early = RotaDate::factory()->for($rota)->on('2026-02-01')->create();
     $person = Person::factory()->create();
     RotaAvailability::create(['rota_date_id' => $early->id, 'person_id' => $person->id, 'status' => AvailabilityStatus::Available]);
     RotaAssignment::create(['rota_date_id' => $early->id, 'person_id' => $person->id, 'rota_role_id' => null]);
@@ -78,11 +78,11 @@ it('cascades deletes from section to rota to its children', function () {
         ->and(RotaAssignment::count())->toBe(0);
 });
 
-it('enforces one date per rota', function () {
+it('enforces one rota date per rota and entry', function () {
     $rota = Rota::factory()->create();
-    RotaDate::factory()->for($rota)->create(['date' => '2026-03-01']);
+    $first = RotaDate::factory()->for($rota)->on('2026-03-01')->create();
 
-    RotaDate::factory()->for($rota)->create(['date' => '2026-03-01']);
+    RotaDate::factory()->for($rota)->create(['calendar_entry_id' => $first->calendar_entry_id]);
 })->throws(UniqueConstraintViolationException::class);
 
 it('enforces one availability answer per date and person', function () {

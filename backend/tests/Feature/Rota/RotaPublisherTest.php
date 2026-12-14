@@ -53,8 +53,8 @@ function pfixture(): array
 {
     $section = PortalSection::factory()->create();
     $rota = Rota::factory()->for($section, 'section')->create();
-    $future = RotaDate::factory()->for($rota)->create(['date' => '2026-02-15', 'label' => 'Morning']);
-    $past = RotaDate::factory()->for($rota)->create(['date' => '2026-02-01']);
+    $future = RotaDate::factory()->for($rota)->on('2026-02-15', 'Morning')->create();
+    $past = RotaDate::factory()->for($rota)->on('2026-02-01')->create();
 
     return [$section, $rota, $future, $past];
 }
@@ -112,7 +112,7 @@ it('computes pending changes: added, removed, role change, deleted date, details
     $ann = pmember($section, 'Ann');
     $bob = pmember($section, 'Bob');
     $cat = pmember($section, 'Cat');
-    $other = RotaDate::factory()->for($rota)->create(['date' => '2026-02-22']);
+    $other = RotaDate::factory()->for($rota)->on('2026-02-22')->create();
     put($future, $ann, $keys);
     put($future, $bob, $keys);
     put($other, $cat, $keys);
@@ -126,7 +126,7 @@ it('computes pending changes: added, removed, role change, deleted date, details
     put($future, $dan, $vox);
     RotaAssignment::query()->where('person_id', $ann->person_id)->update(['rota_role_id' => $vox->id]);
     $other->delete();
-    RotaAssignment::query()->where('person_id', $cat->person_id)->whereHas('date', fn ($q) => $q->where('date', '<', '2026-02-10'))->delete();
+    RotaAssignment::query()->where('person_id', $cat->person_id)->whereHas('date', fn ($q) => $q->before('2026-02-10'))->delete();
 
     $changes = $publisher->pendingChanges($rota->fresh());
     $pairs = fn ($list) => collect($list)->map(fn ($c) => $c['person']->first_name.':'.$c['role_name'])->sort()->values()->all();
@@ -138,13 +138,14 @@ it('computes pending changes: added, removed, role change, deleted date, details
 
 it('flags details-only changes', function () {
     [$section, $rota, $future] = pfixture();
+    $keys = RotaRole::factory()->for($rota)->create(['name' => 'Keys']);
     $ann = pmember($section, 'Ann');
-    put($future, $ann);
+    put($future, $ann, $keys);
     $publisher = app(RotaPublisher::class);
     $publisher->publish($rota);
 
     Notification::fake();
-    $future->update(['label' => 'Evening']);
+    $keys->update(['name' => 'Piano']);
 
     $changes = $publisher->pendingChanges($rota->fresh());
     expect($changes->added)->toBeEmpty()->and($changes->removed)->toBeEmpty()->and($changes->detailsChanged)->toBeTrue()->and($changes->isEmpty())->toBeFalse();

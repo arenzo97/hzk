@@ -127,8 +127,8 @@ it('shows the Rotas header action and strip only when rotas are visible or manag
 it('shows the summary line and description, escaped, in the list and the section strip', function () {
     $section = PortalSection::factory()->create();
     $rota = Rota::factory()->for($section, 'section')->published()->create(['name' => 'Band', 'description' => '<b>Bold</b> plan']);
-    RotaDate::factory()->for($rota)->create(['date' => '2026-03-01']);
-    RotaDate::factory()->for($rota)->create(['date' => '2026-03-08']);
+    RotaDate::factory()->for($rota)->on('2026-03-01')->create();
+    RotaDate::factory()->for($rota)->on('2026-03-08')->create();
     $member = rotaMember($section);
 
     foreach (['/rotas', ''] as $suffix) {

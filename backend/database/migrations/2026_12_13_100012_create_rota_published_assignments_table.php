@@ -15,9 +15,9 @@ return new class extends Migration
             $table->string('person_name')->comment('name at publish time, kept when the person is deleted');
             $table->foreignId('rota_date_id')->nullable()->constrained('rota_dates')->nullOnDelete();
             $table->foreignId('rota_role_id')->nullable()->constrained('rota_roles')->nullOnDelete();
-            $table->date('date');
-            $table->string('label')->nullable();
-            $table->text('notes')->nullable();
+            $table->foreignId('calendar_entry_id')->nullable()->constrained('calendar_entries')->nullOnDelete();
+            $table->date('date')->comment('entry date at publish time');
+            $table->string('label')->nullable()->comment('entry title at publish time');
             $table->string('role_name')->nullable();
             $table->unsignedInteger('role_sort')->nullable();
             $table->timestamps();

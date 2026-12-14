@@ -41,7 +41,6 @@
                             @if ($row['label']) - {{ $row['label'] }}@endif
                             @php($roles = collect($row['cells'])->filter(fn ($people) => collect($people)->contains('person_id', $myPersonId))->keys()->filter()->implode(', '))
                             @if ($roles) ({{ $roles }})@endif
-                            @if ($row['notes'])<div class="portal-rota-table__notes">{{ $row['notes'] }}</div>@endif
                         </li>
                     @endforeach
                 </ul>
@@ -79,7 +78,7 @@
                         <p>Announcement updated.</p>
                     @endif
                     @if ($changes->detailsChanged)
-                        <p>Dates, labels, notes or roles have also changed.</p>
+                        <p>Role names have also changed.</p>
                     @endif
                 @endif
             @else

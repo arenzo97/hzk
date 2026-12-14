@@ -56,12 +56,14 @@
                 @endforeach
                 @foreach ($weeks as $week)
                     @foreach ($week as $day)
-                        @php($rotaDate = $day['rotaDate'])
+                        @php($rotaDates = collect($day['entries'])->pluck('rotaDate')->filter()->values())
                         <div @class(['portal-minical__day', 'is-out' => ! $day['inMonth'], 'is-today' => $day['isToday'], 'is-past' => $day['isPast']]) wire:key="mini-{{ $day['date']->format('Y-m-d') }}">
-                            @if ($rotaDate !== null)
-                                <button type="button" x-on:click="pick({{ $rotaDate->id }})">
+                            @if ($rotaDates->isNotEmpty())
+                                <button type="button" x-on:click="pick({{ $rotaDates->first()->id }})" title="{{ $rotaDates->map->label->implode(', ') }}">
                                     {{ $day['date']->day }}
-                                    @include('livewire.portal.partials.rota-status-dot', ['status' => $statuses[$rotaDate->id] ?? 'empty'])
+                                    @foreach ($rotaDates as $rotaDate)
+                                        @include('livewire.portal.partials.rota-status-dot', ['status' => $statuses[$rotaDate->id] ?? 'empty'])
+                                    @endforeach
                                 </button>
                             @else
                                 <span>{{ $day['date']->day }}</span>
@@ -99,7 +101,7 @@
                         <tr wire:key="date-{{ $date->id }}" id="rota-date-{{ $date->id }}" @class(['is-past' => $past])>
                             <th scope="row">
                                 @include('livewire.portal.partials.rota-status-dot', ['status' => $statuses[$date->id] ?? 'empty'])
-                                {{ $date->date->format('D j M Y') }}@if (filled($date->label)) <small>{{ $date->label }}</small>@endif
+                                {{ $date->date->format('D j M Y') }}@if ($date->entry?->starts_at) {{ substr((string) $date->entry->starts_at, 0, 5) }}@endif @if (filled($date->label)) <small>{{ $date->label }}</small>@endif
                                 @unless ($past)
                                     <button type="button" class="portal-build__complete" wire:click="toggleComplete({{ $date->id }})">{{ $date->completed_at ? 'Mark incomplete' : 'Mark complete' }}</button>
                                 @endunless

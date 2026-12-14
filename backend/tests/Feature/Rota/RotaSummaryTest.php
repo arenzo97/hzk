@@ -21,7 +21,7 @@ function rotaWithDates(array $dates): Rota
     $rota = Rota::factory()->create();
 
     foreach ($dates as $date) {
-        RotaDate::factory()->for($rota)->create(['date' => $date]);
+        RotaDate::factory()->for($rota)->on($date)->create();
     }
 
     return $rota->fresh();
@@ -65,5 +65,6 @@ it('does not query per rota when dates are eager loaded', function () {
         return count(DB::getQueryLog());
     };
 
-    expect($count())->toBe(2);
+    // rotas, their dates, and the dates' entries
+    expect($count())->toBe(3);
 });

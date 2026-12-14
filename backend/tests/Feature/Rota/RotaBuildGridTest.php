@@ -31,7 +31,7 @@ beforeEach(function () {
     $this->section = PortalSection::factory()->create();
     $this->rota = Rota::factory()->for($this->section, 'section')->create();
     $this->admin = buildMember($this->section, PortalRole::Admin);
-    $this->date = RotaDate::factory()->for($this->rota)->create(['date' => PortalTime::today()->addDays(7)->format('Y-m-d')]);
+    $this->date = RotaDate::factory()->for($this->rota)->on(PortalTime::today()->addDays(7)->format('Y-m-d'))->create();
     $this->role = RotaRole::factory()->for($this->rota)->create(['name' => 'Lead', 'sort' => 1, 'suggested_tags' => ['vocals']]);
     $this->grid = fn (?User $user = null) => Livewire::actingAs($user ?? $this->admin)->test(RotaBuildGrid::class, ['rotaId' => $this->rota->id]);
 });
@@ -132,7 +132,7 @@ it('makes role headers draggable but not the date or roleless columns', function
 });
 
 it('refuses to change a past row without an error', function () {
-    $past = RotaDate::factory()->for($this->rota)->create(['date' => PortalTime::today()->subDays(3)->format('Y-m-d')]);
+    $past = RotaDate::factory()->for($this->rota)->on(PortalTime::today()->subDays(3)->format('Y-m-d'))->create();
     $person = buildMember($this->section);
 
     ($this->grid)()->call('assign', $past->id, $this->role->id, $person->person_id)->assertOk();
@@ -273,8 +273,8 @@ it('keeps the picker open across a poll and renders candidates only for the open
 });
 
 it('refuses to open a past or foreign picker cell', function () {
-    $past = RotaDate::factory()->for($this->rota)->create(['date' => PortalTime::today()->subDays(2)->format('Y-m-d')]);
-    $otherDate = RotaDate::factory()->for(Rota::factory()->for($this->section, 'section'))->create(['date' => PortalTime::today()->addDays(3)->format('Y-m-d')]);
+    $past = RotaDate::factory()->for($this->rota)->on(PortalTime::today()->subDays(2)->format('Y-m-d'))->create();
+    $otherDate = RotaDate::factory()->for(Rota::factory()->for($this->section, 'section'))->on(PortalTime::today()->addDays(3)->format('Y-m-d'))->create();
 
     ($this->grid)()
         ->call('openPicker', $past->id.':'.$this->role->id)->assertSet('openCell', null)
@@ -283,7 +283,7 @@ it('refuses to open a past or foreign picker cell', function () {
 });
 
 it('renders no picker and no remove button on a past row', function () {
-    $past = RotaDate::factory()->for($this->rota)->create(['date' => PortalTime::today()->subDays(2)->format('Y-m-d')]);
+    $past = RotaDate::factory()->for($this->rota)->on(PortalTime::today()->subDays(2)->format('Y-m-d'))->create();
     $person = buildMember($this->section);
     RotaAssignment::create(['rota_date_id' => $past->id, 'person_id' => $person->person_id, 'rota_role_id' => $this->role->id]);
     $this->date->delete();
@@ -296,7 +296,7 @@ it('renders no picker and no remove button on a past row', function () {
 
 it('refuses a non-member or a date from another rota', function () {
     $outsider = Person::factory()->create();
-    $otherDate = RotaDate::factory()->for(Rota::factory()->for($this->section, 'section'))->create(['date' => PortalTime::today()->addDays(3)->format('Y-m-d')]);
+    $otherDate = RotaDate::factory()->for(Rota::factory()->for($this->section, 'section'))->on(PortalTime::today()->addDays(3)->format('Y-m-d'))->create();
 
     ($this->grid)()->call('assign', $this->date->id, $this->role->id, $outsider->id)->assertOk();
     expect(RotaAssignment::count())->toBe(0);
@@ -347,7 +347,7 @@ it('lets a manager toggle a date complete and back', function () {
 });
 
 it('refuses toggling complete for non-managers and past dates', function () {
-    $past = RotaDate::factory()->for($this->rota)->create(['date' => PortalTime::today()->subDays(3)->format('Y-m-d')]);
+    $past = RotaDate::factory()->for($this->rota)->on(PortalTime::today()->subDays(3)->format('Y-m-d'))->create();
     $grid = ($this->grid)();
 
     $grid->call('toggleComplete', $past->id);
@@ -362,7 +362,7 @@ it('refuses toggling complete for non-managers and past dates', function () {
 it('shows status dots with accessible labels in the mini calendar and rows', function () {
     $anchor = PortalTime::today()->addDays(7);
     $neighbour = $anchor->addDay()->month === $anchor->month ? $anchor->addDay() : $anchor->subDay();
-    $partial = RotaDate::factory()->for($this->rota)->create(['date' => $neighbour->format('Y-m-d')]);
+    $partial = RotaDate::factory()->for($this->rota)->on($neighbour->format('Y-m-d'))->create();
     RotaRole::factory()->for($this->rota)->create(['name' => 'Second', 'sort' => 2]);
     RotaAssignment::create(['rota_date_id' => $partial->id, 'person_id' => buildMember($this->section)->person_id, 'rota_role_id' => $this->role->id]);
     $this->date->update(['completed_at' => now()]);

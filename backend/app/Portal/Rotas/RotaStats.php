@@ -28,7 +28,7 @@ class RotaStats
     {
         $today = PortalTime::today()->format('Y-m-d');
         $members = $rota->section->members()->get()->sortBy(fn (Person $p) => mb_strtolower($p->name))->keyBy('id');
-        $dates = $rota->dates()->whereDate('date', '>=', $today)->orderBy('date')->get()->keyBy('id');
+        $dates = $rota->dates()->from($today)->get()->keyBy('id');
         $roles = $rota->roles()->get(['id', 'name'])->pluck('name', 'id');
         $status = app(RotaBuilder::class)->dateStatus($rota);
 

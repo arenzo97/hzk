@@ -24,7 +24,7 @@ class RotaCleanup
         $rotaIds = $section->rotas()->select('rotas.id');
         $futureDateIds = RotaDate::query()->select('id')
             ->whereIn('rota_id', $rotaIds)
-            ->whereDate('date', '>=', $today);
+            ->from($today);
 
         RotaAssignment::query()->where('person_id', $person->getKey())->whereIn('rota_date_id', $futureDateIds)->delete();
         RotaAvailability::query()->where('person_id', $person->getKey())->whereIn('rota_date_id', $futureDateIds)->delete();

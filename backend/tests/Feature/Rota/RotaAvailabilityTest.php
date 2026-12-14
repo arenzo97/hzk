@@ -27,7 +27,7 @@ function setup3(bool $open = true): array
     $rota = Rota::factory()->for($section, 'section')->create(['availability_open' => $open]);
     $user = Members::add($section, User::factory()->create());
 
-    return [$section, $rota, $user, RotaDate::factory()->for($rota)->create(['date' => '2026-02-15'])];
+    return [$section, $rota, $user, RotaDate::factory()->for($rota)->on('2026-02-15')->create()];
 }
 
 it('cycles none, available, unavailable, none', function () {
@@ -58,7 +58,7 @@ it('refuses non-members, a closed collection and past dates', function () {
 
     expect(fn () => $service->set($date, Person::factory()->create(), AvailabilityStatus::Available))->toThrow(InvalidArgumentException::class);
 
-    $past = RotaDate::factory()->for($rota)->create(['date' => '2026-02-09']);
+    $past = RotaDate::factory()->for($rota)->on('2026-02-09')->create();
     expect(fn () => $service->set($past, $user, AvailabilityStatus::Available))->toThrow(InvalidArgumentException::class);
 
     $rota->update(['availability_open' => false]);
@@ -69,7 +69,7 @@ it('summarises answers and counts only section members as unanswered', function 
     [$section, $rota, $user, $date] = setup3();
     $second = Members::add($section, User::factory()->create());
     Members::add($section, Person::factory()->create());
-    $empty = RotaDate::factory()->for($rota)->create(['date' => '2026-02-22']);
+    $empty = RotaDate::factory()->for($rota)->on('2026-02-22')->create();
     $service = app(RotaAvailability::class);
     $service->set($date, $user, AvailabilityStatus::Available);
     $service->set($date, $second, AvailabilityStatus::Unavailable);

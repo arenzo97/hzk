@@ -321,12 +321,21 @@
 .portal-month__day.is-rota { background: rgb(var(--primary-500, 59 130 246) / 0.18); border-color: var(--primary-600, #333); }
 .portal-month__day.is-rota.is-past { opacity: 0.6; }
 .portal-month__edit { position: absolute; top: 0.15rem; right: 0.15rem; padding: 0 0.3rem; background: transparent; border: 0; cursor: pointer; opacity: 0.7; }
+.portal-month__chip { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem; width: 100%; padding: 0.15rem 0.3rem; border: 1px dashed rgb(0 0 0 / 0.3); border-radius: 0.35rem; background: transparent; cursor: pointer; text-align: left; font-size: 0.7rem; line-height: 1.2; }
+.portal-month__chip:disabled { cursor: default; }
+.portal-month__chip.is-on { border-style: solid; border-color: var(--primary-600, #333); background: rgb(var(--primary-500, 59 130 246) / 0.25); font-weight: 600; }
+.portal-month__chip.is-answerable { border-width: 2px; }
+.portal-month__chip.is-locked { opacity: 0.75; border-style: dashed; }
+.portal-month__time { font-variant-numeric: tabular-nums; opacity: 0.8; }
+.dark .portal-month__chip { border-color: rgb(255 255 255 / 0.3); }
+.dark .portal-month__chip.is-on { border-color: var(--primary-400, #aaa); background: rgb(var(--primary-500, 59 130 246) / 0.35); }
 .portal-month__badge { font-size: 0.7rem; padding: 0.05rem 0.4rem; border-radius: 999px; background: #e5e7eb; }
 .portal-month__badge.is-yes { background: #bbf7d0; color: #14532d; }
 .portal-month__badge.is-no { background: #fecaca; color: #7f1d1d; }
 @media (max-width: 640px) {
     .portal-month__day, .portal-month__cell { min-height: 3.5rem; }
-    .portal-month__label { display: none; }
+    .portal-month__label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    .portal-month__chip { font-size: 0.6rem; padding: 0.1rem 0.2rem; }
     .portal-month__badge { font-size: 0.6rem; padding: 0 0.25rem; }
 }
 

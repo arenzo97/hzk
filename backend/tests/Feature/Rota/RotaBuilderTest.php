@@ -36,7 +36,7 @@ function fixture(): array
     $section = PortalSection::factory()->create();
     $rota = Rota::factory()->for($section, 'section')->create();
 
-    return [$section, $rota, RotaDate::factory()->for($rota)->create(['date' => '2026-02-15'])];
+    return [$section, $rota, RotaDate::factory()->for($rota)->on('2026-02-15')->create()];
 }
 
 it('adds roles with normalised tags, appending sort, and updates and reorders them', function () {
@@ -141,7 +141,7 @@ it('refuses past dates, non-members and a role from another rota', function () {
     [$section, $rota, $date] = fixture();
     $user = member($section, 'Amy');
     $builder = app(RotaBuilder::class);
-    $past = RotaDate::factory()->for($rota)->create(['date' => '2026-02-09']);
+    $past = RotaDate::factory()->for($rota)->on('2026-02-09')->create();
     $otherRole = RotaRole::factory()->for(Rota::factory()->for($section, 'section')->create())->create();
 
     expect(fn () => $builder->assign($past, $user, null))->toThrow(InvalidArgumentException::class)
@@ -222,7 +222,7 @@ it('derives date status: empty, partial, complete by roles, with a completed ove
     $builder->assign($date, $a, $vox);
     expect($builder->dateStatus($rota))->toBe([$date->id => 'complete']);
 
-    $other = RotaDate::factory()->for($rota)->create(['date' => '2026-02-22']);
+    $other = RotaDate::factory()->for($rota)->on('2026-02-22')->create();
     $builder->setComplete($other, true);
     expect($builder->dateStatus($rota)[$other->id])->toBe('complete');
 
@@ -253,7 +253,7 @@ it('computes date status without per-date queries', function () {
     [$section, $rota] = fixture();
     RotaRole::factory()->for($rota)->create();
     foreach (['2026-02-16', '2026-02-17', '2026-02-18', '2026-02-19'] as $d) {
-        RotaDate::factory()->for($rota)->create(['date' => $d]);
+        RotaDate::factory()->for($rota)->on($d)->create();
     }
 
     DB::enableQueryLog();
@@ -264,7 +264,7 @@ it('computes date status without per-date queries', function () {
 
 it('refuses to mark a past date complete', function () {
     [, $rota] = fixture();
-    $past = RotaDate::factory()->for($rota)->create(['date' => '2026-02-09']);
+    $past = RotaDate::factory()->for($rota)->on('2026-02-09')->create();
 
     expect(fn () => app(RotaBuilder::class)->setComplete($past, true))->toThrow(InvalidArgumentException::class);
     expect($past->fresh()->completed_at)->toBeNull();

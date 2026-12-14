@@ -174,7 +174,7 @@ class RotaBuilder
     public function dateStatus(Rota $rota): array
     {
         $roleIds = $rota->roles()->pluck('id')->all();
-        $dates = $rota->dates()->get(['id', 'completed_at']);
+        $dates = $rota->dates()->without('entry')->get(['rota_dates.id', 'rota_dates.completed_at']);
         $filled = RotaAssignment::query()
             ->whereIn('rota_date_id', $dates->pluck('id'))
             ->get(['rota_date_id', 'rota_role_id'])

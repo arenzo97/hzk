@@ -55,7 +55,7 @@ class RotaPublisher
         $today = PortalTime::today()->format('Y-m-d');
 
         $current = RotaAssignment::query()
-            ->whereHas('date', fn ($q) => $q->where('rota_id', $rota->getKey())->whereDate('date', '>=', $today))
+            ->whereHas('date', fn ($q) => $q->where('rota_id', $rota->getKey())->from($today))
             ->with(['date', 'role', 'person.user'])
             ->get()
             ->keyBy(fn (RotaAssignment $a): string => $this->key($a->rota_date_id, $a->person_id, $a->rota_role_id));
@@ -65,28 +65,31 @@ class RotaPublisher
             ->whereNotNull('person_id')
             ->keyBy(fn (RotaPublishedAssignment $s): string => $this->snapshotKey($s));
 
-        $added = $current->diffKeys($snapshot)->map(fn (RotaAssignment $a): array => [
+        // The entry moved or was retitled: for that person it is a removal of the old line and an addition of the new.
+        $moved = $current->intersectByKeys($snapshot)->filter(function (RotaAssignment $a, string $key) use ($snapshot): bool {
+            $s = $snapshot[$key];
+
+            return $a->date->date->format('Y-m-d') !== $s->date->format('Y-m-d')
+                || (string) $a->date->label !== (string) $s->label;
+        });
+
+        $added = $current->diffKeys($snapshot)->union($moved)->map(fn (RotaAssignment $a): array => [
             'person' => $a->person,
             'date' => $a->date->date,
             'label' => $a->date->label,
             'role_name' => $a->role?->name,
         ])->values()->all();
 
-        $removed = $snapshot->diffKeys($current)->map(fn (RotaPublishedAssignment $s): array => [
+        $removed = $snapshot->diffKeys($current)->union($snapshot->intersectByKeys($moved))->map(fn (RotaPublishedAssignment $s): array => [
             'person' => $s->person,
             'date' => $s->date,
             'label' => $s->label,
             'role_name' => $s->role_name,
         ])->values()->all();
 
-        $detailsChanged = $current->intersectByKeys($snapshot)->contains(function (RotaAssignment $a, string $key) use ($snapshot): bool {
-            $s = $snapshot[$key];
-
-            return $a->date->date->format('Y-m-d') !== $s->date->format('Y-m-d')
-                || (string) $a->date->label !== (string) $s->label
-                || (string) $a->date->notes !== (string) $s->notes
-                || (string) $a->role?->name !== (string) $s->role_name;
-        });
+        $detailsChanged = $current->intersectByKeys($snapshot)->contains(
+            fn (RotaAssignment $a, string $key): bool => (string) $a->role?->name !== (string) $snapshot[$key]->role_name,
+        );
 
         return new RotaChanges($added, $removed, $detailsChanged, $this->clean($rota->announcement) !== $this->clean($rota->published_announcement));
     }
@@ -220,7 +223,7 @@ class RotaPublisher
 
         $now = now();
         $rows = RotaAssignment::query()
-            ->whereHas('date', fn ($q) => $q->where('rota_id', $rota->getKey())->when($keepPast, fn ($q) => $q->whereDate('date', '>=', $today)))
+            ->whereHas('date', fn ($q) => $q->where('rota_id', $rota->getKey())->when($keepPast, fn ($q) => $q->from($today)))
             ->with(['date', 'role', 'person'])
             ->get()
             ->map(fn (RotaAssignment $a): array => [
@@ -229,9 +232,9 @@ class RotaPublisher
                 'person_name' => $a->person->name,
                 'rota_date_id' => $a->rota_date_id,
                 'rota_role_id' => $a->rota_role_id,
+                'calendar_entry_id' => $a->date->calendar_entry_id,
                 'date' => $a->date->date->format('Y-m-d'),
                 'label' => $a->date->label,
-                'notes' => $a->date->notes,
                 'role_name' => $a->role?->name,
                 'role_sort' => $a->role?->sort,
                 'created_at' => $now,

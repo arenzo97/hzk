@@ -7,16 +7,18 @@
 
     @if ($mode === 'dates' && $manager)
         <div class="portal-month__tools">
-            {{ $this->repeatAction }}
+            {{ $this->newEntryAction }}
+            {{ $this->addSeriesAction }}
+            {{ $this->newSeriesAction }}
             <x-filament::button color="{{ $rota->availability_open ? 'warning' : 'gray' }}" wire:click="toggleCollecting" icon="heroicon-o-hand-raised">
                 {{ $rota->availability_open ? 'Collecting availability (stop)' : 'Collect availability' }}
             </x-filament::button>
         </div>
-        <p class="portal-month__hint">Click a day to add or remove it. Past days cannot be changed.</p>
+        <p class="portal-month__hint">These are the team's calendar entries. Click one to add it to the rota or take it off. Past entries cannot be changed.</p>
     @elseif ($mode === 'availability')
         <p class="portal-month__hint">
             @if ($canAnswer)
-                Tap a highlighted date to set your availability. Each tap cycles: available, unavailable, no answer.
+                Tap a highlighted entry to set your availability. Each tap cycles: available, unavailable, no answer.
             @elseif ($rota->availability_open)
                 Only members of the section can give availability.
             @else
@@ -32,51 +34,48 @@
 
         @foreach ($weeks as $week)
             @foreach ($week as $day)
-                @php($rotaDate = $day['rotaDate'])
-                @php($answer = $rotaDate ? ($answers[$rotaDate->id] ?? null) : null)
-                @php($answerable = $mode === 'availability' && $rotaDate !== null && $canAnswer && ! $day['isPast'])
-                @php($lockedReason = $mode === 'availability' && $rotaDate !== null && ! $answerable ? ($day['isPast'] ? 'Past date' : ($rota->availability_open ? 'Only section members can answer' : 'Collection closed')) : null)
+                @php($items = $mode === 'availability' ? array_values(array_filter($day['entries'], fn ($i) => $i['rotaDate'] !== null)) : $day['entries'])
                 <div @class([
                     'portal-month__day',
                     'is-out' => ! $day['inMonth'],
                     'is-past' => $day['isPast'],
                     'is-today' => $day['isToday'],
-                    'is-rota' => $rotaDate !== null,
-                    'is-answerable' => $answerable,
-                    'is-locked' => $lockedReason !== null,
-                    'is-inert' => $mode === 'availability' && ! $answerable,
-                ]) @if ($lockedReason) title="{{ $lockedReason }}" @endif>
-                    @if ($mode === 'availability' && ! $answerable)
-                        <div class="portal-month__cell portal-month__cell--static">
-                            <span class="portal-month__number">{{ $day['date']->day }}</span>
-                            @if ($rotaDate && filled($rotaDate->label))
-                                <span class="portal-month__label">{{ $rotaDate->label }}</span>
+                    'is-rota' => collect($day['entries'])->contains(fn ($i) => $i['rotaDate'] !== null),
+                ]) wire:key="day-{{ $day['date']->format('Y-m-d') }}">
+                    <div class="portal-month__cell portal-month__cell--static">
+                        <span class="portal-month__number">{{ $day['date']->day }}</span>
+                        @foreach ($items as $item)
+                            @php($entry = $item['entry'])
+                            @php($rotaDate = $item['rotaDate'])
+                            @php($time = $entry->starts_at ? substr((string) $entry->starts_at, 0, 5) : null)
+                            @if ($mode === 'dates')
+                                <button type="button" wire:key="entry-{{ $entry->id }}" @if ($manager && ! $day['isPast']) wire:click="toggleEntry({{ $entry->id }})" @endif
+                                    @class(['portal-month__chip', 'is-on' => $rotaDate !== null]) @disabled($day['isPast'] || ! $manager)
+                                    aria-pressed="{{ $rotaDate !== null ? 'true' : 'false' }}">
+                                    @if ($time)<span class="portal-month__time">{{ $time }}</span>@endif
+                                    <span class="portal-month__label">{{ $entry->title }}</span>
+                                </button>
+                            @else
+                                @php($answer = $answers[$rotaDate->id] ?? null)
+                                @php($answerable = $canAnswer && ! $day['isPast'])
+                                @php($lockedReason = $answerable ? null : ($day['isPast'] ? 'Past date' : ($rota->availability_open ? 'Only section members can answer' : 'Collection closed')))
+                                <button type="button" wire:key="rd-{{ $rotaDate->id }}" @if ($answerable) wire:click="answer({{ $rotaDate->id }})" @endif
+                                    @class(['portal-month__chip', 'is-on', 'is-answerable' => $answerable, 'is-locked' => ! $answerable]) @disabled(! $answerable)
+                                    @if ($lockedReason) title="{{ $lockedReason }}" @endif>
+                                    @if ($time)<span class="portal-month__time">{{ $time }}</span>@endif
+                                    <span class="portal-month__label">{{ $entry->title }}</span>
+                                    @if ($answer)
+                                        <span @class(['portal-month__badge', 'is-yes' => $answer->value === 'available', 'is-no' => $answer->value === 'unavailable'])>
+                                            {{ $answer->value === 'available' ? 'Available' : 'Unavailable' }}
+                                        </span>
+                                    @endif
+                                    @if ($lockedReason)
+                                        <span class="portal-month__lock"><x-filament::icon icon="heroicon-m-lock-closed" class="portal-month__lock-icon" /><span class="portal-month__lock-text">{{ $lockedReason }}</span></span>
+                                    @endif
+                                </button>
                             @endif
-                            @if ($lockedReason)
-                                @if ($answer)
-                                    <span @class(['portal-month__badge', 'is-yes' => $answer->value === 'available', 'is-no' => $answer->value === 'unavailable'])>
-                                        {{ $answer->value === 'available' ? 'Available' : 'Unavailable' }}
-                                    </span>
-                                @endif
-                                <span class="portal-month__lock"><x-filament::icon icon="heroicon-m-lock-closed" class="portal-month__lock-icon" /><span class="portal-month__lock-text">{{ $lockedReason }}</span></span>
-                            @endif
-                        </div>
-                    @else
-                        <button type="button" class="portal-month__cell" wire:click="clickDay('{{ $day['date']->format('Y-m-d') }}')" @disabled($day['isPast'])>
-                            <span class="portal-month__number">{{ $day['date']->day }}</span>
-                            @if ($rotaDate && filled($rotaDate->label))
-                                <span class="portal-month__label">{{ $rotaDate->label }}</span>
-                            @endif
-                            @if ($mode === 'availability' && $answer)
-                                <span @class(['portal-month__badge', 'is-yes' => $answer->value === 'available', 'is-no' => $answer->value === 'unavailable'])>
-                                    {{ $answer->value === 'available' ? 'Available' : 'Unavailable' }}
-                                </span>
-                            @endif
-                        </button>
-                    @endif
-                    @if ($mode === 'dates' && $manager && $rotaDate && ! $day['isPast'])
-                        <button type="button" class="portal-month__edit" wire:click="mountAction('editDate', { dateId: {{ $rotaDate->id }} })" aria-label="Edit date">&#9998;</button>
-                    @endif
+                        @endforeach
+                    </div>
                 </div>
             @endforeach
         @endforeach

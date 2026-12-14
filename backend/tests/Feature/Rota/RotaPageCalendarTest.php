@@ -6,6 +6,8 @@ use App\Filament\Portal\Pages\RotaPage;
 use App\Livewire\Portal\RotaAvailabilityTable;
 use App\Livewire\Portal\RotaMonthGrid;
 use App\Mail\RotaMailLines;
+use App\Models\CalendarEntry;
+use App\Models\CalendarSeries;
 use App\Models\PortalSection;
 use App\Models\Rota;
 use App\Models\RotaAvailability as Answer;
@@ -27,6 +29,14 @@ function pageMember(PortalSection $section, PortalRole $role = PortalRole::Membe
     return $user;
 }
 
+function pageEntry(PortalSection $section, string $date, string $title = 'Service', ?string $startsAt = null): CalendarEntry
+{
+    $entry = CalendarEntry::factory()->create(['date' => $date, 'title' => $title, 'starts_at' => $startsAt]);
+    $entry->sections()->attach($section->id);
+
+    return $entry;
+}
+
 beforeEach(function () {
     Filament::setCurrentPanel('portal');
     $this->section = PortalSection::factory()->create();
@@ -34,22 +44,34 @@ beforeEach(function () {
     $this->future = PortalTime::today()->addDays(10)->format('Y-m-d');
 });
 
-it('lets a manager add and remove a date by clicking', function () {
+it('lets a manager add and remove an entry by clicking', function () {
+    $entry = pageEntry($this->section, $this->future);
     $grid = Livewire::actingAs(pageMember($this->section, PortalRole::Admin))
         ->test(RotaMonthGrid::class, ['rotaId' => $this->rota->id, 'mode' => 'dates']);
 
-    $grid->call('clickDay', $this->future);
+    $grid->call('toggleEntry', $entry->id);
     expect($this->rota->dates()->count())->toBe(1);
 
-    $grid->call('clickDay', $this->future);
+    $grid->call('toggleEntry', $entry->id);
+    expect($this->rota->dates()->count())->toBe(0);
+});
+
+it('ignores an entry that is not on the section calendar', function () {
+    $foreign = CalendarEntry::factory()->create(['date' => $this->future]);
+
+    Livewire::actingAs(pageMember($this->section, PortalRole::Admin))
+        ->test(RotaMonthGrid::class, ['rotaId' => $this->rota->id, 'mode' => 'dates'])
+        ->call('toggleEntry', $foreign->id)->assertOk();
+
     expect($this->rota->dates()->count())->toBe(0);
 });
 
 it('refuses a member clicking in dates mode', function () {
     $this->rota->update(['availability_open' => true]);
+    $entry = pageEntry($this->section, $this->future);
     Livewire::actingAs(pageMember($this->section))
         ->test(RotaMonthGrid::class, ['rotaId' => $this->rota->id, 'mode' => 'dates'])
-        ->call('clickDay', $this->future)
+        ->call('toggleEntry', $entry->id)
         ->assertForbidden();
 
     expect($this->rota->dates()->count())->toBe(0);
@@ -57,27 +79,27 @@ it('refuses a member clicking in dates mode', function () {
 
 it('lets a member cycle availability', function () {
     $this->rota->update(['availability_open' => true]);
-    $date = RotaDate::factory()->for($this->rota)->create(['date' => $this->future]);
+    $date = RotaDate::factory()->for($this->rota)->on($this->future)->create();
     $member = pageMember($this->section);
 
     $grid = Livewire::actingAs($member)->test(RotaMonthGrid::class, ['rotaId' => $this->rota->id, 'mode' => 'availability']);
 
-    $grid->call('clickDay', $this->future);
+    $grid->call('answer', $date->id);
     expect(Answer::where('person_id', $member->person_id)->first()->status)->toBe(AvailabilityStatus::Available);
 
-    $grid->call('clickDay', $this->future);
+    $grid->call('answer', $date->id);
     expect(Answer::where('person_id', $member->person_id)->first()->status)->toBe(AvailabilityStatus::Unavailable);
 
-    $grid->call('clickDay', $this->future);
+    $grid->call('answer', $date->id);
     expect(Answer::count())->toBe(0);
 });
 
-it('answers a past day with a friendly notification', function () {
-    $past = PortalTime::today()->subDays(2)->format('Y-m-d');
+it('answers a past entry with a friendly notification', function () {
+    $past = pageEntry($this->section, PortalTime::today()->subDays(2)->format('Y-m-d'));
 
     Livewire::actingAs(pageMember($this->section, PortalRole::Admin))
         ->test(RotaMonthGrid::class, ['rotaId' => $this->rota->id, 'mode' => 'dates'])
-        ->call('clickDay', $past)
+        ->call('toggleEntry', $past->id)
         ->assertOk()
         ->assertNotified();
 
@@ -96,27 +118,65 @@ it('navigates between months', function () {
         ->assertSet('month', $today->subMonthNoOverflow()->month);
 });
 
-it('adds every Sunday in a range through the repeat modal', function () {
-    $from = PortalTime::today();
-    $to = $from->addDays(27);
-
+it('creates a team entry through the New entry modal and adds it', function () {
     Livewire::actingAs(pageMember($this->section, PortalRole::Admin))
         ->test(RotaMonthGrid::class, ['rotaId' => $this->rota->id, 'mode' => 'dates'])
-        ->callAction('repeat', ['weekday' => 7, 'from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')])
+        ->callAction('newEntry', ['date' => $this->future, 'title' => 'Rehearsal', 'starts_at' => '19:00', 'ends_at' => '21:00', 'venue' => 'Hall'])
         ->assertNotified();
 
-    expect($this->rota->dates()->count())->toBe(4)
-        ->and($this->rota->dates->every(fn ($d) => $d->date->dayOfWeekIso === 7))->toBeTrue();
+    $date = $this->rota->dates()->sole();
+    expect($date->label)->toBe('Rehearsal')
+        ->and($date->entry->owner_section_id)->toBe($this->section->id)
+        ->and(substr((string) $date->entry->starts_at, 0, 5))->toBe('19:00');
 });
 
-it('edits a date label and notes', function () {
-    $date = RotaDate::factory()->for($this->rota)->create(['date' => $this->future]);
+it('adds the upcoming entries of a series on the section calendar', function () {
+    $series = CalendarSeries::factory()->create(['title' => 'Sunday Service']);
+    $mine = collect([1, 8, 15])->map(fn ($n) => tap(pageEntry($this->section, PortalTime::today()->addDays($n)->format('Y-m-d'), 'Sunday Service'))->update(['calendar_series_id' => $series->id]));
+    $other = CalendarSeries::factory()->create(['title' => 'Elsewhere']);
+    CalendarEntry::factory()->create(['date' => $this->future, 'calendar_series_id' => $other->id]);
 
     Livewire::actingAs(pageMember($this->section, PortalRole::Admin))
         ->test(RotaMonthGrid::class, ['rotaId' => $this->rota->id, 'mode' => 'dates'])
-        ->callAction('editDate', ['label' => 'Easter', 'notes' => 'Early'], ['dateId' => $date->id]);
+        ->callAction('addSeries', [])
+        ->assertNotNotified('0 dates added');
 
-    expect($date->fresh()->label)->toBe('Easter')->and($date->fresh()->notes)->toBe('Early');
+    Livewire::actingAs(pageMember($this->section, PortalRole::Admin))
+        ->test(RotaMonthGrid::class, ['rotaId' => $this->rota->id, 'mode' => 'dates'])
+        ->callAction('addSeries', ['series' => $other->id]);
+    expect($this->rota->dates()->count())->toBe(0);
+
+    Livewire::actingAs(pageMember($this->section, PortalRole::Admin))
+        ->test(RotaMonthGrid::class, ['rotaId' => $this->rota->id, 'mode' => 'dates'])
+        ->callAction('addSeries', ['series' => $series->id])
+        ->assertNotified('3 dates added');
+
+    expect($this->rota->dates()->pluck('calendar_entry_id')->sort()->values()->all())->toBe($mine->pluck('id')->sort()->values()->all());
+});
+
+it('creates a repeating team entry and adds its entries', function () {
+    $start = PortalTime::today();
+
+    Livewire::actingAs(pageMember($this->section, PortalRole::Admin))
+        ->test(RotaMonthGrid::class, ['rotaId' => $this->rota->id, 'mode' => 'dates'])
+        ->callAction('newSeries', [
+            'title' => 'Practice', 'freq' => 'weekly', 'weekday' => 7, 'interval' => 1,
+            'starts_on' => $start->format('Y-m-d'), 'until' => $start->addDays(27)->format('Y-m-d'),
+        ])
+        ->assertNotified('4 dates added');
+
+    expect($this->rota->dates()->count())->toBe(4)
+        ->and($this->rota->dates->every(fn ($d) => $d->date->dayOfWeekIso === 7 && $d->label === 'Practice'))->toBeTrue();
+});
+
+it('shows the section entries as chips with their time, and no date editing', function () {
+    pageEntry($this->section, $this->future, 'Morning <b>', '10:30');
+    CalendarEntry::factory()->create(['date' => $this->future, 'title' => 'Not ours']);
+
+    Livewire::actingAs(pageMember($this->section, PortalRole::Admin))
+        ->test(RotaMonthGrid::class, ['rotaId' => $this->rota->id, 'mode' => 'dates'])
+        ->assertSee('Morning <b>')->assertSee('10:30')->assertDontSee('Not ours')
+        ->assertDontSeeHtml('editDate')->assertDontSee('Repeat…');
 });
 
 it('sends the availability request email once when toggling', function () {
@@ -150,7 +210,7 @@ it('refuses a member toggling collection', function () {
 
 it('shows the answers table to a manager and refuses it to a member', function () {
     $this->rota->update(['availability_open' => true]);
-    $date = RotaDate::factory()->for($this->rota)->create(['date' => $this->future]);
+    $date = RotaDate::factory()->for($this->rota)->on($this->future)->create();
     $member = pageMember($this->section);
     $member->person->update(['first_name' => 'Zed', 'last_name' => 'Member']);
     Answer::create(['rota_date_id' => $date->id, 'person_id' => $member->person_id, 'status' => AvailabilityStatus::Unavailable]);
@@ -215,22 +275,22 @@ it('hides the availability prompt and grid from a ViewAll non-member', function 
 it('refuses availability on a past rota date with a notification', function () {
     $this->rota->update(['availability_open' => true]);
     $past = PortalTime::today()->subDays(3)->format('Y-m-d');
-    RotaDate::factory()->for($this->rota)->create(['date' => $past]);
+    $date = RotaDate::factory()->for($this->rota)->on($past)->create();
 
     Livewire::actingAs(pageMember($this->section))
         ->test(RotaMonthGrid::class, ['rotaId' => $this->rota->id, 'mode' => 'availability'])
-        ->call('clickDay', $past)->assertOk()->assertNotified();
+        ->call('answer', $date->id)->assertOk()->assertNotified();
 
     expect(Answer::count())->toBe(0);
 });
 
 it('refuses availability while collection is closed with a notification', function () {
     $this->rota->update(['status' => 'published']);
-    RotaDate::factory()->for($this->rota)->create(['date' => $this->future]);
+    $date = RotaDate::factory()->for($this->rota)->on($this->future)->create();
 
     Livewire::actingAs(pageMember($this->section))
         ->test(RotaMonthGrid::class, ['rotaId' => $this->rota->id, 'mode' => 'availability'])
-        ->call('clickDay', $this->future)->assertOk()->assertNotified();
+        ->call('answer', $date->id)->assertOk()->assertNotified();
 
     expect(Answer::count())->toBe(0);
 });
@@ -255,9 +315,9 @@ it('rolls December over to January', function () {
         ->call('previousMonth')->assertSet('year', 2026)->assertSet('month', 12);
 });
 
-function wireClicks(string $html): int
+function wireClicks(string $html, string $method = 'answer'): int
 {
-    return substr_count($html, 'wire:click="clickDay(');
+    return substr_count($html, 'wire:click="'.$method.'(');
 }
 
 function availabilityHtml($test, User $viewer): string
@@ -272,28 +332,30 @@ it('renders clickable buttons only on answerable rota dates in availability mode
     $today = PortalTime::today();
     $upcoming = $today->addDays(1)->month === $today->month ? [$today->addDays(1), $today->addDays(2)] : [$today, $today];
     $upcoming = array_values(array_unique(array_map(fn ($d) => $d->format('Y-m-d'), $upcoming)));
+    $ids = [];
     foreach ($upcoming as $d) {
-        RotaDate::create(['rota_id' => $this->rota->id, 'date' => $d]);
+        $ids[] = RotaDate::factory()->for($this->rota)->on($d)->create()->id;
     }
     $past = $today->subDays(1);
     if ($past->month === $today->month) {
-        RotaDate::create(['rota_id' => $this->rota->id, 'date' => $past->format('Y-m-d')]);
+        RotaDate::factory()->for($this->rota)->on($past->format('Y-m-d'))->create();
     }
+    pageEntry($this->section, $upcoming[0], 'Not on this rota');
 
     $html = availabilityHtml($this, pageMember($this->section));
 
-    expect(wireClicks($html))->toBe(count($upcoming));
-    foreach ($upcoming as $d) {
-        expect($html)->toContain("clickDay('{$d}')");
+    expect(wireClicks($html))->toBe(count($upcoming))->and($html)->not->toContain('Not on this rota');
+    foreach ($ids as $id) {
+        expect($html)->toContain("answer({$id})");
     }
-    expect($html)->toContain('Tap a highlighted date to set your availability');
+    expect($html)->toContain('Tap a highlighted entry to set your availability');
 });
 
 it('locks past rota dates and shows their answer without a button', function () {
     $this->rota->update(['availability_open' => true]);
     $member = pageMember($this->section);
     $past = PortalTime::today()->subDays(2);
-    $date = RotaDate::create(['rota_id' => $this->rota->id, 'date' => $past->format('Y-m-d')]);
+    $date = RotaDate::factory()->for($this->rota)->on($past->format('Y-m-d'))->create();
     Answer::create(['rota_date_id' => $date->id, 'person_id' => $member->person_id, 'status' => AvailabilityStatus::Available]);
 
     $html = availabilityHtml($this, $member);
@@ -305,7 +367,7 @@ it('locks past rota dates and shows their answer without a button', function () 
 it('makes every rota date non-interactive while collection is closed', function () {
     $this->rota->update(['status' => 'published']);
     $member = pageMember($this->section);
-    RotaDate::create(['rota_id' => $this->rota->id, 'date' => PortalTime::today()->format('Y-m-d')]);
+    RotaDate::factory()->for($this->rota)->on(PortalTime::today()->format('Y-m-d'))->create();
 
     $html = availabilityHtml($this, $member);
 
@@ -314,7 +376,7 @@ it('makes every rota date non-interactive while collection is closed', function 
 
 it('makes nothing clickable for a viewer who is not a member', function () {
     $this->rota->update(['availability_open' => true, 'status' => 'published']);
-    RotaDate::create(['rota_id' => $this->rota->id, 'date' => PortalTime::today()->format('Y-m-d')]);
+    RotaDate::factory()->for($this->rota)->on(PortalTime::today()->format('Y-m-d'))->create();
     $viewer = User::factory()->create();
     Permission::findOrCreate('ViewAll:PortalSection', 'web');
     $viewer->givePermissionTo('ViewAll:PortalSection');
@@ -322,9 +384,16 @@ it('makes nothing clickable for a viewer who is not a member', function () {
     expect(wireClicks(availabilityHtml($this, $viewer)))->toBe(0);
 });
 
-it('leaves dates mode clickable on every non-past day', function () {
+it('leaves dates mode clickable on every non-past section entry', function () {
+    $today = PortalTime::today();
+    pageEntry($this->section, $today->format('Y-m-d'), 'Today', '09:00');
+    pageEntry($this->section, $today->format('Y-m-d'), 'Tonight', '19:00');
+    if ($today->subDay()->month === $today->month) {
+        pageEntry($this->section, $today->subDay()->format('Y-m-d'), 'Yesterday');
+    }
+
     $html = Livewire::actingAs(pageMember($this->section, PortalRole::Admin))
         ->test(RotaMonthGrid::class, ['rotaId' => $this->rota->id, 'mode' => 'dates'])->html();
 
-    expect(wireClicks($html))->toBeGreaterThan(20)->and($html)->not->toContain('Tap a highlighted date');
+    expect(wireClicks($html, 'toggleEntry'))->toBe(2)->and($html)->not->toContain('Tap a highlighted entry');
 });

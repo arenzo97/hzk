@@ -32,10 +32,10 @@ beforeEach(function () {
         Members::add($this->section, $u);
     }
     $day = fn (int $n) => PortalTime::today()->addDays($n)->format('Y-m-d');
-    $this->d1 = RotaDate::query()->create(['rota_id' => $this->rota->id, 'date' => $day(3), 'label' => 'Easter']);
-    $this->d2 = RotaDate::query()->create(['rota_id' => $this->rota->id, 'date' => $day(10)]);
-    $this->d3 = RotaDate::query()->create(['rota_id' => $this->rota->id, 'date' => $day(17), 'completed_at' => now()]);
-    $this->past = RotaDate::query()->create(['rota_id' => $this->rota->id, 'date' => $day(-5)]);
+    $this->d1 = RotaDate::factory()->for($this->rota)->on($day(3), 'Easter')->create();
+    $this->d2 = RotaDate::factory()->for($this->rota)->on($day(10))->create();
+    $this->d3 = RotaDate::factory()->for($this->rota)->on($day(17))->create(['completed_at' => now()]);
+    $this->past = RotaDate::factory()->for($this->rota)->on($day(-5))->create();
     $give = fn (RotaDate $d, RotaRole $r, User $u) => RotaAssignment::query()->create(['rota_date_id' => $d->id, 'rota_role_id' => $r->id, 'person_id' => $u->person_id]);
     $give($this->d1, $this->drums, $this->pat);
     $give($this->d1, $this->keys, $this->pat);
@@ -102,9 +102,9 @@ it('shows stats to managers only', function () {
 it('lists roleless rota dates with nobody as unfilled People, unless filled or complete', function () {
     $rota = Rota::factory()->for($this->section, 'section')->create();
     $day = fn (int $n) => PortalTime::today()->addDays($n)->format('Y-m-d');
-    $empty = RotaDate::query()->create(['rota_id' => $rota->id, 'date' => $day(4)]);
-    $filled = RotaDate::query()->create(['rota_id' => $rota->id, 'date' => $day(5)]);
-    RotaDate::query()->create(['rota_id' => $rota->id, 'date' => $day(6), 'completed_at' => now()]);
+    $empty = RotaDate::factory()->for($rota)->on($day(4))->create();
+    $filled = RotaDate::factory()->for($rota)->on($day(5))->create();
+    RotaDate::factory()->for($rota)->on($day(6))->create(['completed_at' => now()]);
     RotaAssignment::query()->create(['rota_date_id' => $filled->id, 'rota_role_id' => null, 'person_id' => $this->pat->person_id]);
 
     $stats = app(RotaStats::class)->for($rota);

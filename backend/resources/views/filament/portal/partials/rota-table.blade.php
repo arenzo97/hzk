@@ -28,7 +28,6 @@
                             <th scope="row">
                                 {{ $row['date']->format('D j M Y') }}
                                 @if ($row['label'])<span class="portal-rota-table__label">{{ $row['label'] }}</span>@endif
-                                @if ($row['notes'])<span class="portal-rota-table__notes">{{ $row['notes'] }}</span>@endif
                             </th>
                             @foreach ($table->roles as $role)
                                 <td>
