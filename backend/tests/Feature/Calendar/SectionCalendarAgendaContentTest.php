@@ -277,3 +277,40 @@ it('month view query count does not grow with entries', function () {
 
     expect($count())->toBe($few);
 });
+
+it('agenda puts rota and other content in separate columns', function () {
+    $member = aMember($this->music);
+    $sunday = aEntry([$this->music], ['date' => $this->today->addDays(3)->format('Y-m-d'), 'title' => 'Sunday Service']);
+    $rota = Rota::factory()->published()->create(['portal_section_id' => $this->music->id]);
+    aAssign($rota, $sunday, 'Vocals', 1, 'Jane Doe');
+    aWrite(aText($this->music, 'Setlist'), $sunday, '<p>Revival</p>');
+
+    $html = agenda($member, $this->music)->html();
+
+    expect(substr_count($html, 'portal-cal__col--rota'))->toBe(1)
+        ->and(substr_count($html, 'portal-cal__col--info'))->toBe(1);
+
+    agenda($member, $this->music)
+        ->assertSeeHtmlInOrder(['portal-cal__col--rota', 'Vocals', 'portal-cal__col--info', 'Setlist', 'Revival']);
+});
+
+it('agenda text-only entry has no rota column', function () {
+    $member = aMember($this->music);
+    $sunday = aEntry([$this->music], ['date' => $this->today->addDays(3)->format('Y-m-d'), 'title' => 'Sunday Service']);
+    aWrite(aText($this->music, 'Setlist'), $sunday, '<p>Revival</p>');
+
+    agenda($member, $this->music)
+        ->assertSeeHtml('portal-cal__col--info')
+        ->assertDontSeeHtml('portal-cal__col--rota');
+});
+
+it('agenda rota-only entry has no info column', function () {
+    $member = aMember($this->music);
+    $sunday = aEntry([$this->music], ['date' => $this->today->addDays(3)->format('Y-m-d'), 'title' => 'Sunday Service']);
+    $rota = Rota::factory()->published()->create(['portal_section_id' => $this->music->id]);
+    aAssign($rota, $sunday, 'Vocals', 1, 'Jane Doe');
+
+    agenda($member, $this->music)
+        ->assertSeeHtml('portal-cal__col--rota')
+        ->assertDontSeeHtml('portal-cal__col--info');
+});

@@ -497,6 +497,17 @@
 .portal-cal__card.is-holiday .portal-cal__title { font-style: italic; }
 .portal-cal__row .portal-cal__nothing { font-style: italic; white-space: nowrap; }
 .portal-cal__content { display: grid; gap: 0.35rem; padding: 0 0.4rem 0.65rem calc(4rem + 6.5rem + 1.9rem); cursor: pointer; font-size: 0.875rem; }
+.portal-cal__col { display: grid; gap: 0.35rem; align-content: start; min-width: 0; }
+.portal-cal__col--rota + .portal-cal__col--info { padding-top: 0.5rem; border-top: 1px solid rgb(0 0 0 / 0.08); }
+@media (min-width: 768px) {
+    .portal-cal__content { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.35rem 1.5rem; }
+    .portal-cal__col--rota:only-child, .portal-cal__col--info:only-child { grid-column: 1 / -1; }
+    .portal-cal__col--rota + .portal-cal__col--info { padding-top: 0; border-top: 0; padding-left: 1.5rem; border-left: 1px solid rgb(0 0 0 / 0.08); margin-left: -0.75rem; }
+    .portal-cal__col .portal-cal__inline .calendar-module { grid-template-columns: minmax(0, 1fr); }
+    .portal-cal__col .portal-cal__inline .calendar-module h4 { grid-column: 1; grid-row: auto; margin-bottom: 0.15rem; }
+    .portal-cal__col .portal-cal__inline .calendar-module > :not(h4) { grid-column: 1; }
+}
+.dark .portal-cal__col--rota + .portal-cal__col--info { border-color: rgb(255 255 255 / 0.1); }
 .portal-cal__inline .calendar-module { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: 0 0.75rem; align-items: start; }
 .portal-cal__inline .calendar-module h4 { grid-column: 1; grid-row: 1 / span 20; margin: 0; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.65; overflow-wrap: anywhere; }
 .portal-cal__inline .calendar-module > :not(h4) { grid-column: 2; margin: 0; }

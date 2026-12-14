@@ -40,9 +40,14 @@
                             @if ($blocks !== [])
                                 <div class="portal-cal__content"
                                     x-on:click="if (! $event.target.closest('a, button') && ! window.getSelection()?.toString()) $wire.openEntry({{ $entry->id }})">
-                                    @foreach ($blocks as $block)
-                                        <div class="portal-cal__inline" wire:key="entry-{{ $entry->id }}-module-{{ $block['module']->id }}">
-                                            @include('portal.calendar.modules.'.$block['module']->kind->value, ['module' => $block['module'], 'inline' => true, 'me' => $me] + $block['data'])
+                                    @foreach (collect($blocks)->partition(fn ($block) => $block['module']->kind === \App\Enums\CalendarModuleKind::Rota) as $column => $group)
+                                        @continue($group->isEmpty())
+                                        <div @class(['portal-cal__col', 'portal-cal__col--rota' => $column === 0, 'portal-cal__col--info' => $column === 1])>
+                                            @foreach ($group as $block)
+                                                <div class="portal-cal__inline" wire:key="entry-{{ $entry->id }}-module-{{ $block['module']->id }}">
+                                                    @include('portal.calendar.modules.'.$block['module']->kind->value, ['module' => $block['module'], 'inline' => true, 'me' => $me] + $block['data'])
+                                                </div>
+                                            @endforeach
                                         </div>
                                     @endforeach
                                 </div>
