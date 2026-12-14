@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Enums\AvailabilityMode;
+use App\Enums\AvailabilityStatus;
 use App\Enums\CalendarEntryType;
 use App\Enums\CalendarModuleKind;
 use App\Enums\PortalRole;
@@ -196,11 +197,11 @@ class PortalDemoSeeder extends Seeder
             return;
         }
 
-        $songs = [['Build My Life', 'G'], ['Graves Into Gardens', 'A'], ['Goodness of God', 'C']];
-        $items = collect($songs)->map(fn (array $s): string => '<li><a href="https://www.youtube.com/results?search_query='.urlencode($s[0]).'">'.e($s[0]).'</a> (key of '.$s[1].')</li>')->implode('');
+        $songs = [['Revival', 'original key'], ['O come to the altar', 'D'], ['I speak Jesus', 'E']];
+        $items = collect($songs)->map(fn (array $s): string => '<li><a href="https://www.youtube.com/results?search_query='.urlencode($s[0]).'">'.e($s[0]).'</a> (key: '.$s[1].')</li>')->implode('');
 
         $this->text($setlist, $next, '<ul>'.$items.'</ul>');
-        $this->text($preacher, $next, '<p>Pastor Michael, Romans 8.</p>');
+        $this->text($preacher, $next, '<p>Guest speaker: details to follow.</p>');
     }
 
     private function textModule(PortalSection $section, string $name, int $sort): CalendarModule
@@ -285,16 +286,14 @@ class PortalDemoSeeder extends Seeder
         $roles = $rota->roles->keyBy('name');
 
         foreach ($rota->dates as $i => $date) {
-            $leader = $i % 2 === 0 ? 'Jane' : 'Louis';
-            $keys = $i % 2 === 0 ? [['Peter', null]] : [['Matthew', null]];
             $lineup = [
-                'Song Leader' => [[$leader, null]],
-                'Back ups' => [['Stephen', null], ['John', null]],
+                'Song Leader' => [['Jane', null]],
+                'Back ups' => [['Louis', null], ['Stephen', null], ['John', null]],
                 'Electric Guitar' => [['Bob', null]],
                 'Drum' => [['Kevin', null]],
                 'Bass' => [['Joseph', null], ['Mary', null]],
                 'Acoustic G' => [['James', 'support back up']],
-                'Piano' => [...$keys, ['Henry', 'supervising keys']],
+                'Piano' => [['Peter', null], ['Matthew', null], ['Henry', 'supervising keys']],
             ];
 
             foreach ($lineup as $roleName => $who) {
@@ -320,7 +319,7 @@ class PortalDemoSeeder extends Seeder
             }
 
             foreach (['Jane', 'Bob', 'Joseph', 'James'] as $first) {
-                $this->availability($date, $this->people[$first], $i === 3 && $first === 'Bob' ? 'unavailable' : 'available');
+                $this->availability($date, $this->people[$first], $i === 3 && $first === 'Bob' ? AvailabilityStatus::Unavailable : AvailabilityStatus::Available);
             }
         }
 
@@ -341,8 +340,8 @@ class PortalDemoSeeder extends Seeder
         }
 
         foreach ($rota->dates->take(4) as $i => $date) {
-            $this->availability($date, $this->people['Grace'], $i === 1 ? 'unavailable' : 'available');
-            $this->availability($date, $this->people['Daniel'], $i === 2 ? 'unavailable' : 'available');
+            $this->availability($date, $this->people['Grace'], $i === 1 ? AvailabilityStatus::Unavailable : AvailabilityStatus::Available);
+            $this->availability($date, $this->people['Daniel'], $i === 2 ? AvailabilityStatus::Unavailable : AvailabilityStatus::Available);
         }
     }
 
@@ -366,12 +365,12 @@ class PortalDemoSeeder extends Seeder
         }
 
         $dates = $rota->dates->values();
-        $this->availability($dates[0], $this->people['Samuel'], 'unavailable');
-        $this->availability($dates[2], $this->people['Samuel'], 'unavailable');
-        $this->availability($dates[1], $this->people['Esther'], 'unavailable');
+        $this->availability($dates[0], $this->people['Samuel'], AvailabilityStatus::Unavailable);
+        $this->availability($dates[2], $this->people['Samuel'], AvailabilityStatus::Unavailable);
+        $this->availability($dates[1], $this->people['Esther'], AvailabilityStatus::Unavailable);
     }
 
-    private function availability(RotaDate $date, Person $person, string $status): void
+    private function availability(RotaDate $date, Person $person, AvailabilityStatus $status): void
     {
         RotaAvailability::query()->firstOrCreate(
             ['rota_date_id' => $date->getKey(), 'person_id' => $person->getKey()],

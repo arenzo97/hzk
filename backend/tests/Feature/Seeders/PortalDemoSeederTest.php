@@ -69,6 +69,8 @@ test('seeds the sections, people, calendar, modules and rotas', function () {
     $next = CalendarEntry::where('title', 'Sunday Service')->whereDate('date', '>=', PortalTime::today()->format('Y-m-d'))->orderBy('date')->firstOrFail();
     $setlist = CalendarText::where('calendar_entry_id', $next->id)->whereHas('module', fn ($q) => $q->where('name', 'Setlist'))->firstOrFail();
     expect(substr_count($setlist->body, 'https://www.youtube.com/results?search_query='))->toBe(3);
+    expect($setlist->body)->toContain('search_query=Revival"', 'search_query=O+come+to+the+altar"', 'search_query=I+speak+Jesus"', '(key: original key)', '(key: D)', '(key: E)');
+    expect(strpos($setlist->body, 'Revival'))->toBeLessThan(strpos($setlist->body, 'O come'))->and(strpos($setlist->body, 'O come'))->toBeLessThan(strpos($setlist->body, 'I speak'));
 
     $sunday = Rota::where('name', 'Sunday Services')->where('portal_section_id', worship()->id)->firstOrFail();
     expect($sunday->status)->toBe(RotaStatus::Published)
@@ -141,4 +143,15 @@ test('the published Worship rota shows Joseph and Mary on Bass and James\'s note
 
     expect(collect($roles['Bass']['people'])->pluck('name')->all())->toBe(['Joseph Smith', 'Mary Jones']);
     expect($roles['Acoustic G']['people'][0])->toBe(['name' => 'James Brown', 'note' => 'support back up']);
+
+    $lineup = $roles->map(fn ($r) => collect($r['people'])->map(fn ($p) => $p['note'] ? "{$p['name']} ({$p['note']})" : $p['name'])->all())->all();
+    expect($lineup)->toBe([
+        'Song Leader' => ['Jane Taylor'],
+        'Back ups' => ['Louis Walker', 'Stephen Wright', 'John Hall'],
+        'Electric Guitar' => ['Bob Green'],
+        'Drum' => ['Kevin Baker'],
+        'Bass' => ['Joseph Smith', 'Mary Jones'],
+        'Acoustic G' => ['James Brown (support back up)'],
+        'Piano' => ['Peter Clarke', 'Matthew Lewis', 'Henry Young (supervising keys)'],
+    ]);
 });
