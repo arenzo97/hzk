@@ -244,3 +244,31 @@ it('keeps the top-up cursor when splitting a series', function () {
     expect($service->extend($new->fresh()))->toBe(0);
     expect($service->extend($series->fresh()))->toBe(0);
 });
+
+it('a Portal Admin\'s this and following keeps teams a calendar manager linked to a moved entry', function () {
+    $section = PortalSection::factory()->create();
+    $guest = PortalSection::factory()->create();
+    $admin = User::factory()->create();
+    Members::add($section, $admin, PortalRole::Admin);
+    $service = app(CalendarSeriesService::class);
+    $series = $service->create($admin, weeklySundays(['until' => '2026-03-08']), $section);
+    $entries = $series->entries()->orderBy('date')->get();
+    $linked = $entries[2];
+    $linked->sections()->attach($guest->id);
+    $rota = Rota::factory()->create(['portal_section_id' => $guest->id]);
+    $date = RotaDate::create(['rota_id' => $rota->id, 'calendar_entry_id' => $linked->id]);
+    $module = CalendarModule::create(['portal_section_id' => $guest->id, 'kind' => 'text', 'name' => 'Notes', 'sort' => 5]);
+    $text = CalendarText::create(['calendar_module_id' => $module->id, 'calendar_entry_id' => $linked->id, 'body' => '<p>x</p>']);
+
+    $service->updateFollowing($admin, $entries[1], ['title' => 'Renamed']);
+
+    expect($linked->fresh()->title)->toBe('Renamed')
+        ->and($linked->sections()->pluck('portal_sections.id')->sort()->values()->all())->toBe([$section->id, $guest->id])
+        ->and(RotaDate::query()->whereKey($date->id)->exists())->toBeTrue()
+        ->and(CalendarText::query()->whereKey($text->id)->exists())->toBeTrue();
+
+    $service->updateFollowing($admin, $linked->fresh(), ['title' => 'Again', 'section_ids' => []]);
+
+    expect($linked->sections()->pluck('portal_sections.id')->sort()->values()->all())->toBe([$section->id, $guest->id])
+        ->and(RotaDate::query()->whereKey($date->id)->exists())->toBeTrue();
+});

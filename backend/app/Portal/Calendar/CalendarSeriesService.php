@@ -139,7 +139,10 @@ class CalendarSeriesService
 
         return DB::transaction(function () use ($by, $old, $from, $data, $merged) {
             $fromDate = $from->date->format('Y-m-d');
-            $sectionIds = array_key_exists('section_ids', $data) && $this->entries->holdsManage($by)
+            // Only Manage:CalendarEntry holders change team links. Otherwise each moved entry keeps its own
+            // teams, including ones a calendar manager linked to that entry alone.
+            $relink = array_key_exists('section_ids', $data) && $this->entries->holdsManage($by);
+            $sectionIds = $relink
                 ? $this->entries->sectionIds($by, CalendarEntryType::Event, $old->ownerSection, $data['section_ids'])
                 : $old->sections()->pluck('portal_sections.id')->map(fn ($id) => (int) $id)->all();
             $cursor = $this->generatedUntil($old);
@@ -162,7 +165,7 @@ class CalendarSeriesService
                 ->where(fn ($q) => $q->where('is_detached', false)->orWhere('id', $from->getKey()))
                 ->whereDate('date', '>=', $fromDate)
                 ->get()
-                ->each(function (CalendarEntry $entry) use ($new, $merged, $sectionIds) {
+                ->each(function (CalendarEntry $entry) use ($new, $merged, $sectionIds, $relink) {
                     $entry->update([
                         'calendar_series_id' => $new->getKey(),
                         'is_detached' => false,
@@ -171,7 +174,9 @@ class CalendarSeriesService
                         'starts_at' => $merged['starts_at'],
                         'ends_at' => $merged['ends_at'],
                     ]);
-                    $this->entries->syncSections($entry, $sectionIds);
+                    if ($relink) {
+                        $this->entries->syncSections($entry, $sectionIds);
+                    }
                 });
 
             $old->update(['until' => CarbonImmutable::parse($fromDate)->subDay()->format('Y-m-d')]);
