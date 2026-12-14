@@ -2,7 +2,6 @@
 
 namespace App\Mail;
 
-use App\Models\Person;
 use App\Models\User;
 
 /** "The rota has been withdrawn". */
@@ -16,9 +15,9 @@ class RotaWithdrawnMail extends BrandedTemplateMailable
 
     public string $site_name;
 
-    public function __construct(User|Person $recipient, string $rotaName)
+    public function __construct(User $user, string $rotaName)
     {
-        $this->first_name = (string) $recipient->first_name;
+        $this->first_name = (string) $user->first_name;
         $this->rota_name = $rotaName;
         $this->site_name = self::siteName();
     }

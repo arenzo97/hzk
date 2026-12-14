@@ -16,9 +16,7 @@ use App\Models\RotaRole;
 use App\Models\User;
 use App\Notifications\RotaAnnouncementNotification;
 use App\Notifications\RotaAvailabilityRequestNotification;
-use App\Notifications\RotaChangedNotification;
 use App\Notifications\RotaPublishedNotification;
-use App\Notifications\RotaWithdrawnNotification;
 use App\Portal\Rotas\PublishedRotaTable;
 use App\Portal\Rotas\RotaBuilder;
 use App\Portal\Rotas\RotaCleanup;
@@ -61,22 +59,13 @@ it('an account-less person can be assigned and published', function () {
         ->and(RotaPublishedAssignment::query()->where('person_id', $person->id)->count())->toBe(1);
 });
 
-it('publish emails an account-less person who has an email', function () {
+it('publish does not notify an account-less person even with an email', function () {
     $person = noAccount($this->section, 'Cara', 'cara@example.test');
     app(RotaBuilder::class)->assign($this->date, $person, $this->role);
 
     app(RotaPublisher::class)->publish($this->rota);
 
-    Notification::assertSentTo($person, RotaPublishedNotification::class);
-});
-
-it('publish skips an account-less person without an email', function () {
-    $person = noAccount($this->section, 'Cara');
-    app(RotaBuilder::class)->assign($this->date, $person, $this->role);
-
-    app(RotaPublisher::class)->publish($this->rota);
-
-    Notification::assertNotSentTo($person, RotaPublishedNotification::class);
+    Notification::assertNothingSent();
     expect($this->rota->refresh()->isPublished())->toBeTrue();
 });
 
@@ -91,7 +80,7 @@ it('sends an account holder their publish email through their user', function ()
     Notification::assertNotSentTo($person, RotaPublishedNotification::class);
 });
 
-it('the bell announcement only goes to account holders', function () {
+it('account holders still get mail and bell as before', function () {
     $user = User::factory()->create();
     $holder = Members::add($this->section, $user);
     $cara = noAccount($this->section, 'Cara', 'cara@example.test');
@@ -101,9 +90,11 @@ it('the bell announcement only goes to account holders', function () {
 
     app(RotaPublisher::class)->publish($this->rota);
 
-    Notification::assertSentTo($user, RotaAnnouncementNotification::class);
+    Notification::assertSentTo($user, RotaPublishedNotification::class, fn ($n) => $n->via($user) === ['mail']);
+    Notification::assertSentTo($user, RotaAnnouncementNotification::class, fn ($n) => in_array('database', $n->via($user), true));
+    Notification::assertSentToTimes($user, RotaAnnouncementNotification::class, 1);
+    Notification::assertNotSentTo($cara, RotaPublishedNotification::class);
     Notification::assertNotSentTo($cara, RotaAnnouncementNotification::class);
-    Notification::assertSentTo($cara, RotaPublishedNotification::class);
 });
 
 it('the share page lists account-less people by name', function () {
@@ -142,7 +133,7 @@ it('clears an account-less person\'s future rows when they are removed from the 
     expect(RotaAssignment::query()->where('person_id', $person->id)->exists())->toBeFalse();
 });
 
-it('emails the published announcement to an account-less person only by mail', function () {
+it('publishChanges and announcements do not notify account-less people', function () {
     $cara = noAccount($this->section, 'Cara', 'cara@example.test');
     $dan = noAccount($this->section, 'Dan', 'dan@example.test');
     app(RotaBuilder::class)->assign($this->date, $cara, $this->role);
@@ -152,21 +143,20 @@ it('emails the published announcement to an account-less person only by mail', f
 
     app(RotaPublisher::class)->setAnnouncement($this->rota, 'Bring music');
     app(RotaBuilder::class)->unassign($this->date, $dan, $this->role);
-    app(RotaPublisher::class)->publishChanges($this->rota->fresh());
+    $changes = app(RotaPublisher::class)->publishChanges($this->rota->fresh());
 
-    Notification::assertSentTo($cara, RotaAnnouncementNotification::class, fn ($n) => $n->via($cara) === ['mail']);
-    Notification::assertSentTo($dan, RotaChangedNotification::class);
-    Notification::assertNotSentTo($dan, RotaAnnouncementNotification::class);
+    expect($changes->removed)->toHaveCount(1);
+    Notification::assertNothingSent();
 });
 
-it('emails a withdrawn rota to an account-less person with an email', function () {
+it('withdrawn does not notify account-less people', function () {
     $cara = noAccount($this->section, 'Cara', 'cara@example.test');
     app(RotaBuilder::class)->assign($this->date, $cara, $this->role);
     app(RotaPublisher::class)->publish($this->rota);
 
     app(RotaPublisher::class)->unpublish($this->rota->fresh());
 
-    Notification::assertSentTo($cara, RotaWithdrawnNotification::class, fn ($n) => str_contains((string) $n->toMail($cara)->render(), 'Hi Cara'));
+    Notification::assertNothingSent();
 });
 
 it('asks only account holders for availability for now', function () {
@@ -222,31 +212,7 @@ it('shows a person\'s current name on published rows', function () {
     expect(PublishedRotaTable::for($this->rota->fresh())->upcoming()->first()['cells']['Keys'][0]['name'])->toBe('Carol Smith');
 });
 
-it('leaves the portal link out of emails to people without an account', function () {
-    $user = User::factory()->create();
-    Members::add($this->section, $user);
-    $cara = noAccount($this->section, 'Cara', 'cara@example.test');
-    app(RotaBuilder::class)->assign($this->date, $user->person, $this->role);
-    app(RotaBuilder::class)->assign($this->date, $cara, $this->role);
-    app(RotaPublisher::class)->setAnnouncement($this->rota, 'Bring music');
-    app(RotaPublisher::class)->publish($this->rota);
-
-    $published = Notification::sent($cara, RotaPublishedNotification::class)->first()->toMail($cara)->render();
-    $holder = Notification::sent($user, RotaPublishedNotification::class)->first()->toMail($user)->render();
-
-    expect($holder)->toContain('See the rota at')->toContain('/rotas/')
-        ->and($published)->toContain('Keys')->not->toContain('See the rota at')->not->toContain('/rotas/');
-
-    Notification::fake();
-    app(RotaBuilder::class)->unassign($this->date, $user->person, $this->role);
-    app(RotaPublisher::class)->setAnnouncement($this->rota, 'Bring more music');
-    app(RotaPublisher::class)->publishChanges($this->rota->fresh());
-    $announcement = Notification::sent($cara, RotaAnnouncementNotification::class)->first()->toMail($cara)->render();
-
-    expect($announcement)->toContain('Bring more music')->not->toContain('See the rota at')->not->toContain('/rotas/');
-});
-
-it('falls back to the person\'s email when the account has none', function () {
+it('does not fall back to the person\'s email when the account has none', function () {
     $user = User::factory()->create();
     $person = Members::add($this->section, $user);
     $user->forceFill(['email' => ''])->save();
@@ -255,8 +221,7 @@ it('falls back to the person\'s email when the account has none', function () {
 
     app(RotaPublisher::class)->publish($this->rota);
 
-    Notification::assertSentTo($person, RotaPublishedNotification::class);
-    Notification::assertNotSentTo($user, RotaPublishedNotification::class);
+    Notification::assertNothingSent();
 });
 
 it('does not create a person when a non-member answers in the availability grid', function () {

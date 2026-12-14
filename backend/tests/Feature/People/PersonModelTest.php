@@ -70,11 +70,6 @@ it('a person without an account has no user', function () {
         ->and($person->user)->toBeNull();
 });
 
-it('a person routes mail to their email, and to nothing without one', function () {
-    expect(Person::factory()->create(['email' => 'ana@example.com'])->routeNotificationForMail())->toBe('ana@example.com')
-        ->and(Person::factory()->create(['email' => null])->routeNotificationForMail())->toBeNull();
-});
-
 it('keeps tags and role on the membership', function () {
     $section = PortalSection::factory()->create();
     $person = Person::factory()->create();

@@ -2,14 +2,13 @@
 
 namespace App\Mail;
 
-use App\Models\Person;
 use App\Models\Rota;
 use App\Models\User;
 
 /** "A note about the rota": the announcement text, escaped with line breaks kept. */
 class RotaAnnouncementMail extends BrandedTemplateMailable
 {
-    public const PLACEHOLDERS = ['first_name', 'rota_name', 'section_name', 'announcement', 'rota_url', 'rota_line', 'site_name'];
+    public const PLACEHOLDERS = ['first_name', 'rota_name', 'section_name', 'announcement', 'rota_url', 'site_name'];
 
     public string $first_name;
 
@@ -21,18 +20,15 @@ class RotaAnnouncementMail extends BrandedTemplateMailable
 
     public string $rota_url;
 
-    public string $rota_line;
-
     public string $site_name;
 
-    public function __construct(User|Person $recipient, Rota $rota, string $announcement)
+    public function __construct(User $user, Rota $rota, string $announcement)
     {
-        $this->first_name = (string) $recipient->first_name;
+        $this->first_name = (string) $user->first_name;
         $this->rota_name = $rota->name;
         $this->section_name = $rota->section->name;
         $this->announcement = '<p>'.nl2br(e($announcement)).'</p>';
-        $this->rota_url = RotaMailLines::rotaUrlFor($rota, $recipient);
-        $this->rota_line = RotaMailLines::rotaLine($this->rota_url);
+        $this->rota_url = RotaMailLines::rotaUrl($rota);
         $this->site_name = self::siteName();
     }
 
@@ -43,6 +39,6 @@ class RotaAnnouncementMail extends BrandedTemplateMailable
 
     public static function defaultBody(): string
     {
-        return '<p>Hi {{ first_name }},</p><p>There is a note about the {{ rota_name }} rota:</p>{{{ announcement }}}{{{ rota_line }}}';
+        return '<p>Hi {{ first_name }},</p><p>There is a note about the {{ rota_name }} rota:</p>{{{ announcement }}}<p>See the rota at {{ rota_url }}</p>';
     }
 }

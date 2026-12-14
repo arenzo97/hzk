@@ -3,7 +3,6 @@
 namespace App\Notifications;
 
 use App\Mail\RotaChangedMail;
-use App\Models\Person;
 use App\Models\Rota;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
@@ -38,8 +37,8 @@ class RotaChangedNotification extends Notification implements ShouldQueue
         return ['mail'];
     }
 
-    public function toMail(User|Person $notifiable): RotaChangedMail
+    public function toMail(User $notifiable): RotaChangedMail
     {
-        return (new RotaChangedMail($notifiable, $this->rota, $this->added, $this->removed, $this->shareUrl, $this->announcement))->to($notifiable->routeNotificationFor('mail'));
+        return (new RotaChangedMail($notifiable, $this->rota, $this->added, $this->removed, $this->shareUrl, $this->announcement))->to($notifiable->email);
     }
 }

@@ -8,7 +8,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
-use Illuminate\Notifications\Notifiable;
 
 /**
  * Someone who serves in a section, with or without an account. Signing in lives on
@@ -17,7 +16,7 @@ use Illuminate\Notifications\Notifiable;
 class Person extends Model
 {
     /** @use HasFactory<PersonFactory> */
-    use HasFactory, Notifiable;
+    use HasFactory;
 
     protected $fillable = ['first_name', 'last_name', 'email', 'phone', 'created_by'];
 
@@ -37,11 +36,6 @@ class Person extends Model
     public function hasAccount(): bool
     {
         return $this->user()->exists();
-    }
-
-    public function routeNotificationForMail(): ?string
-    {
-        return $this->email;
     }
 
     protected function name(): Attribute

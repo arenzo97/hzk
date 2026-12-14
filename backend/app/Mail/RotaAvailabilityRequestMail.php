@@ -2,7 +2,6 @@
 
 namespace App\Mail;
 
-use App\Models\Person;
 use App\Models\Rota;
 use App\Models\User;
 
@@ -19,9 +18,9 @@ class RotaAvailabilityRequestMail extends BrandedTemplateMailable
 
     public string $site_name;
 
-    public function __construct(User|Person $recipient, Rota $rota)
+    public function __construct(User $user, Rota $rota)
     {
-        $this->first_name = (string) $recipient->first_name;
+        $this->first_name = (string) $user->first_name;
         $this->rota_name = $rota->name;
         $this->rota_url = RotaMailLines::rotaUrl($rota);
         $this->site_name = self::siteName();

@@ -166,8 +166,8 @@ class RotaPublisher
     }
 
     /**
-     * Tells everyone on the future snapshot, once, when a non-empty announcement has just been published.
-     * Account holders get the bell (and the email when $withMail); people without an account get only the email.
+     * Tells account holders on the future snapshot, once, when a non-empty announcement has just been published:
+     * the bell, plus the email when $withMail. People without an account are never notified.
      *
      * @param  list<int>  $mailExcept  person ids who already get the text in another email
      */
@@ -184,11 +184,7 @@ class RotaPublisher
         $this->futureSnapshot($rota)->pluck('person')->filter()->unique('id')->each(function (Person $person) use ($rota, $text, $url, $withMail, $mailExcept): void {
             $mail = $withMail && ! in_array($person->id, $mailExcept, true);
 
-            if ($person->user !== null) {
-                $person->user->notify(new RotaAnnouncementNotification($rota, $text, $url, mail: $mail));
-            } elseif ($mail) {
-                $this->notifyPerson($person, new RotaAnnouncementNotification($rota, $text, $url));
-            }
+            $person->user?->notify(new RotaAnnouncementNotification($rota, $text, $url, mail: $mail));
         });
     }
 
@@ -275,18 +271,13 @@ class RotaPublisher
             .($role ? ' ('.$role.')' : '');
     }
 
-    /**
-     * Through their account when it has an email (mail and bell); else to the person's own email, mail only;
-     * else not at all.
-     */
+    /** Account holders only (mail and bell); a person without an account is never notified. */
     public function notifyPerson(Person $person, Notification $notification): void
     {
         $user = $person->user;
 
         if ($user !== null && trim((string) $user->email) !== '') {
             $user->notify($notification);
-        } elseif (trim((string) $person->email) !== '') {
-            $person->notify($notification);
         }
     }
 }
