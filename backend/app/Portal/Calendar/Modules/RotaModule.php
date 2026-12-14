@@ -73,7 +73,7 @@ final class RotaModule implements CalendarModuleType
                 'name' => $inRole->first()->role_name,
                 'people' => $inRole->map(fn ($a): array => [
                     'name' => (string) ($a->person?->name ?? $a->person_name),
-                    'note' => null,
+                    'note' => $a->note,
                 ])->values()->all(),
             ])->values()->all(),
         ])->values()->all();

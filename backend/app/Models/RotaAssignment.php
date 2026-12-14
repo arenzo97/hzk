@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class RotaAssignment extends Model
 {
-    protected $fillable = ['rota_date_id', 'person_id', 'rota_role_id'];
+    protected $fillable = ['rota_date_id', 'person_id', 'rota_role_id', 'note'];
 
     public function date(): BelongsTo
     {

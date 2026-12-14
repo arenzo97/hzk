@@ -14,7 +14,7 @@ final class PublishedRotaTable
 {
     /**
      * @param  list<string>  $roles  column headings, in role order
-     * @param  Collection<int, array{date: CarbonInterface, label: ?string, cells: array<string, list<array{name: string, person_id: ?int}>>, future: bool}>  $rows
+     * @param  Collection<int, array{date: CarbonInterface, label: ?string, cells: array<string, list<array{name: string, person_id: ?int, note: ?string}>>, future: bool}>  $rows
      */
     public function __construct(public readonly array $roles, public readonly Collection $rows) {}
 
@@ -34,7 +34,7 @@ final class PublishedRotaTable
                 'date' => $first->date,
                 'label' => $first->label,
                 'cells' => $day->groupBy(fn ($a): string => (string) $a->role_name)
-                    ->map(fn (Collection $in): array => $in->map(fn ($a): array => ['name' => (string) ($a->person?->name ?? $a->person_name), 'person_id' => $a->person_id])->values()->all())
+                    ->map(fn (Collection $in): array => $in->map(fn ($a): array => ['name' => (string) ($a->person?->name ?? $a->person_name), 'person_id' => $a->person_id, 'note' => $a->note])->values()->all())
                     ->all(),
                 'future' => $date >= $today,
             ];

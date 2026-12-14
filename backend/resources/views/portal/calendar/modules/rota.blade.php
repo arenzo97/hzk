@@ -4,7 +4,7 @@
         <p><strong>{{ $rota['name'] }}</strong></p>
         <ul>
             @foreach ($rota['roles'] as $role)
-                <li>{{ $role['name'] }}: {{ collect($role['people'])->pluck('name')->join(', ') }}</li>
+                <li>{{ $role['name'] }}: {{ collect($role['people'])->map(fn ($p) => $p['name'].(filled($p['note'] ?? null) ? ' ('.$p['note'].')' : ''))->join(', ') }}</li>
             @endforeach
         </ul>
     @endforeach

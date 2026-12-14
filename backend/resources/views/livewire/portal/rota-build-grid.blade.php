@@ -113,7 +113,7 @@
                                     <ul class="portal-build__people">
                                         @foreach ($assigned as $assignment)
                                             <li>
-                                                {{ $assignment->person->name }}
+                                                {{ $assignment->person->name }}@if (filled($assignment->note)) <small>({{ $assignment->note }})</small>@endif
                                                 @unless ($past)
                                                     <button type="button" wire:click="unassign({{ $date->id }}, {{ $roleKey ?: 'null' }}, {{ $assignment->person_id }})" aria-label="Remove {{ $assignment->person->name }}">×</button>
                                                 @endunless
@@ -142,6 +142,18 @@
                     <button type="button" class="portal-build__close" wire:click="closePicker" aria-label="Close">×</button>
                 </header>
                 <input type="search" x-model="q" autofocus x-init="$nextTick(() => $el.focus())" placeholder="Search" aria-label="Search members">
+                @php($assignedHere = $pickerDate->assignments->filter(fn ($a) => (int) $a->rota_role_id === (int) $pickerRole?->id))
+                @if ($assignedHere->isNotEmpty())
+                    <div class="portal-build__notes">
+                        <h4>Notes</h4>
+                        @foreach ($assignedHere as $assignment)
+                            <label wire:key="note-{{ $assignment->id }}" x-data="{ note: {{ \Illuminate\Support\Js::from((string) $assignment->note) }} }">
+                                <span>Note for {{ $assignment->person->name }}</span>
+                                <input type="text" maxlength="80" x-model="note" placeholder="e.g. support back up" x-on:change="$wire.saveNote({{ $assignment->id }}, note)">
+                            </label>
+                        @endforeach
+                    </div>
+                @endif
                 <div class="portal-build__list">
                     @php($sections = $groups['suggested']->isEmpty()
                         ? [['title' => null, 'rows' => $groups['others']]]

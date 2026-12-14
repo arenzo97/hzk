@@ -10,7 +10,7 @@ use Carbon\CarbonInterface;
 /**
  * What differs between the draft and the published snapshot, for future dates.
  *
- * @phpstan-type Change array{person: Person, date: CarbonInterface, label: ?string, role_name: ?string}
+ * @phpstan-type Change array{person: Person, date: CarbonInterface, label: ?string, role_name: ?string, note?: ?string}
  */
 final class RotaChanges
 {

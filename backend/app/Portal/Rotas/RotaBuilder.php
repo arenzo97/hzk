@@ -124,6 +124,22 @@ class RotaBuilder
         }
     }
 
+    /** Blank clears the note; at most 80 characters. */
+    public function setNote(RotaAssignment $assignment, ?string $note): void
+    {
+        $note = trim((string) $note);
+
+        if (mb_strlen($note) > 80) {
+            throw new InvalidArgumentException('A note can be at most 80 characters.');
+        }
+
+        if ($assignment->date->date->format('Y-m-d') < PortalTime::today()->format('Y-m-d')) {
+            throw new InvalidArgumentException('Past dates cannot be changed.');
+        }
+
+        $assignment->update(['note' => $note === '' ? null : $note]);
+    }
+
     public function unassign(RotaDate $date, Person $person, ?RotaRole $role): void
     {
         if ($date->date->format('Y-m-d') < PortalTime::today()->format('Y-m-d')) {

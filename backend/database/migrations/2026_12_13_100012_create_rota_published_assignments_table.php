@@ -20,6 +20,7 @@ return new class extends Migration
             $table->string('label')->nullable()->comment('entry title at publish time');
             $table->string('role_name')->nullable();
             $table->unsignedInteger('role_sort')->nullable();
+            $table->string('note', 80)->nullable();
             $table->timestamps();
 
             $table->index(['rota_id', 'date']);

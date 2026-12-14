@@ -38,7 +38,7 @@ class RotaPublisher
         });
 
         $this->futureSnapshot($rota)->groupBy('person_id')->each(function (Collection $rows) use ($rota): void {
-            $this->notifyPerson($rows->first()->person, new RotaPublishedNotification($rota, $rows->map(fn ($r) => $this->line($r->date, $r->label, $r->role_name))->all(), $this->shareUrl($rota), $this->clean($rota->published_announcement)));
+            $this->notifyPerson($rows->first()->person, new RotaPublishedNotification($rota, $rows->map(fn ($r) => $this->line($r->date, $r->label, $r->role_name, $r->note))->all(), $this->shareUrl($rota), $this->clean($rota->published_announcement)));
         });
 
         $this->announce($rota, changed: true, withMail: false);
@@ -70,7 +70,8 @@ class RotaPublisher
             $s = $snapshot[$key];
 
             return $a->date->date->format('Y-m-d') !== $s->date->format('Y-m-d')
-                || (string) $a->date->label !== (string) $s->label;
+                || (string) $a->date->label !== (string) $s->label
+                || (string) $a->note !== (string) $s->note;
         });
 
         $added = $current->diffKeys($snapshot)->union($moved)->map(fn (RotaAssignment $a): array => [
@@ -78,6 +79,7 @@ class RotaPublisher
             'date' => $a->date->date,
             'label' => $a->date->label,
             'role_name' => $a->role?->name,
+            'note' => $a->note,
         ])->values()->all();
 
         $removed = $snapshot->diffKeys($current)->union($snapshot->intersectByKeys($moved))->map(fn (RotaPublishedAssignment $s): array => [
@@ -85,6 +87,7 @@ class RotaPublisher
             'date' => $s->date,
             'label' => $s->label,
             'role_name' => $s->role_name,
+            'note' => $s->note,
         ])->values()->all();
 
         $detailsChanged = $current->intersectByKeys($snapshot)->contains(
@@ -111,7 +114,7 @@ class RotaPublisher
         foreach ($people as $person) {
             $mine = fn (array $list): array => collect($list)
                 ->filter(fn (array $c): bool => $c['person']->is($person))
-                ->map(fn (array $c): string => $this->line($c['date'], $c['label'], $c['role_name']))
+                ->map(fn (array $c): string => $this->line($c['date'], $c['label'], $c['role_name'], $c['note'] ?? null))
                 ->values()->all();
 
             $this->notifyPerson($person, new RotaChangedNotification($rota, $mine($changes->added), $mine($changes->removed), $this->shareUrl($rota), $announcement));
@@ -233,6 +236,7 @@ class RotaPublisher
                 'label' => $a->date->label,
                 'role_name' => $a->role?->name,
                 'role_sort' => $a->role?->sort,
+                'note' => $a->note,
                 'created_at' => $now,
                 'updated_at' => $now,
             ])->all();
@@ -264,11 +268,12 @@ class RotaPublisher
         return $dateId.':'.$personId.':'.($roleId ?? 'none');
     }
 
-    private function line(\DateTimeInterface $date, ?string $label, ?string $role): string
+    private function line(\DateTimeInterface $date, ?string $label, ?string $role, ?string $note = null): string
     {
         return $date->format('D j M Y')
             .($label ? ' - '.$label : '')
-            .($role ? ' ('.$role.')' : '');
+            .($role ? ' ('.$role.')' : '')
+            .($note ? ' ['.$note.']' : '');
     }
 
     /** Account holders only (mail and bell); a person without an account is never notified. */

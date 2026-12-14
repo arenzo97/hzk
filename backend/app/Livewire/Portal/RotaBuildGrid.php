@@ -6,6 +6,7 @@ namespace App\Livewire\Portal;
 
 use App\Models\Person;
 use App\Models\Rota;
+use App\Models\RotaAssignment;
 use App\Models\RotaRole;
 use App\Models\User;
 use App\Portal\PortalTime;
@@ -159,6 +160,22 @@ class RotaBuildGrid extends Component
             $role = $roleId ? $this->role($rota, $roleId) : null;
 
             app(RotaBuilder::class)->unassign($date, Person::query()->find($personId) ?? abort(404), $role);
+        } catch (InvalidArgumentException $e) {
+            $this->refuse($e->getMessage());
+        }
+    }
+
+    public function saveNote(int $assignmentId, string $note): void
+    {
+        $rota = $this->requireManager();
+
+        $assignment = RotaAssignment::query()
+            ->whereKey($assignmentId)
+            ->whereHas('date', fn ($q) => $q->where('rota_id', $rota->getKey()))
+            ->first() ?? abort(404);
+
+        try {
+            app(RotaBuilder::class)->setNote($assignment, $note);
         } catch (InvalidArgumentException $e) {
             $this->refuse($e->getMessage());
         }
