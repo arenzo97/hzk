@@ -551,3 +551,19 @@
 @media (max-width: 640px) {
     .portal-cal-settings__options { right: auto; left: 0; }
 }
+
+/* Public rota link: availability marker in the builder, and the public page. */
+.portal-build__public { display: inline-flex; align-items: center; color: #2563eb; }
+.portal-build__public-icon { width: 0.9rem; height: 0.9rem; }
+.dark .portal-build__public { color: #60a5fa; }
+.portal-public__people { list-style: none; padding: 0; display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); }
+.portal-public__people button { width: 100%; text-align: left; padding: 0.6rem 0.8rem; border: 1px solid #d1d5db; border-radius: 0.5rem; background: #fff; cursor: pointer; }
+.portal-public__people button:hover { border-color: #6b7280; }
+.portal-public__bar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between; }
+.portal-public__back { background: none; border: 0; color: #2563eb; cursor: pointer; padding: 0; }
+.portal-public__choices { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.25rem; }
+.portal-public__choices button { font: inherit; padding: 0.25rem 0.6rem; border: 1px solid #d1d5db; border-radius: 999px; background: #fff; cursor: pointer; font-size: 0.75rem; }
+.portal-public__choices button.is-on.is-yes { background: #bbf7d0; border-color: #15803d; color: #14532d; }
+.portal-public__choices button.is-on.is-no { background: #fecaca; border-color: #b91c1c; color: #7f1d1d; }
+.portal-public__choices button.is-on.is-none { background: #e5e7eb; }
+.portal-public__hint { color: #4b5563; }

@@ -162,6 +162,9 @@
                                         <span @class(['portal-build__badge', 'is-yes' => $status === 'available', 'is-no' => $status === 'unavailable'])>
                                             {{ $status === 'available' ? 'Available' : ($status === 'unavailable' ? '⚠ Unavailable' : 'No answer') }}
                                         </span>
+                                        @if ($candidate['viaPublicLink'])
+                                            <span class="portal-build__public" title="Given through the public link"><x-filament::icon icon="heroicon-m-link" class="portal-build__public-icon" /><span class="sr-only">Given through the public link</span></span>
+                                        @endif
                                     </button>
                                 </li>
                             @endforeach

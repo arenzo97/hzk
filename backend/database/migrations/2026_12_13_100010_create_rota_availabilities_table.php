@@ -13,6 +13,7 @@ return new class extends Migration
             $table->foreignId('rota_date_id')->constrained('rota_dates')->cascadeOnDelete();
             $table->foreignId('person_id')->constrained('people')->cascadeOnDelete();
             $table->string('status')->comment('available | unavailable');
+            $table->string('source')->default('portal')->comment('portal | public_link');
             $table->timestamps();
 
             $table->unique(['rota_date_id', 'person_id']);

@@ -13,6 +13,7 @@ use App\Models\RotaAvailability;
 use App\Models\RotaDate;
 use App\Models\RotaRole;
 use App\Portal\PortalTime;
+use App\Portal\Rotas\RotaAvailability as AvailabilityService;
 use App\Portal\Tags;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -134,18 +135,19 @@ class RotaBuilder
      * Section members only. "Suggested" shares at least one tag with the role's suggested tags; both groups are
      * alphabetical, with no ranking by matches or availability. Without suggested tags everyone is in "others".
      *
-     * @return array{suggested: Collection<int, array{person: Person, tags: array<int, string>, availability: ?AvailabilityStatus}>, others: Collection<int, array{person: Person, tags: array<int, string>, availability: ?AvailabilityStatus}>}
+     * @return array{suggested: Collection<int, array{person: Person, tags: array<int, string>, availability: ?AvailabilityStatus, viaPublicLink: bool}>, others: Collection<int, array{person: Person, tags: array<int, string>, availability: ?AvailabilityStatus, viaPublicLink: bool}>}
      */
     public function candidateGroups(Rota $rota, RotaDate $date, ?RotaRole $role): array
     {
         $wanted = $role?->suggested_tags ?? [];
-        $answers = RotaAvailability::query()->where('rota_date_id', $date->getKey())->pluck('status', 'person_id');
+        $answers = RotaAvailability::query()->where('rota_date_id', $date->getKey())->get()->keyBy('person_id');
 
         $rows = $rota->section->members()->get()
             ->map(fn (Person $person): array => [
                 'person' => $person,
                 'tags' => array_values($person->pivot?->tags ?? []),
-                'availability' => $answers->get($person->getKey()),
+                'availability' => $answers->get($person->getKey())?->status,
+                'viaPublicLink' => $answers->get($person->getKey())?->source === AvailabilityService::SOURCE_PUBLIC_LINK,
             ])
             ->sort(fn (array $a, array $b): int => [mb_strtolower($a['person']->name), $a['person']->getKey()]
                 <=> [mb_strtolower($b['person']->name), $b['person']->getKey()])

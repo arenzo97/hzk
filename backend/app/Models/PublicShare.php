@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 class PublicShare extends Model
 {
-    protected $fillable = ['shareable_type', 'shareable_id', 'token', 'created_by', 'revoked_at'];
+    protected $fillable = ['shareable_type', 'shareable_id', 'kind', 'token', 'created_by', 'revoked_at'];
 
     protected function casts(): array
     {

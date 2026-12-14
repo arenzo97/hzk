@@ -15,8 +15,17 @@ use InvalidArgumentException;
 /** Members saying which dates they can do. Only section members may answer, while collection is open, for today or later. */
 class RotaAvailability
 {
-    public function set(RotaDate $date, Person $person, ?AvailabilityStatus $status): void
+    public const SOURCE_PORTAL = 'portal';
+
+    public const SOURCE_PUBLIC_LINK = 'public_link';
+
+    /** $source records where the answer came from: the portal, or the public rota link. */
+    public function set(RotaDate $date, Person $person, ?AvailabilityStatus $status, string $source = self::SOURCE_PORTAL): void
     {
+        if (! in_array($source, [self::SOURCE_PORTAL, self::SOURCE_PUBLIC_LINK], true)) {
+            throw new InvalidArgumentException('Unknown availability source.');
+        }
+
         $rota = $date->rota;
 
         if (! $rota->availability_open) {
@@ -39,7 +48,7 @@ class RotaAvailability
 
         Answer::query()->updateOrCreate(
             ['rota_date_id' => $date->getKey(), 'person_id' => $person->getKey()],
-            ['status' => $status],
+            ['status' => $status, 'source' => $source],
         );
     }
 

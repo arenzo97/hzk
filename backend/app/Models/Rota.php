@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\RotaStatus;
+use App\Portal\Shares\PublicShares;
 use Database\Factories\RotaFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -59,7 +60,7 @@ class Rota extends Model
 
     public function share(): MorphOne
     {
-        return $this->morphOne(PublicShare::class, 'shareable')->whereNull('revoked_at');
+        return $this->morphOne(PublicShare::class, 'shareable')->where('kind', PublicShares::VIEW)->whereNull('revoked_at');
     }
 
     public function isPublished(): bool

@@ -20,6 +20,7 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Panel;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Support\Js;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 
@@ -146,6 +147,18 @@ class RotaPage extends Page
         return $share ? rtrim(PortalHosts::homeUrl(), '/').'/share/'.$share->token : null;
     }
 
+    /** The trust-based public rota link (/r/{token}), managers only; null when it's off. */
+    public function publicRotaUrl(): ?string
+    {
+        if (! $this->canManageRotas()) {
+            return null;
+        }
+
+        $share = app(PublicShares::class)->activeFor($this->rota(), PublicShares::PUBLIC_ROTA);
+
+        return $share ? rtrim(PortalHosts::homeUrl(), '/').'/r/'.$share->token : null;
+    }
+
     public function stats(): array
     {
         return app(RotaStats::class)->for($this->rota());
@@ -181,6 +194,38 @@ class RotaPage extends Page
     {
         return [
             ActionGroup::make([
+                Action::make('makePublic')
+                    ->label('Make public')
+                    ->icon('heroicon-o-globe-alt')
+                    ->visible(fn (): bool => $this->canManageRotas() && $this->publicRotaUrl() === null)
+                    ->authorize(fn (): bool => $this->canManageRotas())
+                    ->requiresConfirmation()
+                    ->modalDescription('Anyone with the link can pick a name from the people without an account, give availability for them and see the published rota. Nothing is verified. Share the link with them yourself.')
+                    ->action(function (): void {
+                        app(PublicShares::class)->create($this->guard(), auth()->user(), PublicShares::PUBLIC_ROTA);
+                        Notification::make()->title('Public link turned on')->success()->send();
+                    }),
+                Action::make('copyPublicLink')
+                    ->label('Copy public link')
+                    ->icon('heroicon-o-clipboard')
+                    ->visible(fn (): bool => $this->publicRotaUrl() !== null)
+                    ->authorize(fn (): bool => $this->canManageRotas())
+                    ->alpineClickHandler(fn (): string => 'window.navigator.clipboard.writeText('.Js::from((string) $this->publicRotaUrl()).'); $tooltip(\'Copied\', { timeout: 1500 })'),
+                Action::make('turnOffPublic')
+                    ->label('Turn off public link')
+                    ->icon('heroicon-o-no-symbol')
+                    ->color('danger')
+                    ->visible(fn (): bool => $this->publicRotaUrl() !== null)
+                    ->authorize(fn (): bool => $this->canManageRotas())
+                    ->requiresConfirmation()
+                    ->modalDescription('The public link stops working. Turning it on again makes a new link.')
+                    ->action(function (): void {
+                        $share = app(PublicShares::class)->activeFor($this->guard(), PublicShares::PUBLIC_ROTA);
+                        if ($share) {
+                            app(PublicShares::class)->revoke($share);
+                        }
+                        Notification::make()->title('Public link turned off')->success()->send();
+                    }),
                 Action::make('delete')
                     ->label('Delete')
                     ->icon('heroicon-o-trash')
