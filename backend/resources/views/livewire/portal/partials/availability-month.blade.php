@@ -19,7 +19,7 @@
     @endif
 </p>
 
-<div class="portal-month__grid" role="grid">
+<div class="portal-month__grid portal-month__grid--list" role="grid">
     @foreach (['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as $name)
         <div class="portal-month__dow">{{ $name }}</div>
     @endforeach
@@ -33,9 +33,11 @@
                 'is-past' => $day['isPast'],
                 'is-today' => $day['isToday'],
                 'is-rota' => $items !== [],
+                'has-items' => $items !== [],
             ]) wire:key="day-{{ $day['date']->format('Y-m-d') }}">
                 <div class="portal-month__cell portal-month__cell--static">
                     <span class="portal-month__number">{{ $day['date']->day }}</span>
+                    @if ($items !== [])<span class="portal-month__wday">{{ $day['date']->format('D') }}</span>@endif
                     @foreach ($items as $item)
                         @php($entry = $item['entry'])
                         @php($rotaDate = $item['rotaDate'])
@@ -63,3 +65,6 @@
         @endforeach
     @endforeach
 </div>
+@unless (collect($weeks)->flatten(1)->contains(fn ($d) => $d['inMonth'] && collect($d['entries'])->contains(fn ($i) => $i['rotaDate'] !== null)))
+    <p class="portal-month__none">No rota dates this month.</p>
+@endunless

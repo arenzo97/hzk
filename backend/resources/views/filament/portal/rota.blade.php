@@ -15,7 +15,7 @@
         @php($progress = $this->stepProgress())
         @php($stepKeys = array_keys($steps))
         <div class="portal-steps-bar">
-            <nav class="portal-steps" aria-label="Rota steps">
+            <nav class="portal-steps" aria-label="Rota steps" wire:key="rota-steps-{{ $tab }}" x-data x-init="$nextTick(() => $el.querySelector('[aria-current=step]')?.scrollIntoView({ block: 'nearest', inline: 'center' }))">
                 <ol class="portal-steps__list">
                     @foreach ($steps as $key => $label)
                         <li @class(['portal-steps__item', 'is-current' => $tab === $key, 'is-done' => $progress[$key]['done'] ?? false])>

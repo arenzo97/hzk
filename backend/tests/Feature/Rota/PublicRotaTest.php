@@ -129,7 +129,7 @@ it('the availability grid uses the member calendar markup', function () {
 
     $page = prPage()->call('pick', $this->guest->id)->set('year', $this->date->date->year)->set('month', $this->date->date->month);
 
-    $page->assertSeeHtml('class="portal-month__grid"')
+    $page->assertSeeHtml('class="portal-month__grid portal-month__grid--list"')
         ->assertSeeHtml('wire:click="cycle('.$this->date->id.')"')
         ->assertSeeHtml('portal-month__chip is-on is-answerable')
         ->assertSeeHtml('portal-month__badge is-no')

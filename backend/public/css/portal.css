@@ -20,10 +20,16 @@
     transition: transform 150ms ease, box-shadow 150ms ease;
 }
 
-.portal-home-card:hover,
 .portal-home-card:focus-visible {
     transform: translateY(-2px);
     box-shadow: 0 8px 24px -8px rgb(0 0 0 / 0.25);
+}
+
+@media (hover: hover) {
+    .portal-home-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 24px -8px rgb(0 0 0 / 0.25);
+    }
 }
 
 .portal-home-card .fi-section-header-heading {
@@ -340,14 +346,14 @@
 .portal-month__cell:disabled { cursor: default; }
 .portal-month__cell:hover:not(:disabled) { background: rgb(0 0 0 / 0.05); }
 .portal-month__number { font-weight: 600; }
-.portal-month__label { font-size: 0.7rem; opacity: 0.8; overflow-wrap: anywhere; }
+.portal-month__label { font-size: 0.75rem; opacity: 0.8; overflow-wrap: anywhere; }
 .portal-month__day.is-out { opacity: 0.4; }
 .portal-month__day.is-past { opacity: 0.45; background: rgb(0 0 0 / 0.04); }
 .portal-month__day.is-today { outline: 2px solid var(--primary-600, #333); outline-offset: -2px; }
 .portal-month__day.is-rota { background: rgb(var(--primary-500, 59 130 246) / 0.18); border-color: var(--primary-600, #333); }
 .portal-month__day.is-rota.is-past { opacity: 0.6; }
 .portal-month__edit { position: absolute; top: 0.15rem; right: 0.15rem; padding: 0 0.3rem; background: transparent; border: 0; cursor: pointer; opacity: 0.7; }
-.portal-month__chip { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem; width: 100%; padding: 0.15rem 0.3rem; border: 1px dashed rgb(0 0 0 / 0.3); border-radius: 0.35rem; background: transparent; cursor: pointer; text-align: left; font-size: 0.7rem; line-height: 1.2; }
+.portal-month__chip { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem; width: 100%; padding: 0.15rem 0.3rem; border: 1px dashed rgb(0 0 0 / 0.3); border-radius: 0.35rem; background: transparent; cursor: pointer; text-align: left; font-size: 0.75rem; line-height: 1.2; }
 .portal-month__chip:disabled { cursor: default; }
 .portal-month__chip.is-on { border-style: solid; border-color: var(--primary-600, #333); background: rgb(var(--primary-500, 59 130 246) / 0.25); font-weight: 600; }
 .portal-month__chip.is-answerable { border-width: 2px; }
@@ -355,15 +361,9 @@
 .portal-month__time { font-variant-numeric: tabular-nums; opacity: 0.8; }
 .dark .portal-month__chip { border-color: rgb(255 255 255 / 0.3); }
 .dark .portal-month__chip.is-on { border-color: var(--primary-400, #aaa); background: rgb(var(--primary-500, 59 130 246) / 0.35); }
-.portal-month__badge { font-size: 0.7rem; padding: 0.05rem 0.4rem; border-radius: 999px; background: #e5e7eb; }
+.portal-month__badge { font-size: 0.75rem; padding: 0.05rem 0.4rem; border-radius: 999px; background: #e5e7eb; }
 .portal-month__badge.is-yes { background: #bbf7d0; color: #14532d; }
 .portal-month__badge.is-no { background: #fecaca; color: #7f1d1d; }
-@media (max-width: 640px) {
-    .portal-month__day, .portal-month__cell { min-height: 3.5rem; }
-    .portal-month__label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-    .portal-month__chip { font-size: 0.6rem; padding: 0.1rem 0.2rem; }
-    .portal-month__badge { font-size: 0.6rem; padding: 0 0.25rem; }
-}
 
 .portal-answers__scroll { overflow-x: auto; }
 .portal-answers__table { border-collapse: collapse; width: 100%; font-size: 0.875rem; }
@@ -393,18 +393,20 @@
 .portal-build__people { list-style: none; margin: 0 0 0.3rem; padding: 0; }
 .portal-build__people button { border: 0; background: transparent; cursor: pointer; margin-left: 0.25rem; }
 .portal-build__add { border: 0; background: transparent; cursor: pointer; color: rgb(0 0 0 / 0.6); padding: 0; }
-.portal-build__colhead { cursor: grab; user-select: none; }
+.portal-build__colhead { user-select: none; }
+.portal-build__grip { cursor: grab; touch-action: none; }
 .portal-build__colhead.fi-sortable-ghost { opacity: 0.4; }
 .portal-build__modal { position: fixed; inset: 0; z-index: 50; background: rgb(0 0 0 / 0.5); display: flex; align-items: center; justify-content: center; padding: 1rem; }
-.portal-build__panel { background: #fff; color: #111827; border-radius: 0.75rem; width: 100%; max-width: 32rem; max-height: min(85vh, 40rem); display: flex; flex-direction: column; padding: 1rem; box-shadow: 0 20px 40px rgb(0 0 0 / 0.3); }
+.portal-build__panel { background: #fff; color: #111827; border-radius: 0.75rem; width: 100%; max-width: 32rem; max-height: min(85vh, 40rem); max-height: min(85dvh, 40rem); display: flex; flex-direction: column; padding: 1rem; box-shadow: 0 20px 40px rgb(0 0 0 / 0.3); }
 .portal-build__panel header { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
 .portal-build__panel h3 { margin: 0; font-size: 1rem; }
 .portal-build__panel h4 { margin: 0.75rem 0 0.25rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: rgb(0 0 0 / 0.6); }
 .portal-build__panel > input { margin: 0.6rem 0; width: 100%; border: 1px solid rgb(0 0 0 / 0.2); border-radius: 0.375rem; padding: 0.4rem 0.6rem; }
-.portal-build__close { border: 0; background: transparent; cursor: pointer; font-size: 1.4rem; line-height: 1; }
+.portal-build__close { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 2.75rem; min-height: 2.75rem; padding: 0.5rem; margin: -0.5rem -0.5rem -0.5rem 0; border: 0; border-radius: 0.5rem; background: transparent; cursor: pointer; font-size: 1.5rem; line-height: 1; color: inherit; }
+.portal-build__close:hover, .portal-build__close:focus-visible { background: rgb(0 0 0 / 0.06); }
 .portal-build__list { overflow-y: auto; flex: 1; }
 .portal-build__list ul { list-style: none; margin: 0; padding: 0; }
-.portal-build__list li button { display: flex; gap: 0.3rem; flex-wrap: wrap; align-items: center; width: 100%; text-align: left; border: 0; background: transparent; padding: 0.4rem 0.3rem; cursor: pointer; color: inherit; }
+.portal-build__list li button { display: flex; gap: 0.3rem; flex-wrap: wrap; align-items: center; width: 100%; text-align: left; border: 0; background: transparent; padding: 0.65rem 0.4rem; cursor: pointer; color: inherit; }
 .portal-build__list li button:hover { background: rgb(0 0 0 / 0.05); }
 .portal-build__chip { background: rgb(0 0 0 / 0.08); border-radius: 999px; padding: 0 0.45rem; font-size: 0.75rem; }
 .portal-build__badge { font-size: 0.75rem; color: rgb(0 0 0 / 0.55); }
@@ -462,11 +464,8 @@
 .portal-month__day.is-answerable { opacity: 1; background: rgb(var(--primary-500, 59 130 246) / 0.28); border: 2px solid var(--primary-600, #333); }
 .portal-month__day.is-answerable .portal-month__cell { cursor: pointer; font-weight: 600; }
 .portal-month__day.is-locked { opacity: 0.75; background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.05) 0 6px, rgb(0 0 0 / 0.1) 6px 12px); border-style: dashed; border-color: rgb(0 0 0 / 0.3); }
-.portal-month__lock { display: inline-flex; align-items: center; gap: 0.2rem; font-size: 0.65rem; opacity: 0.85; }
+.portal-month__lock { display: inline-flex; align-items: center; gap: 0.2rem; font-size: 0.75rem; opacity: 0.85; }
 .portal-month__lock-icon { width: 0.8rem; height: 0.8rem; flex: none; }
-@media (max-width: 640px) {
-    .portal-month__lock-text { display: none; }
-}
 .dark .portal-month__day.is-inert { background: rgb(255 255 255 / 0.04); border-color: rgb(255 255 255 / 0.1); }
 .dark .portal-month__day.is-inert.is-today { outline-color: rgb(255 255 255 / 0.35); }
 .dark .portal-month__day.is-answerable { background: rgb(var(--primary-500, 59 130 246) / 0.35); border-color: var(--primary-400, #aaa); }
@@ -480,7 +479,7 @@
 .portal-tag-input__box input { flex: 1 1 6rem; min-width: 6rem; border: 0; outline: 0; background: transparent; padding: 0.15rem 0; font-size: 0.875rem; box-shadow: none; }
 .portal-tag-input__box input:focus { box-shadow: none; outline: 0; }
 .portal-tag-input__badge { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.1rem 0.5rem; border-radius: 0.375rem; font-size: 0.75rem; font-weight: 500; background: rgb(0 0 0 / 0.06); color: rgb(0 0 0 / 0.75); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1); }
-.portal-tag-input__badge button { border: 0; background: none; padding: 0; line-height: 1; font-size: 1rem; cursor: pointer; color: inherit; opacity: 0.6; }
+.portal-tag-input__badge button { border: 0; background: none; padding: 0.25rem; line-height: 1; font-size: 1rem; cursor: pointer; color: inherit; opacity: 0.6; }
 .portal-tag-input__badge button:hover { opacity: 1; }
 .portal-tag-input__menu { position: absolute; z-index: 20; left: 0; right: 0; top: 100%; margin: 0.25rem 0 0; padding: 0.25rem; list-style: none; max-height: 12rem; overflow-y: auto; background: #fff; border-radius: 0.5rem; box-shadow: 0 4px 16px rgb(0 0 0 / 0.15), 0 0 0 1px rgb(0 0 0 / 0.08); }
 .portal-tag-input__menu li { padding: 0.35rem 0.5rem; border-radius: 0.375rem; font-size: 0.875rem; cursor: pointer; }
@@ -528,7 +527,7 @@
 .portal-cal__time { font-variant-numeric: tabular-nums; font-size: 0.875rem; opacity: 0.8; white-space: nowrap; }
 .portal-cal__title { font-weight: 500; overflow-wrap: anywhere; }
 .portal-cal__venue { font-weight: 400; opacity: 0.75; }
-.portal-cal__badge { font-size: 0.7rem; padding: 0.05rem 0.45rem; border-radius: 999px; background: rgb(0 0 0 / 0.07); white-space: nowrap; }
+.portal-cal__badge { font-size: 0.75rem; padding: 0.05rem 0.45rem; border-radius: 999px; background: rgb(0 0 0 / 0.07); white-space: nowrap; }
 .portal-cal__holiday { font-size: 0.8rem; font-style: italic; opacity: 0.75; }
 .portal-cal__card.is-holiday .portal-cal__title { font-style: italic; }
 .portal-cal__row .portal-cal__nothing { font-style: italic; white-space: nowrap; }
@@ -560,7 +559,7 @@
 .calendar-module__toggle { justify-self: start; padding: 0; border: 0; background: transparent; font-size: 0.8rem; text-decoration: underline; cursor: pointer; color: inherit; opacity: 0.8; }
 .portal-person { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.1rem 0.5rem 0.1rem 0.15rem; border-radius: 999px; background: rgb(0 0 0 / 0.06); font-size: 0.85rem; line-height: 1.3; }
 .portal-person__avatar { width: 1.4rem; height: 1.4rem; border-radius: 50%; object-fit: cover; flex: none; }
-.portal-person__avatar.is-initials { display: inline-flex; align-items: center; justify-content: center; background: hsl(var(--hue) 55% 28%); color: #fff; font-size: 0.65rem; font-weight: 700; }
+.portal-person__avatar.is-initials { display: inline-flex; align-items: center; justify-content: center; background: hsl(var(--hue) 55% 28%); color: #fff; font-size: 0.7rem; font-weight: 700; }
 .portal-person__name { font-weight: 600; }
 .portal-person__note { font-size: 0.75rem; opacity: 0.7; }
 .portal-person.is-me { box-shadow: 0 0 0 2px rgb(var(--primary-500, 59 130 246)); }
@@ -572,7 +571,7 @@
 .portal-cal__me { background: rgb(250 204 21 / 0.45); color: inherit; border-radius: 0.2rem; padding: 0 0.15rem; font-weight: 600; }
 .portal-cal__more { justify-self: start; }
 .portal-cal__modal { z-index: 35; }
-.portal-cal__panel { max-width: 40rem; max-height: min(90vh, 48rem); overflow-y: auto; }
+.portal-cal__panel { max-width: 40rem; max-height: min(90vh, 48rem); max-height: min(90dvh, 48rem); overflow-y: auto; }
 .portal-cal__details { display: grid; gap: 0.25rem; margin: 0.75rem 0; font-size: 0.875rem; }
 .portal-cal__details > div { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
 .portal-cal__details dt { font-weight: 600; min-width: 4rem; }
@@ -637,7 +636,7 @@
 .portal-cal__dot { width: 0.4rem; height: 0.4rem; border-radius: 999px; background: currentColor; opacity: 0.55; }
 .portal-cal__dot.is-holiday { background: transparent; box-shadow: inset 0 0 0 1px currentColor; }
 .portal-cal__dot.is-me { background: var(--warning-400, #fbbf24); opacity: 1; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.25); }
-.portal-cal__more-dots { font-size: 0.6rem; line-height: 1; opacity: 0.8; }
+.portal-cal__more-dots { font-size: 0.7rem; line-height: 1; opacity: 0.8; }
 .portal-cal__dayview { margin-top: 0.75rem; }
 .portal-cal__dayview-title { margin: 0 0 0.35rem; font-weight: 700; }
 @media (max-width: 640px) {
@@ -649,7 +648,7 @@
 .portal-cal-settings { margin-top: 1rem; }
 .portal-cal-settings__list { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 0.5rem; }
 .portal-cal-settings__row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; padding: 0.5rem 0.6rem 1.2rem; border: 1px solid rgb(0 0 0 / 0.12); border-radius: 0.5rem; background: inherit; }
-.portal-cal-settings__handle { cursor: grab; opacity: 0.6; user-select: none; }
+.portal-cal-settings__handle { cursor: grab; opacity: 0.6; user-select: none; touch-action: none; }
 .portal-cal-settings__name { position: relative; flex: 1 1 12rem; }
 .portal-cal-settings__name input, .portal-cal-settings__add input { width: 100%; padding: 0.35rem 0.5rem; border: 1px solid rgb(0 0 0 / 0.2); border-radius: 0.375rem; background: transparent; color: inherit; font: inherit; }
 .portal-cal-settings__name small { position: absolute; top: 100%; left: 0; font-size: 0.75rem; opacity: 0.65; white-space: nowrap; }
@@ -663,9 +662,6 @@
 .dark .portal-cal-settings__row { border-color: rgb(255 255 255 / 0.15); }
 .dark .portal-cal-settings__name input, .dark .portal-cal-settings__add input { border-color: rgb(255 255 255 / 0.2); }
 .dark .portal-cal-settings__options { background: #1f2937; color: #f3f4f6; box-shadow: 0 4px 16px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.1); }
-@media (max-width: 640px) {
-    .portal-cal-settings__options { right: auto; left: 0; }
-}
 
 /* Public rota link: availability marker in the builder, and the public page. */
 .portal-build__public { display: inline-flex; align-items: center; color: #2563eb; }
@@ -675,7 +671,7 @@
 .portal-public__people button { width: 100%; text-align: left; padding: 0.6rem 0.8rem; border: 1px solid #d1d5db; border-radius: 0.5rem; background: #fff; cursor: pointer; }
 .portal-public__people button:hover { border-color: #6b7280; }
 .portal-public__bar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between; }
-.portal-public__back { background: none; border: 0; color: #2563eb; cursor: pointer; padding: 0; }
+.portal-public__back { background: none; border: 0; color: #2563eb; cursor: pointer; padding: 0.5rem 0; min-height: 2.5rem; }
 .portal-public__hint { color: #4b5563; }
 .portal-share .fi-section { border: 1px solid #e5e7eb; border-radius: 0.75rem; padding: 1rem; margin: 1rem 0; background: #fff; }
 .portal-share .fi-section-header-heading { font-size: 1rem; font-weight: 600; margin: 0 0 0.5rem; }
@@ -693,10 +689,10 @@
 .portal-review .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .portal-review__panel { min-width: 0; }
 .portal-review__daytop { display: flex; align-items: center; gap: 0.25rem; }
-.portal-review__item { display: grid; gap: 0.15rem; width: 100%; font-size: 0.7rem; line-height: 1.2; }
+.portal-review__item { display: grid; gap: 0.15rem; width: 100%; font-size: 0.75rem; line-height: 1.2; }
 .portal-review__title { opacity: 0.8; overflow-wrap: anywhere; }
 .portal-review__group { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem; }
-.portal-review__group .portal-review__role { font-size: 0.65rem; opacity: 0.7; margin-right: 0.1rem; }
+.portal-review__group .portal-review__role { font-size: 0.75rem; opacity: 0.7; margin-right: 0.1rem; }
 .portal-person.is-compact { padding: 0; background: transparent; gap: 0; }
 .portal-person.is-compact .portal-person__avatar { width: 1.25rem; height: 1.25rem; font-size: 0.55rem; }
 .portal-person.is-compact.is-me { background: transparent; box-shadow: 0 0 0 2px var(--warning-400, #fbbf24); border-radius: 50%; }
@@ -730,7 +726,7 @@
 .portal-chart__row.is-zero { opacity: 0.55; }
 
 .portal-cal-drawer { position: fixed; inset: 0; z-index: 35; background: rgb(0 0 0 / 0.5); display: flex; justify-content: flex-end; }
-.portal-cal-drawer__panel { width: min(100%, 36rem); height: 100%; overflow-y: auto; background: var(--portal-surface, #fff); padding: 1rem; }
+.portal-cal-drawer__panel { width: min(100%, 36rem); height: 100%; max-height: 100dvh; overflow-y: auto; background: var(--portal-surface, #fff); padding: 1rem; }
 .dark .portal-cal-drawer__panel { background: rgb(var(--gray-900)); }
 .portal-cal-drawer__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; }
 
@@ -755,9 +751,84 @@
 .portal-steps__text { display: flex; flex-direction: column; line-height: 1.2; }
 .portal-steps__label { font-weight: 500; }
 .portal-steps__item.is-current .portal-steps__label { font-weight: 700; }
-.portal-steps__status { font-size: 0.8rem; opacity: 0.7; }
+.portal-steps__status { font-size: 0.8rem; opacity: 0.85; }
 .portal-steps__footer { display: flex; gap: 0.75rem; align-items: center; }
 .portal-steps__next { margin-left: auto; }
 .dark .portal-steps__item + .portal-steps__item::before { background: rgb(255 255 255 / 0.2); }
 .dark .portal-steps__number { border-color: rgb(255 255 255 / 0.3); }
 .dark .portal-steps__step:hover { background: rgb(255 255 255 / 0.06); }
+
+/* Mobile pass: touch targets, stacked month lists, sticky first columns and spelled-out markers. */
+.portal-month__none, .portal-month__wday, .portal-review__warn-text, .portal-build__public-text, .portal-answers__short { display: none; }
+.portal-build__table .portal-build__date, .portal-answers__table tr > :first-child { position: sticky; left: 0; z-index: 1; background: #fff; }
+.dark .portal-build__table .portal-build__date, .dark .portal-answers__table tr > :first-child { background: var(--gray-900, #111827); }
+.portal-build__table tr.is-highlighted th.portal-build__date { background: rgb(253 240 186); }
+.dark .portal-build__table tr.is-highlighted th.portal-build__date { background: rgb(80 70 30); }
+
+/* Information that is otherwise only in a tooltip is written out where there is no hover. */
+@media (hover: none), (max-width: 640px) {
+    .portal-review__warn-text { display: inline; margin-left: 0.25rem; font-size: 0.8rem; }
+    .portal-build__public-text { display: inline; margin-left: 0.2rem; font-size: 0.75rem; }
+    .portal-month__add { width: 2.25rem; height: 2.25rem; }
+}
+
+/* Touch: at least 40px targets, no column dragging. */
+@media (pointer: coarse), (max-width: 640px) {
+    .portal-build__grip { display: none; }
+    .portal-build__people li { display: flex; align-items: center; justify-content: space-between; gap: 0.25rem; }
+    .portal-build__people button.portal-build__remove { min-width: 2.5rem; min-height: 2.5rem; margin-left: 0; font-size: 1.25rem; border-radius: 0.375rem; }
+    .portal-build__add { min-height: 2.5rem; width: 100%; padding: 0.5rem; text-align: left; }
+    .portal-build__complete { min-height: 2.5rem; padding: 0.5rem 0.6rem; }
+    .portal-minical__day, .portal-minical__day button { min-height: 2.5rem; }
+    .portal-minical__day button { justify-content: center; }
+    .portal-cal__switch button, .portal-rota-tabs__tab, .portal-month__nav { min-height: 2.5rem; }
+    .portal-cal__past, .portal-review__past { min-height: 2.5rem; font-size: 0.95rem; }
+    .portal-cal__past input, .portal-review__past input { width: 1.25rem; height: 1.25rem; }
+    .portal-cal-settings__handle { display: inline-flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; font-size: 1.25rem; }
+    .portal-upcoming__range button { min-height: 2.5rem; padding: 0.5rem 0.9rem; }
+    .portal-upcoming__more { min-height: 2.5rem; }
+    .portal-upcoming__sections { gap: 0.25rem 0.5rem; }
+    .portal-upcoming__sections a { display: inline-flex; align-items: center; min-height: 2.5rem; padding: 0 0.25rem; }
+}
+
+@media (max-width: 640px) {
+    /* Dates and Availability month grids (and the public link) become a list of the days that carry entries. */
+    .portal-month__grid--list { display: flex; flex-direction: column; gap: 0.5rem; }
+    .portal-month__grid--list .portal-month__dow,
+    .portal-month__grid--list .portal-month__day:not(.has-items),
+    .portal-month__grid--list .portal-month__day.is-out,
+    .portal-month__grid--list .portal-month__fill { display: none; }
+    .portal-month__grid--list .portal-month__day, .portal-month__grid--list .portal-month__cell { min-height: 0; }
+    .portal-month__grid--list .portal-month__day.is-past { opacity: 0.6; }
+    .portal-month__grid--list .portal-month__cell { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr); grid-auto-flow: dense; gap: 0.4rem 0.6rem; align-items: start; padding: 0.5rem; }
+    .portal-month__grid--list .portal-month__number { grid-column: 1; grid-row: 1; font-size: 1.25rem; line-height: 1.2; text-align: center; }
+    .portal-month__grid--list .portal-month__wday { display: block; grid-column: 1; grid-row: 2; text-align: center; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; opacity: 0.7; }
+    .portal-month__grid--list .portal-month__add { position: static; grid-column: 1; grid-row: 3; justify-self: center; width: 2.5rem; height: 2.5rem; opacity: 1; }
+    .portal-month__grid--list .portal-month__chip { grid-column: 2; min-height: 2.75rem; padding: 0.55rem 0.75rem; gap: 0.3rem 0.5rem; font-size: 0.875rem; }
+    .portal-month__grid--list .portal-month__label { white-space: normal; }
+    .portal-month__none { display: block; margin: 0.5rem 0 0; font-size: 0.875rem; opacity: 0.75; }
+
+    /* Review opens on Agenda; the month calendar is too dense for a phone. */
+    .portal-rota-tabs__tab--calendar { display: none; }
+
+    /* Build grid: narrower columns beside the sticky date. */
+    .portal-build__table th, .portal-build__table td { min-width: 8rem; }
+    .portal-build__table .portal-build__date { min-width: 7rem; max-width: 8.5rem; }
+
+    /* Answers table: short summary. */
+    .portal-answers__long { display: none; }
+    .portal-answers__short { display: inline; }
+
+    /* Wizard: current step labelled, others as numbers; footer buttons stack with Next first. */
+    .portal-steps__item:not(.is-current) .portal-steps__text { display: none; }
+    .portal-steps__item + .portal-steps__item::before { width: 1rem; margin: 0 0.25rem; }
+    .portal-steps__footer { flex-wrap: wrap; }
+    .portal-steps__footer > * { flex: 1 1 100%; }
+    .portal-steps__next { order: -1; margin-left: 0; }
+
+    /* Calendar settings drawer: helper text flows, share options open inline. */
+    .portal-cal-settings__row { padding-bottom: 0.5rem; }
+    .portal-cal-settings__name small { position: static; display: block; margin-top: 0.2rem; white-space: normal; }
+    .portal-cal-settings__share { flex: 1 1 auto; }
+    .portal-cal-settings__options { position: static; min-width: 0; max-height: none; margin-top: 0.5rem; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12); }
+}

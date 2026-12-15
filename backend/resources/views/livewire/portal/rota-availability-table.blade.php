@@ -26,9 +26,9 @@
                                 </td>
                             @endforeach
                             @if ($rota->availability_mode === \App\Enums\AvailabilityMode::UnavailableOnly)
-                                <td>{{ $summary[$date->id]['unavailable'] }} unavailable</td>
+                                <td><span class="portal-answers__long">{{ $summary[$date->id]['unavailable'] }} unavailable</span><span class="portal-answers__short" aria-hidden="true">{{ $summary[$date->id]['unavailable'] }}N</span></td>
                             @else
-                                <td>{{ $summary[$date->id]['available'] }} yes, {{ $summary[$date->id]['unavailable'] }} no, {{ $summary[$date->id]['unanswered'] }} unanswered</td>
+                                <td><span class="portal-answers__long">{{ $summary[$date->id]['available'] }} yes, {{ $summary[$date->id]['unavailable'] }} no, {{ $summary[$date->id]['unanswered'] }} unanswered</span><span class="portal-answers__short" aria-hidden="true">{{ $summary[$date->id]['available'] }}Y {{ $summary[$date->id]['unavailable'] }}N {{ $summary[$date->id]['unanswered'] }}?</span></td>
                             @endif
                         </tr>
                     @endforeach

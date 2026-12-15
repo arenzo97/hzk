@@ -85,10 +85,10 @@
             <table class="portal-build__table">
                 <thead>
                     <tr x-sortable x-on:start="dragging = true" x-on:end="dragging = false; $wire.reorderRoleColumns($event.target.sortable.toArray())" data-sortable-animation-duration="150">
-                        <th scope="col">Date</th>
+                        <th scope="col" class="portal-build__date">Date</th>
                         @foreach ($columns as $column)
                             @if ($column['role'] !== null)
-                                <th scope="col" class="portal-build__colhead" wire:key="head-{{ $column['key'] }}" x-sortable-item="{{ $column['key'] }}" x-sortable-handle title="Drag to reorder">⠿ {{ $column['label'] }}</th>
+                                <th scope="col" class="portal-build__colhead" wire:key="head-{{ $column['key'] }}" x-sortable-item="{{ $column['key'] }}"><span class="portal-build__grip" x-sortable-handle title="Drag to reorder" aria-hidden="true">⠿</span> {{ $column['label'] }}</th>
                             @else
                                 <th scope="col" wire:key="head-{{ $column['key'] }}">{{ $column['label'] }}</th>
                             @endif
@@ -99,7 +99,7 @@
                     @foreach ($dates as $date)
                         @php($past = $date->date->format('Y-m-d') < $today)
                         <tr wire:key="date-{{ $date->id }}" id="rota-date-{{ $date->id }}" @class(['is-past' => $past])>
-                            <th scope="row">
+                            <th scope="row" class="portal-build__date">
                                 @include('livewire.portal.partials.rota-status-dot', ['status' => $statuses[$date->id] ?? 'empty'])
                                 {{ $date->date->format('D j M Y') }}@if ($date->entry?->starts_at) {{ substr((string) $date->entry->starts_at, 0, 5) }}@endif @if (filled($date->label)) <small>{{ $date->label }}</small>@endif
                                 @unless ($past)
@@ -115,7 +115,7 @@
                                             <li>
                                                 {{ $assignment->person->name }}@if (filled($assignment->note)) <small>({{ $assignment->note }})</small>@endif
                                                 @unless ($past)
-                                                    <button type="button" wire:click="unassign({{ $date->id }}, {{ $roleKey ?: 'null' }}, {{ $assignment->person_id }})" aria-label="Remove {{ $assignment->person->name }}">×</button>
+                                                    <button type="button" class="portal-build__remove" wire:click="unassign({{ $date->id }}, {{ $roleKey ?: 'null' }}, {{ $assignment->person_id }})" aria-label="Remove {{ $assignment->person->name }}">×</button>
                                                 @endunless
                                             </li>
                                         @endforeach
@@ -141,7 +141,7 @@
                     <h3>{{ $pickerRole?->name ?? 'People' }} · {{ $pickerDate->date->format('D j M Y') }}</h3>
                     <button type="button" class="portal-build__close" wire:click="closePicker" aria-label="Close">×</button>
                 </header>
-                <input type="search" x-model="q" autofocus x-init="$nextTick(() => $el.focus())" placeholder="Search" aria-label="Search members">
+                <input type="search" x-model="q" x-init="if (! navigator.maxTouchPoints) $nextTick(() => $el.focus())" placeholder="Search" aria-label="Search members">
                 @php($assignedHere = $pickerDate->assignments->filter(fn ($a) => (int) $a->rota_role_id === (int) $pickerRole?->id))
                 @if ($assignedHere->isNotEmpty())
                     <div class="portal-build__notes">
@@ -176,7 +176,7 @@
                                             {{ $status === 'available' ? 'Available' : ($status === 'unavailable' ? '⚠ Unavailable' : ($assumed ? 'Not set' : 'No answer')) }}
                                         </span>
                                         @if ($candidate['viaPublicLink'])
-                                            <span class="portal-build__public" title="Given through the public link"><x-filament::icon icon="heroicon-m-link" class="portal-build__public-icon" /><span class="sr-only">Given through the public link</span></span>
+                                            <span class="portal-build__public" title="Given through the public link"><x-filament::icon icon="heroicon-m-link" class="portal-build__public-icon" /><span class="sr-only">Given through the public link</span><span class="portal-build__public-text" aria-hidden="true">Public link</span></span>
                                         @endif
                                     </button>
                                 </li>

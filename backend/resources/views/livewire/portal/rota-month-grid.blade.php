@@ -20,7 +20,7 @@
             <p class="portal-month__hint">These are the team's calendar entries. Click one to add it to the rota or take it off. Past entries cannot be changed.</p>
         @endif
 
-        <div class="portal-month__grid" role="grid">
+        <div class="portal-month__grid portal-month__grid--list" role="grid">
             @foreach (['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as $name)
                 <div class="portal-month__dow">{{ $name }}</div>
             @endforeach
@@ -34,6 +34,7 @@
                         'is-past' => $day['isPast'],
                         'is-today' => $day['isToday'],
                         'is-rota' => collect($items)->contains(fn ($i) => $i['rotaDate'] !== null),
+                        'has-items' => $items !== [],
                     ]) wire:key="day-{{ $day['date']->format('Y-m-d') }}">
                         @php($canAdd = $manager && ! $day['isPast'])
                         @php($addLabel = 'Add entry on '.$day['date']->format('l j F'))
@@ -42,6 +43,7 @@
                                 <button type="button" class="portal-month__fill" wire:click="mountAction('newEntry', { date: '{{ $day['date']->format('Y-m-d') }}' })" aria-label="{{ $addLabel }}"></button>
                             @endif
                             <span class="portal-month__number">{{ $day['date']->day }}</span>
+                            @if ($items !== [])<span class="portal-month__wday">{{ $day['date']->format('D') }}</span>@endif
                             @if ($canAdd && count($items) > 0)
                                 <button type="button" class="portal-month__add" wire:click="mountAction('newEntry', { date: '{{ $day['date']->format('Y-m-d') }}' })" aria-label="{{ $addLabel }}" title="{{ $addLabel }}">+</button>
                             @endif
@@ -61,6 +63,9 @@
                 @endforeach
             @endforeach
         </div>
+        @unless (collect($weeks)->flatten(1)->contains(fn ($d) => $d['inMonth'] && $d['entries'] !== []))
+            <p class="portal-month__none">No calendar entries this month.</p>
+        @endunless
     @endif
 
     <x-filament-actions::modals />

@@ -71,7 +71,7 @@ class SectionMemberFields
     {
         return [
             TextColumn::make('name')->label('Name'),
-            TextColumn::make('email'),
+            TextColumn::make('email')->visibleFrom('md'),
             TextColumn::make('pivot.role')
                 ->label('Role')
                 ->formatStateUsing(fn ($state): string => self::roleOptions()[$state instanceof PortalRole ? $state->value : $state] ?? (string) $state),
@@ -86,10 +86,12 @@ class SectionMemberFields
             TextColumn::make('pivot.tags')
                 ->label('Tags')
                 ->badge()
-                ->state(fn (Person $record): array => $record->pivot?->tags ?? []),
+                ->state(fn (Person $record): array => $record->pivot?->tags ?? [])
+                ->visibleFrom('md'),
             TextColumn::make('pivot.created_at')
                 ->label('Joined')
-                ->dateTime(),
+                ->dateTime()
+                ->visibleFrom('lg'),
         ];
     }
 

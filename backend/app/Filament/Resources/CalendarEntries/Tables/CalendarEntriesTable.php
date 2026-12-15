@@ -26,13 +26,15 @@ class CalendarEntriesTable
                 TextColumn::make('time')->label('Time')
                     ->state(fn ($record): string => collect([$record->starts_at, $record->ends_at])->filter()->map(fn ($t) => substr((string) $t, 0, 5))->implode('–')),
                 TextColumn::make('title')->searchable(),
-                TextColumn::make('venue')->placeholder('-'),
-                TextColumn::make('type')->badge()->formatStateUsing(fn ($state): string => ucfirst($state->value)),
+                TextColumn::make('venue')->placeholder('-')->visibleFrom('md'),
+                TextColumn::make('type')->badge()->formatStateUsing(fn ($state): string => ucfirst($state->value))->visibleFrom('md'),
                 TextColumn::make('teams')
                     ->state(fn ($record): string => $record->sections->pluck('name')->implode(', '))
-                    ->placeholder('-'),
+                    ->placeholder('-')
+                    ->visibleFrom('md'),
                 IconColumn::make('calendar_series_id')->label('Series')->boolean()
-                    ->state(fn ($record): bool => $record->calendar_series_id !== null),
+                    ->state(fn ($record): bool => $record->calendar_series_id !== null)
+                    ->visibleFrom('md'),
             ])
             ->filters([
                 SelectFilter::make('section')->label('Team')

@@ -1,9 +1,9 @@
-<div class="portal-review">
+<div class="portal-review" x-data x-init="if (window.matchMedia('(max-width: 640px)').matches && $wire.view === 'calendar') $wire.setView('agenda')">
     <div class="portal-rota-tabs" role="tablist" aria-label="Review views">
         @foreach (['calendar' => 'Calendar', 'agenda' => 'Agenda'] as $key => $label)
             <button type="button" role="tab" id="review-tab-{{ $key }}" aria-controls="review-panel-{{ $key }}"
                 aria-selected="{{ $view === $key ? 'true' : 'false' }}"
-                wire:click="setView('{{ $key }}')" @class(['portal-rota-tabs__tab', 'is-active' => $view === $key])>{{ $label }}</button>
+                wire:click="setView('{{ $key }}')" @class(['portal-rota-tabs__tab', 'portal-rota-tabs__tab--'.$key, 'is-active' => $view === $key])>{{ $label }}</button>
         @endforeach
     </div>
 
@@ -115,7 +115,7 @@
             <div class="portal-chart__bars" aria-hidden="true">
                 @foreach ($stats['perMember'] as $row)
                     <div @class(['portal-chart__row', 'is-zero' => $row['count'] === 0])>
-                        <span class="portal-chart__label">{{ $row['person']->name }}</span>
+                        <span class="portal-chart__label" title="{{ $row['person']->name }}">{{ $row['person']->name }}</span>
                         <span class="portal-chart__track"><span class="portal-chart__fill" style="width: {{ round($row['count'] / $maxPerson * 100, 1) }}%"></span></span>
                         <span class="portal-chart__value">{{ $row['count'] }}</span>
                     </div>

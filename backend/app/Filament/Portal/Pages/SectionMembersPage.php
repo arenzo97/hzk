@@ -13,6 +13,7 @@ use App\Portal\Sections\LastAdminException;
 use App\Portal\Sections\SectionDirectory;
 use App\Portal\Sections\SectionMembers;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
 use Filament\Notifications\Notification;
@@ -116,7 +117,7 @@ class SectionMembersPage extends Page implements HasActions, HasSchemas, HasTabl
                         Notification::make()->success()->title('Added to the section')->send();
                     })),
             ])
-            ->recordActions([
+            ->recordActions([ActionGroup::make([
                 Action::make('changeRole')
                     ->label('Change role')
                     ->icon('heroicon-o-arrows-right-left')
@@ -162,7 +163,7 @@ class SectionMembersPage extends Page implements HasActions, HasSchemas, HasTabl
                         $members->remove($this->section(), $record, auth()->user(), $this->asHzkAdmin());
                         Notification::make()->success()->title('Removed from the section')->send();
                     })),
-            ]);
+            ])->icon('heroicon-m-ellipsis-vertical')->label('Actions')]);
     }
 
     /** Holders of ManageAllMembers act as Hezekiah admins, who may remove a last admin. */
