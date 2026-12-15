@@ -1,9 +1,17 @@
 <x-filament-panels::page>
-    @php($upcoming = $this->upcoming())
-    @if ($upcoming !== null)
+    @php($found = $this->upcoming())
+    @if ($found !== null)
+        @php([$upcoming, $hasMore] = $found)
         <x-filament::section icon="heroicon-o-calendar-days" heading="Coming up" class="portal-upcoming">
+            <x-slot name="afterHeader">
+                <div class="portal-upcoming__range" role="group" aria-label="Coming up range">
+                    @foreach (\App\Filament\Portal\Pages\Home::RANGES as $key => $label)
+                        <button type="button" wire:click="$set('range', '{{ $key }}')" aria-pressed="{{ $range === $key ? 'true' : 'false' }}" @class(['is-on' => $range === $key])>{{ $label }}</button>
+                    @endforeach
+                </div>
+            </x-slot>
             @if ($upcoming === [])
-                <p class="portal-upcoming__empty">Nothing coming up in the next 4 weeks.</p>
+                <p class="portal-upcoming__empty">{{ $this->rangeEmptyText() }}</p>
             @else
                 <ul class="portal-upcoming__list">
                     @foreach ($upcoming as $item)
@@ -39,6 +47,9 @@
                         @endif
                     @endforeach
                 </ul>
+                @if ($hasMore)
+                    <button type="button" class="portal-upcoming__more" wire:click="showMore">Show more</button>
+                @endif
             @endif
         </x-filament::section>
     @endif

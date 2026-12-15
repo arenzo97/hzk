@@ -36,6 +36,15 @@
 
 .portal-upcoming { margin-bottom: 0.5rem; }
 .portal-upcoming__empty { opacity: 0.75; }
+.portal-upcoming__range { display: inline-flex; border: 1px solid rgb(0 0 0 / 0.15); border-radius: 0.5rem; overflow: hidden; }
+.portal-upcoming__range button, .portal-upcoming__more { padding: 0.3rem 0.7rem; font-size: 0.8rem; font-weight: 500; }
+.portal-upcoming__range button + button { border-left: 1px solid rgb(0 0 0 / 0.15); }
+.portal-upcoming__range button.is-on { background: var(--primary-600); color: #fff; }
+.portal-upcoming__range button:focus-visible, .portal-upcoming__more:focus-visible { outline: 2px solid var(--primary-500); outline-offset: -2px; }
+.portal-upcoming__more { margin-top: 0.5rem; color: var(--primary-600); text-decoration: underline; text-underline-offset: 2px; }
+.dark .portal-upcoming__range, .dark .portal-upcoming__range button + button { border-color: rgb(255 255 255 / 0.2); }
+.dark .portal-upcoming__range button.is-on { background: var(--primary-500); }
+.dark .portal-upcoming__more { color: var(--primary-400); }
 .portal-upcoming__list { display: grid; gap: 0.25rem; }
 .portal-upcoming__item { display: grid; gap: 0.1rem; padding: 0.4rem 0.5rem; border-radius: 0.5rem; }
 .portal-upcoming__item:hover, .portal-upcoming__item:focus-within { background: rgb(0 0 0 / 0.04); }

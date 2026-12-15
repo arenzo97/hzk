@@ -13,6 +13,7 @@ use App\Portal\Sections\SectionDirectory;
 use Filament\Pages\Dashboard;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Collection;
+use Livewire\Attributes\Url;
 
 /** The portal's dashboard: what's coming up in the person's own sections, then a card for every section they can see. */
 class Home extends Dashboard
@@ -38,17 +39,65 @@ class Home extends Dashboard
         return app(SectionDirectory::class)->visibleTo($user);
     }
 
-    public const UPCOMING_DAYS = 28;
+    public const UPCOMING_STEP = 8;
 
-    public const UPCOMING_LIMIT = 8;
+    public const RANGES = [
+        'week' => 'This week',
+        '4w' => '4 weeks',
+        '8w' => '8 weeks',
+    ];
 
-    /** @return list<array{entry: CalendarEntry, sections: list<PortalSection>, you: list<string>}>|null null hides the card */
+    #[Url(as: 'upcoming')]
+    public string $range = '4w';
+
+    public int $shown = self::UPCOMING_STEP;
+
+    public function mount(): void
+    {
+        $this->normaliseRange();
+    }
+
+    public function updatedRange(): void
+    {
+        $this->normaliseRange();
+        $this->shown = self::UPCOMING_STEP;
+    }
+
+    public function showMore(): void
+    {
+        $this->shown += self::UPCOMING_STEP;
+    }
+
+    private function normaliseRange(): void
+    {
+        if (! array_key_exists($this->range, self::RANGES)) {
+            $this->range = '4w';
+        }
+    }
+
+    public function rangeEmptyText(): string
+    {
+        return match ($this->range) {
+            'week' => 'Nothing coming up this week.',
+            '8w' => 'Nothing coming up in the next 8 weeks.',
+            default => 'Nothing coming up in the next 4 weeks.',
+        };
+    }
+
+    /** @return array{0: list<array{entry: CalendarEntry, sections: list<PortalSection>, you: list<string>}>, 1: bool}|null [entries to show, whether more exist]; null hides the card */
     public function upcoming(): ?array
     {
         /** @var User $user */
         $user = auth()->user();
         $today = PortalTime::today();
+        $to = match ($this->range) {
+            'week' => $today->endOfWeek()->startOfDay(),
+            '8w' => $today->addDays(56),
+            default => $today->addDays(28),
+        };
 
-        return app(CalendarDirectory::class)->upcomingForUser($user, $today, $today->addDays(self::UPCOMING_DAYS), self::UPCOMING_LIMIT);
+        $found = app(CalendarDirectory::class)->upcomingForUser($user, $today, $to, $this->shown + 1);
+
+        return $found === null ? null : [array_slice($found, 0, $this->shown), count($found) > $this->shown];
     }
 }

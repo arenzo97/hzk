@@ -205,3 +205,52 @@ it('ignores a deep-linked entry from another section', function () {
     Livewire::actingAs($user)->test(SectionCalendar::class, ['sectionSlug' => $this->music->slug, 'entry' => 999999])
         ->assertOk()->assertSet('openEntryId', null);
 });
+
+it('defaults to four weeks', function () {
+    home(member($this->music))->assertSet('range', '4w')->assertSeeHtml('aria-pressed="true"');
+});
+
+it('stops the week range at this week\'s Sunday', function () {
+    $user = member($this->music);
+    $toSunday = $this->today->endOfWeek()->diffInDays($this->today, true);
+    entry([$this->music], (int) $toSunday, ['title' => 'Sunday Thing']);
+    entry([$this->music], (int) $toSunday + 1, ['title' => 'Monday Thing']);
+
+    home($user)->set('range', 'week')->assertSee('Sunday Thing')->assertDontSee('Monday Thing');
+});
+
+it('includes day 56 and excludes day 57 on eight weeks', function () {
+    $user = member($this->music);
+    entry([$this->music], 56, ['title' => 'Day Fifty Six']);
+    entry([$this->music], 57, ['title' => 'Day Fifty Seven']);
+
+    home($user)->set('range', '8w')->assertSee('Day Fifty Six')->assertDontSee('Day Fifty Seven');
+    home($user)->assertDontSee('Day Fifty Six');
+});
+
+it('falls back to four weeks for an invalid range', function () {
+    Livewire::actingAs(member($this->music))->withQueryParams(['upcoming' => 'bogus'])->test(Home::class)->assertSet('range', '4w');
+    Livewire::actingAs(member($this->music))->withQueryParams(['upcoming' => '8w'])->test(Home::class)->assertSet('range', '8w');
+});
+
+it('shows more eight at a time and resets when the range changes', function () {
+    $user = member($this->music);
+
+    foreach (range(1, 20) as $i) {
+        entry([$this->music], $i, ['title' => "Item {$i}x"]);
+    }
+
+    home($user)
+        ->assertSee('Item 8x')->assertDontSee('Item 9x')->assertSee('Show more')
+        ->call('showMore')->assertSee('Item 16x')->assertDontSee('Item 17x')->assertSee('Show more')
+        ->call('showMore')->assertSee('Item 20x')->assertDontSee('Show more')
+        ->set('range', 'week')->assertSet('shown', 8)
+        ->set('range', '4w')->assertDontSee('Item 9x');
+});
+
+it('says nothing is coming up for each range', function () {
+    $page = home(member($this->music));
+    $page->set('range', 'week')->assertSee('Nothing coming up this week.')
+        ->set('range', '4w')->assertSee('Nothing coming up in the next 4 weeks.')
+        ->set('range', '8w')->assertSee('Nothing coming up in the next 8 weeks.');
+});
