@@ -227,8 +227,8 @@ it('account-less people are never notified, even when the rota is public', funct
     $publisher = app(RotaPublisher::class);
 
     $publisher->requestAvailability($this->rota);
-    $publisher->setAnnouncement($this->rota, 'Hello');
     $publisher->publish($this->rota);
+    $publisher->sendAnnouncement($this->rota->fresh(), 'Hello');
     $publisher->unpublish($this->rota->fresh());
 
     expect(Notification::sentNotifications())->not->toBeEmpty();

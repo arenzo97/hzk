@@ -31,7 +31,7 @@ class RotaPage extends Page
 
     protected string $view = 'filament.portal.rota';
 
-    private const SILENT = 'Nobody will be emailed or notified, and the announcement won\'t be sent. Members and the public will see the new version.';
+    private const SILENT = 'Nobody will be emailed or notified. Members and the public will see the new version.';
 
     #[Locked]
     public string $sectionSlug = '';
@@ -137,16 +137,34 @@ class RotaPage extends Page
         }
     }
 
-    public function saveAnnouncement(): void
+    /** Saves and sends the announcement now, after a confirm naming how many are told; managers only. */
+    public function sendAnnouncementAction(): Action
     {
-        $this->guard();
-        $this->validate(['announcementDraft' => ['nullable', 'string', 'max:1000']]);
+        return $this->managerAction('sendAnnouncement')
+            ->label('Send announcement')
+            ->icon('heroicon-o-paper-airplane')
+            ->size('sm')
+            ->disabled(fn (): bool => trim($this->announcementDraft) === '' || $this->announcementRecipientCount() === 0)
+            ->requiresConfirmation()
+            ->modalHeading(fn (): string => 'Send to '.$this->announcementRecipientCount().' '.str('person')->plural($this->announcementRecipientCount()).'?')
+            ->modalDescription('Everyone with an account on an upcoming date gets it in the bell, and by email if they have one. People without an account are not notified.')
+            ->modalSubmitActionLabel('Send')
+            ->action(function (): void {
+                $rota = $this->guard();
+                $this->validate(['announcementDraft' => ['required', 'string', 'max:1000']]);
 
-        app(RotaPublisher::class)->setAnnouncement($this->rota(), $this->announcementDraft);
-        $this->publishState = null;
-        $this->announcementDraft = (string) $this->rota()->announcement;
+                $sent = app(RotaPublisher::class)->sendAnnouncement($rota, $this->announcementDraft);
+                $this->announcementDraft = (string) $this->rota()->announcement;
 
-        Notification::make()->title('Announcement saved')->success()->send();
+                $sent > 0
+                    ? Notification::make()->title('Announcement sent to '.$sent.' '.str('person')->plural($sent))->success()->send()
+                    : Notification::make()->title('Nobody to send the announcement to')->warning()->send();
+            });
+    }
+
+    public function announcementRecipientCount(): int
+    {
+        return $this->canManageRotas() ? app(RotaPublisher::class)->announcementRecipients($this->rota())->count() : 0;
     }
 
     public function shareUrl(): ?string
@@ -191,27 +209,27 @@ class RotaPage extends Page
     {
         app(RotaPublisher::class)->publish($this->guard(), $notify);
         $this->publishState = null;
-        Notification::make()->title($notify ? 'Rota published' : 'Rota published without notifications')->success()->send();
+        Notification::make()->title($notify ? 'Rota published and people notified' : 'Rota published')->success()->send();
     }
 
     private function runPublishChanges(bool $notify): void
     {
         app(RotaPublisher::class)->publishChanges($this->guard(), $notify);
         $this->publishState = null;
-        Notification::make()->title($notify ? 'Changes published' : 'Changes published without notifications')->success()->send();
+        Notification::make()->title($notify ? 'Changes published and people notified' : 'Changes published')->success()->send();
     }
 
-    private function unpublishAction(string $name): Action
+    private function unpublishAction(string $name, bool $notify): Action
     {
         return $this->managerAction($name)
-            ->label('Unpublish')
-            ->icon('heroicon-o-arrow-uturn-left')
+            ->label($notify ? 'Unpublish and notify' : 'Unpublish')
+            ->icon($notify ? 'heroicon-o-bell-alert' : 'heroicon-o-arrow-uturn-left')
             ->requiresConfirmation()
-            ->modalDescription('The rota is withdrawn, its share link stops working and assigned people are told.')
-            ->action(function (): void {
-                app(RotaPublisher::class)->unpublish($this->guard());
+            ->modalDescription('The rota is withdrawn and its share link stops working. '.($notify ? 'Everyone assigned to a future date will be emailed.' : 'Nobody will be emailed or notified.'))
+            ->action(function () use ($notify): void {
+                app(RotaPublisher::class)->unpublish($this->guard(), $notify);
                 $this->publishState = null;
-                Notification::make()->title('Rota unpublished')->success()->send();
+                Notification::make()->title($notify ? 'Rota unpublished and people notified' : 'Rota unpublished')->success()->send();
             });
     }
 
@@ -239,6 +257,67 @@ class RotaPage extends Page
     protected function getHeaderActions(): array
     {
         return [
+            ActionGroup::make([
+                $this->managerAction('publish')
+                    ->label('Publish')
+                    ->icon('heroicon-o-megaphone')
+                    ->visible(fn (): bool => $this->publishState() === 'draft')
+                    ->requiresConfirmation()
+                    ->modalDescription(self::SILENT)
+                    ->action(fn () => $this->runPublish(notify: false)),
+                $this->managerAction('publishChanges')
+                    ->label('Publish changes')
+                    ->icon('heroicon-o-megaphone')
+                    ->visible(fn (): bool => $this->publishState() === 'pending')
+                    ->requiresConfirmation()
+                    ->modalDescription(self::SILENT)
+                    ->action(fn () => $this->runPublishChanges(notify: false)),
+                $this->unpublishAction('unpublish', notify: false)
+                    ->color('gray')
+                    ->visible(fn (): bool => $this->publishState() === 'clean'),
+                ActionGroup::make([
+                    $this->managerAction('publishAndNotify')
+                        ->label('Publish and notify')
+                        ->icon('heroicon-o-bell-alert')
+                        ->visible(fn (): bool => $this->publishState() === 'draft')
+                        ->requiresConfirmation()
+                        ->modalDescription('Everyone assigned to a future date will be emailed.')
+                        ->action(fn () => $this->runPublish(notify: true)),
+                    $this->managerAction('publishChangesAndNotify')
+                        ->label('Publish changes and notify')
+                        ->icon('heroicon-o-bell-alert')
+                        ->visible(fn (): bool => $this->publishState() === 'pending')
+                        ->requiresConfirmation()
+                        ->modalDescription('Members and the public will see the new version. People added or removed will be emailed.')
+                        ->action(fn () => $this->runPublishChanges(notify: true)),
+                    $this->unpublishAction('unpublishFromMenu', notify: false)
+                        ->visible(fn (): bool => $this->publishState() === 'pending'),
+                    $this->unpublishAction('unpublishAndNotify', notify: true)
+                        ->visible(fn (): bool => in_array($this->publishState(), ['pending', 'clean'], true)),
+                ])->icon('heroicon-m-chevron-down')->label('More publish options')->hiddenLabel()->button()
+                    ->color(fn (): string => $this->publishState() === 'clean' ? 'gray' : 'primary'),
+            ])->buttonGroup()->visible(fn (): bool => $this->publishState() !== null),
+            $this->managerAction('createShare')
+                ->label('Create share link')
+                ->visible(fn (): bool => $this->onPublishTab() && $this->rota()->isPublished() && $this->shareUrl() === null)
+                ->action(fn () => app(PublicShares::class)->create($this->guard(), auth()->user())),
+            $this->managerAction('regenerateShare')
+                ->label('Regenerate link')
+                ->visible(fn (): bool => $this->onPublishTab() && $this->shareUrl() !== null)
+                ->requiresConfirmation()
+                ->modalDescription('The old link stops working.')
+                ->action(fn () => app(PublicShares::class)->regenerate($this->guard(), auth()->user())),
+            $this->managerAction('revokeShare')
+                ->label('Revoke link')
+                ->color('danger')
+                ->visible(fn (): bool => $this->onPublishTab() && $this->shareUrl() !== null)
+                ->requiresConfirmation()
+                ->action(function (): void {
+                    $share = app(PublicShares::class)->activeFor($this->guard());
+                    if ($share) {
+                        app(PublicShares::class)->revoke($share);
+                    }
+                }),
             ActionGroup::make([
                 Action::make('settings')
                     ->label('Settings')
@@ -304,63 +383,6 @@ class RotaPage extends Page
                         $this->redirect($this->backUrl());
                     }),
             ])->icon('heroicon-m-ellipsis-vertical')->label('More')->iconButton()->visible(fn (): bool => $this->canManageRotas()),
-            $this->managerAction('publish')
-                ->label('Publish')
-                ->icon('heroicon-o-megaphone')
-                ->visible(fn (): bool => $this->publishState() === 'draft')
-                ->requiresConfirmation()
-                ->modalDescription('Everyone assigned to a future date will be emailed.')
-                ->action(fn () => $this->runPublish(notify: true)),
-            $this->managerAction('publishChanges')
-                ->label('Publish changes')
-                ->icon('heroicon-o-megaphone')
-                ->visible(fn (): bool => $this->publishState() === 'pending')
-                ->requiresConfirmation()
-                ->modalDescription('Members and the public will see the new version. People added or removed will be emailed.')
-                ->action(fn () => $this->runPublishChanges(notify: true)),
-            $this->unpublishAction('unpublish')
-                ->color('gray')
-                ->visible(fn (): bool => $this->publishState() === 'clean'),
-            ActionGroup::make([
-                $this->managerAction('publishSilently')
-                    ->label('Publish without notifications')
-                    ->icon('heroicon-o-bell-slash')
-                    ->visible(fn (): bool => $this->publishState() === 'draft')
-                    ->requiresConfirmation()
-                    ->modalDescription(self::SILENT)
-                    ->action(fn () => $this->runPublish(notify: false)),
-                $this->managerAction('publishChangesSilently')
-                    ->label('Publish changes without notifications')
-                    ->icon('heroicon-o-bell-slash')
-                    ->visible(fn (): bool => $this->publishState() === 'pending')
-                    ->requiresConfirmation()
-                    ->modalDescription(self::SILENT)
-                    ->action(fn () => $this->runPublishChanges(notify: false)),
-                $this->unpublishAction('unpublishFromMenu')
-                    ->visible(fn (): bool => $this->publishState() === 'pending'),
-            ])->icon('heroicon-m-chevron-down')->label('More publish options')->iconButton()->color('primary')
-                ->visible(fn (): bool => in_array($this->publishState(), ['draft', 'pending'], true)),
-            $this->managerAction('createShare')
-                ->label('Create share link')
-                ->visible(fn (): bool => $this->onPublishTab() && $this->rota()->isPublished() && $this->shareUrl() === null)
-                ->action(fn () => app(PublicShares::class)->create($this->guard(), auth()->user())),
-            $this->managerAction('regenerateShare')
-                ->label('Regenerate link')
-                ->visible(fn (): bool => $this->onPublishTab() && $this->shareUrl() !== null)
-                ->requiresConfirmation()
-                ->modalDescription('The old link stops working.')
-                ->action(fn () => app(PublicShares::class)->regenerate($this->guard(), auth()->user())),
-            $this->managerAction('revokeShare')
-                ->label('Revoke link')
-                ->color('danger')
-                ->visible(fn (): bool => $this->onPublishTab() && $this->shareUrl() !== null)
-                ->requiresConfirmation()
-                ->action(function (): void {
-                    $share = app(PublicShares::class)->activeFor($this->guard());
-                    if ($share) {
-                        app(PublicShares::class)->revoke($share);
-                    }
-                }),
         ];
     }
 

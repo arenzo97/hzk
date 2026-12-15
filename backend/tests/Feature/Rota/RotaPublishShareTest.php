@@ -56,22 +56,22 @@ function psPage()
         ->set('tab', 'publish');
 }
 
-it('publishes through the page and notifies assigned people', function () {
+it('publishes and notifies through the page menu', function () {
     psAssign($this->rota, $this->role, $this->player, $this->future, 'Easter');
 
-    psPage()->callAction('publish')->assertHasNoActionErrors();
+    psPage()->callAction('publishAndNotify')->assertHasNoActionErrors();
 
     expect($this->rota->fresh()->isPublished())->toBeTrue();
     Notification::assertSentTo($this->player, RotaPublishedNotification::class);
 });
 
-it('lists the pending changes and publishes them', function () {
+it('lists the pending changes and publishes them with notifications', function () {
     psAssign($this->rota, $this->role, $this->player, $this->future);
     app(RotaPublisher::class)->publish($this->rota);
     $other = psMember($this->section, PortalRole::Member, ['first_name' => 'Olive', 'last_name' => 'Other']);
     psAssign($this->rota, $this->role, $other, PortalTime::today()->addDays(11)->format('Y-m-d'));
 
-    psPage()->assertSee('Olive Other')->assertSee('Publish changes')->callAction('publishChanges');
+    psPage()->assertSee('Olive Other')->assertSee('Publish changes')->callAction('publishChangesAndNotify');
 
     Notification::assertSentTo($other, RotaChangedNotification::class);
 });
@@ -88,7 +88,7 @@ it('unpublishes and deletes with withdrawn emails', function () {
     app(RotaPublisher::class)->publish($this->rota);
     $share = app(PublicShares::class)->create($this->rota, $this->admin);
 
-    psPage()->callAction('unpublish');
+    psPage()->callAction('unpublishAndNotify');
     Notification::assertSentTo($this->player, RotaWithdrawnNotification::class);
     expect($this->rota->fresh()->isPublished())->toBeFalse();
     $this->get(PS_HOST.'/share/'.$share->token)->assertNotFound();
@@ -188,37 +188,17 @@ it('404s the share page for drafts, inactive sections and unknown tokens', funct
     $this->get(PS_HOST.'/share/nope')->assertNotFound();
 });
 
-it('saves the announcement draft from the publish tab, managers only', function () {
-    psPage()->set('announcementDraft', 'Soundcheck at 9')->call('saveAnnouncement');
-    expect($this->rota->fresh()->announcement)->toBe('Soundcheck at 9');
-
-    Livewire::actingAs($this->player)
-        ->test(RotaPage::class, ['slug' => $this->section->slug, 'rota' => (string) $this->rota->id])
-        ->set('announcementDraft', 'Hacked')->call('saveAnnouncement');
-    expect($this->rota->fresh()->announcement)->toBe('Soundcheck at 9');
-
-    psPage()->set('announcementDraft', str_repeat('a', 1001))->call('saveAnnouncement')->assertHasErrors('announcementDraft');
-});
-
 it('shows only the published announcement to members and on the share page, escaped', function () {
     psAssign($this->rota, $this->role, $this->player, $this->future);
-    app(RotaPublisher::class)->setAnnouncement($this->rota, '<i>Draft one</i>');
-    app(RotaPublisher::class)->publish($this->rota->fresh());
-    app(RotaPublisher::class)->setAnnouncement($this->rota, 'Secret draft');
+    app(RotaPublisher::class)->publish($this->rota);
+    app(RotaPublisher::class)->sendAnnouncement($this->rota->fresh(), '<i>Draft one</i>');
+    $this->rota->update(['announcement' => 'Secret draft']);
     $share = app(PublicShares::class)->create($this->rota, $this->admin);
 
     $this->actingAs($this->player)->get(PS_HOST.'/sections/'.$this->section->slug.'/rotas/'.$this->rota->id)
         ->assertOk()->assertSee('&lt;i&gt;Draft one&lt;/i&gt;', false)->assertDontSee('Secret draft');
     $this->get(PS_HOST.'/share/'.$share->token)
         ->assertOk()->assertSee('&lt;i&gt;Draft one&lt;/i&gt;', false)->assertDontSee('Secret draft');
-});
-
-it('lists an announcement change in the review preview', function () {
-    psAssign($this->rota, $this->role, $this->player, $this->future);
-    app(RotaPublisher::class)->publish($this->rota);
-    app(RotaPublisher::class)->setAnnouncement($this->rota, 'New');
-
-    psPage()->assertSee('Announcement updated');
 });
 
 it('renders the notification bell for a member', function () {

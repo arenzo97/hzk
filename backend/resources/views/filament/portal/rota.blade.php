@@ -52,12 +52,15 @@
     @elseif ($tab === 'publish' && $manager)
         @php($changes = $this->pendingChanges())
         @php($shareUrl = $this->shareUrl())
-        <x-filament::section heading="Announcement" description="Plain text, up to 1000 characters. Published with the rota; everyone on it is told when it changes.">
-            <form wire:submit="saveAnnouncement" class="portal-announcement-form">
-                <textarea wire:model="announcementDraft" rows="4" maxlength="1000" class="portal-announcement-input" aria-label="Announcement"></textarea>
+        <x-filament::section heading="Announcement" description="Plain text, up to 1000 characters. Sent straight away to everyone with an account on an upcoming date; publishing never sends it.">
+            <div class="portal-announcement-form">
+                <textarea wire:model.live.debounce.400ms="announcementDraft" rows="4" maxlength="1000" class="portal-announcement-input" aria-label="Announcement"></textarea>
                 @error('announcementDraft')<p class="portal-announcement-error">{{ $message }}</p>@enderror
-                <x-filament::button type="submit" size="sm">Save announcement</x-filament::button>
-            </form>
+                {{ $this->sendAnnouncementAction }}
+                @if (! $rota->isPublished())
+                    <p class="portal-announcement-hint">Publish the rota before sending an announcement.</p>
+                @endif
+            </div>
         </x-filament::section>
         <x-filament::section heading="Status">
             @if ($rota->isPublished())
@@ -73,9 +76,6 @@
                     @if ($changes->removed !== [])
                         <strong>Will be removed</strong>
                         <ul>@foreach ($changes->removed as $c)<li>{{ $c['person']->name }} - {{ $c['date']->format('D j M Y') }}@if ($c['role_name']) ({{ $c['role_name'] }})@endif</li>@endforeach</ul>
-                    @endif
-                    @if ($changes->announcementChanged)
-                        <p>Announcement updated.</p>
                     @endif
                     @if ($changes->detailsChanged)
                         <p>Role names have also changed.</p>

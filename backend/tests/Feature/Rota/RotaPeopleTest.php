@@ -86,9 +86,9 @@ it('account holders still get mail and bell as before', function () {
     $cara = noAccount($this->section, 'Cara', 'cara@example.test');
     app(RotaBuilder::class)->assign($this->date, $holder, $this->role);
     app(RotaBuilder::class)->assign($this->date, $cara, $this->role);
-    app(RotaPublisher::class)->setAnnouncement($this->rota, 'Bring music');
 
     app(RotaPublisher::class)->publish($this->rota);
+    app(RotaPublisher::class)->sendAnnouncement($this->rota->fresh(), 'Bring music');
 
     Notification::assertSentTo($user, RotaPublishedNotification::class, fn ($n) => $n->via($user) === ['mail']);
     Notification::assertSentTo($user, RotaAnnouncementNotification::class, fn ($n) => in_array('database', $n->via($user), true));
@@ -141,11 +141,11 @@ it('publishChanges and announcements do not notify account-less people', functio
     app(RotaPublisher::class)->publish($this->rota);
     Notification::fake();
 
-    app(RotaPublisher::class)->setAnnouncement($this->rota, 'Bring music');
+    $sent = app(RotaPublisher::class)->sendAnnouncement($this->rota->fresh(), 'Bring music');
     app(RotaBuilder::class)->unassign($this->date, $dan, $this->role);
     $changes = app(RotaPublisher::class)->publishChanges($this->rota->fresh());
 
-    expect($changes->removed)->toHaveCount(1);
+    expect($changes->removed)->toHaveCount(1)->and($sent)->toBe(0);
     Notification::assertNothingSent();
 });
 

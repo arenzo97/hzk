@@ -22,11 +22,10 @@ final class RotaChanges
         public readonly array $added,
         public readonly array $removed,
         public readonly bool $detailsChanged,
-        public readonly bool $announcementChanged = false,
     ) {}
 
     public function isEmpty(): bool
     {
-        return $this->added === [] && $this->removed === [] && ! $this->detailsChanged && ! $this->announcementChanged;
+        return $this->added === [] && $this->removed === [] && ! $this->detailsChanged;
     }
 }

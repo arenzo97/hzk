@@ -11,6 +11,7 @@ use App\Models\PublicShare;
 use App\Models\Rota;
 use App\Models\RotaAssignment;
 use App\Models\RotaPublishedAssignment;
+use App\Models\User;
 use App\Notifications\RotaAnnouncementNotification;
 use App\Notifications\RotaAvailabilityRequestNotification;
 use App\Notifications\RotaChangedNotification;
@@ -26,7 +27,7 @@ use Illuminate\Support\Facades\DB;
 /** Publishing a rota's snapshot, telling people about it, and withdrawing it. Past dates are snapshotted but never emailed or diffed. */
 class RotaPublisher
 {
-    /** $notify false publishes silently: same snapshot and status, no mail, bell or announcement. */
+    /** $notify false publishes silently: same snapshot and status, no mail or bell. The announcement is never sent here; see sendAnnouncement(). */
     public function publish(Rota $rota, bool $notify = true): void
     {
         if ($rota->isPublished()) {
@@ -35,7 +36,7 @@ class RotaPublisher
 
         DB::transaction(function () use ($rota): void {
             $this->snapshot($rota);
-            $rota->update(['status' => RotaStatus::Published, 'published_at' => now(), 'changes_published_at' => null, 'published_announcement' => $this->clean($rota->announcement)]);
+            $rota->update(['status' => RotaStatus::Published, 'published_at' => now(), 'changes_published_at' => null]);
         });
 
         if (! $notify) {
@@ -43,16 +44,46 @@ class RotaPublisher
         }
 
         $this->futureSnapshot($rota)->groupBy('person_id')->each(function (Collection $rows) use ($rota): void {
-            $this->notifyPerson($rows->first()->person, new RotaPublishedNotification($rota, $rows->map(fn ($r) => $this->line($r->date, $r->label, $r->role_name, $r->note))->all(), $this->shareUrl($rota), $this->clean($rota->published_announcement)));
+            $this->notifyPerson($rows->first()->person, new RotaPublishedNotification($rota, $rows->map(fn ($r) => $this->line($r->date, $r->label, $r->role_name, $r->note))->all(), $this->shareUrl($rota)));
         });
-
-        $this->announce($rota, changed: true, withMail: false);
     }
 
-    /** Saves the draft announcement; blank clears it. Nothing reaches members until publish. */
-    public function setAnnouncement(Rota $rota, ?string $text): void
+    /**
+     * Account holders on the published rota's future dates: who sendAnnouncement() tells. Empty while the rota is a draft.
+     * People without an account are never notified.
+     *
+     * @return Collection<int, User>
+     */
+    public function announcementRecipients(Rota $rota): Collection
     {
-        $rota->update(['announcement' => $this->clean($text)]);
+        if (! $rota->isPublished()) {
+            return collect();
+        }
+
+        return $this->futureSnapshot($rota)->pluck('person')->filter()->pluck('user')->filter()->unique('id')->values();
+    }
+
+    /**
+     * Saves the text as the rota's announcement (draft and published, so the Rota tab shows the latest one sent) and
+     * sends it now: the bell, plus the email when the person has one. Blank text or nobody to tell sends and saves nothing.
+     *
+     * @return int how many people were told
+     */
+    public function sendAnnouncement(Rota $rota, ?string $text): int
+    {
+        $text = $this->clean($text);
+        $recipients = $this->announcementRecipients($rota);
+
+        if ($text === null || $recipients->isEmpty()) {
+            return 0;
+        }
+
+        $rota->update(['announcement' => $text, 'published_announcement' => $text]);
+        $url = RotaMailLines::rotaUrl($rota);
+
+        $recipients->each(fn (User $user) => $user->notify(new RotaAnnouncementNotification($rota, $text, $url)));
+
+        return $recipients->count();
     }
 
     public function pendingChanges(Rota $rota): RotaChanges
@@ -99,12 +130,13 @@ class RotaPublisher
             fn (RotaAssignment $a, string $key): bool => (string) $a->role?->name !== (string) $snapshot[$key]->role_name,
         );
 
-        return new RotaChanges($added, $removed, $detailsChanged, $this->clean($rota->announcement) !== $this->clean($rota->published_announcement));
+        return new RotaChanges($added, $removed, $detailsChanged);
     }
 
     /**
-     * $notify false publishes silently: the snapshot and published announcement are replaced as normal, so the changes
-     * are absorbed (a later notified publish does not tell anyone about them), but nobody is mailed or notified now.
+     * $notify false publishes silently: the snapshot is replaced as normal, so the changes are absorbed (a later
+     * notified publish does not tell anyone about them), but nobody is mailed or notified now. Only the people added or
+     * removed are told when $notify; the announcement is never sent here.
      */
     public function publishChanges(Rota $rota, bool $notify = true): RotaChanges
     {
@@ -112,7 +144,7 @@ class RotaPublisher
 
         DB::transaction(function () use ($rota): void {
             $this->snapshot($rota);
-            $rota->update(['changes_published_at' => now(), 'published_announcement' => $this->clean($rota->announcement)]);
+            $rota->update(['changes_published_at' => now()]);
         });
 
         if (! $notify) {
@@ -120,9 +152,6 @@ class RotaPublisher
         }
 
         $people = collect([...$changes->added, ...$changes->removed])->pluck('person')->unique('id');
-        $announcement = $changes->announcementChanged ? $this->clean($rota->published_announcement) : null;
-
-        $this->announce($rota, changed: $changes->announcementChanged, withMail: true, mailExcept: $people->pluck('id')->all());
 
         foreach ($people as $person) {
             $mine = fn (array $list): array => collect($list)
@@ -130,19 +159,23 @@ class RotaPublisher
                 ->map(fn (array $c): string => $this->line($c['date'], $c['label'], $c['role_name'], $c['note'] ?? null))
                 ->values()->all();
 
-            $this->notifyPerson($person, new RotaChangedNotification($rota, $mine($changes->added), $mine($changes->removed), $this->shareUrl($rota), $announcement));
+            $this->notifyPerson($person, new RotaChangedNotification($rota, $mine($changes->added), $mine($changes->removed), $this->shareUrl($rota)));
         }
 
         return $changes;
     }
 
-    public function unpublish(Rota $rota): void
+    /** $notify false withdraws silently: nobody on the rota is emailed. */
+    public function unpublish(Rota $rota, bool $notify = true): void
     {
         if (! $rota->isPublished()) {
             return;
         }
 
-        $this->withdraw($rota);
+        if ($notify) {
+            $this->withdraw($rota);
+        }
+
         $rota->update(['status' => RotaStatus::Draft]);
     }
 
@@ -179,29 +212,6 @@ class RotaPublisher
     public function closeAvailability(Rota $rota): void
     {
         $rota->update(['availability_open' => false]);
-    }
-
-    /**
-     * Tells account holders on the future snapshot, once, when a non-empty announcement has just been published:
-     * the bell, plus the email when $withMail. People without an account are never notified.
-     *
-     * @param  list<int>  $mailExcept  person ids who already get the text in another email
-     */
-    private function announce(Rota $rota, bool $changed, bool $withMail, array $mailExcept = []): void
-    {
-        $text = $this->clean($rota->published_announcement);
-
-        if (! $changed || $text === null) {
-            return;
-        }
-
-        $url = RotaMailLines::rotaUrl($rota);
-
-        $this->futureSnapshot($rota)->pluck('person')->filter()->unique('id')->each(function (Person $person) use ($rota, $text, $url, $withMail, $mailExcept): void {
-            $mail = $withMail && ! in_array($person->id, $mailExcept, true);
-
-            $person->user?->notify(new RotaAnnouncementNotification($rota, $text, $url, mail: $mail));
-        });
     }
 
     private function clean(?string $text): ?string

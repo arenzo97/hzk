@@ -312,6 +312,18 @@ it('links to the share view in published and changed emails only when a share is
     expect($render(RotaPublishedNotification::class))->not->toContain('/share/');
 });
 
+it('unpublishes silently when asked', function () {
+    [$section, $rota, $future] = pfixture();
+    put($future, pmember($section, 'Ann'));
+    app(RotaPublisher::class)->publish($rota);
+    Notification::fake();
+
+    app(RotaPublisher::class)->unpublish($rota->fresh(), notify: false);
+
+    expect($rota->fresh()->isPublished())->toBeFalse();
+    Notification::assertNothingSent();
+});
+
 it('does nothing when publishing a published rota or unpublishing a draft', function () {
     [$section, $rota, $future] = pfixture();
     put($future, pmember($section, 'Ann'));
@@ -345,69 +357,73 @@ it('deletes the share rows with the rota', function () {
     expect(PublicShare::query()->find($share->id))->toBeNull();
 });
 
-it('counts an announcement change as a pending change', function () {
+it('never counts the announcement as a pending change', function () {
     [$section, $rota, $future] = pfixture();
     put($future, pmember($section, 'Ann'));
     app(RotaPublisher::class)->publish($rota);
+
+    $rota->update(['announcement' => 'Unsent words']);
     expect(app(RotaPublisher::class)->pendingChanges($rota->fresh())->isEmpty())->toBeTrue();
 
-    app(RotaPublisher::class)->setAnnouncement($rota, 'Soundcheck at 9');
-
-    $changes = app(RotaPublisher::class)->pendingChanges($rota->fresh());
-    expect($changes->isEmpty())->toBeFalse()->and($changes->announcementChanged)->toBeTrue();
+    app(RotaPublisher::class)->sendAnnouncement($rota->fresh(), 'Soundcheck at 9');
+    expect(app(RotaPublisher::class)->pendingChanges($rota->fresh())->isEmpty())->toBeTrue();
 });
 
-it('snapshots the announcement and notifies future snapshot users once', function () {
+it('sends the announcement to future snapshot account holders once and saves it', function () {
     [$section, $rota, $future, $past] = pfixture();
     $ann = pmember($section, 'Ann');
     $noEmail = pmember($section, 'Nomail', '');
     $onlyPast = pmember($section, 'Past');
+    $offRota = pmember($section, 'Off');
     put($future, $ann);
     put($future, $noEmail);
     put($past, $onlyPast);
     app(RotaPublisher::class)->publish($rota);
+    Notification::fake();
 
-    app(RotaPublisher::class)->setAnnouncement($rota, "Bring <b>charts</b>\nThanks");
-    app(RotaPublisher::class)->publishChanges($rota->fresh());
+    expect(app(RotaPublisher::class)->announcementRecipients($rota->fresh())->pluck('id')->sort()->values()->all())
+        ->toBe(collect([$ann->id, $noEmail->id])->sort()->values()->all());
 
-    expect($rota->fresh()->published_announcement)->toBe("Bring <b>charts</b>\nThanks");
+    $sent = app(RotaPublisher::class)->sendAnnouncement($rota->fresh(), "  Bring <b>charts</b>\nThanks ");
+
+    expect($sent)->toBe(2)
+        ->and($rota->fresh()->announcement)->toBe("Bring <b>charts</b>\nThanks")
+        ->and($rota->fresh()->published_announcement)->toBe("Bring <b>charts</b>\nThanks");
     Notification::assertSentToTimes($ann, RotaAnnouncementNotification::class, 1);
     Notification::assertNotSentTo($onlyPast, RotaAnnouncementNotification::class);
+    Notification::assertNotSentTo($offRota, RotaAnnouncementNotification::class);
     Notification::assertSentTo($noEmail, RotaAnnouncementNotification::class, fn ($n) => $n->via($noEmail) === ['database']);
     Notification::assertSentTo($ann, RotaAnnouncementNotification::class, fn ($n) => $n->via($ann) === ['mail', 'database']);
 });
 
-it('does not renotify an unchanged announcement and sends none when cleared', function () {
+it('sends nothing for a blank announcement or an unpublished rota', function () {
     [$section, $rota, $future] = pfixture();
     $ann = pmember($section, 'Ann');
     put($future, $ann);
-    app(RotaPublisher::class)->publish($rota);
-    app(RotaPublisher::class)->setAnnouncement($rota, 'Hello');
-    app(RotaPublisher::class)->publishChanges($rota->fresh());
-    Notification::assertSentToTimes($ann, RotaAnnouncementNotification::class, 1);
 
-    app(RotaPublisher::class)->publishChanges($rota->fresh());
-    Notification::assertSentToTimes($ann, RotaAnnouncementNotification::class, 1);
+    expect(app(RotaPublisher::class)->announcementRecipients($rota))->toBeEmpty()
+        ->and(app(RotaPublisher::class)->sendAnnouncement($rota, 'Hello'))->toBe(0);
 
-    app(RotaPublisher::class)->setAnnouncement($rota, '  ');
-    expect($rota->fresh()->announcement)->toBeNull();
-    app(RotaPublisher::class)->publishChanges($rota->fresh());
-    expect($rota->fresh()->published_announcement)->toBeNull();
-    Notification::assertSentToTimes($ann, RotaAnnouncementNotification::class, 1);
+    app(RotaPublisher::class)->publish($rota, notify: false);
+    expect(app(RotaPublisher::class)->sendAnnouncement($rota->fresh(), '   '))->toBe(0);
+
+    Notification::assertNothingSent();
+    expect($rota->fresh()->published_announcement)->toBeNull()->and($rota->fresh()->announcement)->toBeNull();
 });
 
-it('announces on first publish too', function () {
+it('never sends the announcement when publishing', function () {
     [$section, $rota, $future] = pfixture();
     $ann = pmember($section, 'Ann');
     put($future, $ann);
-    app(RotaPublisher::class)->setAnnouncement($rota, 'Welcome');
-    app(RotaPublisher::class)->publish($rota->fresh());
+    $rota->update(['announcement' => 'Welcome']);
 
-    expect($rota->fresh()->published_announcement)->toBe('Welcome');
-    Notification::assertSentToTimes($ann, RotaAnnouncementNotification::class, 1);
-    Notification::assertSentToTimes($ann, RotaPublishedNotification::class, 1);
-    Notification::assertSentTo($ann, RotaAnnouncementNotification::class, fn ($n) => $n->via($ann) === ['database']);
-    Notification::assertSentTo($ann, RotaPublishedNotification::class, fn ($n) => str_contains((string) $n->toMail($ann)->render(), 'Welcome'));
+    app(RotaPublisher::class)->publish($rota->fresh());
+    put($future, pmember($section, 'Bob'));
+    app(RotaPublisher::class)->publishChanges($rota->fresh());
+
+    expect($rota->fresh()->published_announcement)->toBeNull();
+    Notification::assertNotSentTo($ann, RotaAnnouncementNotification::class);
+    Notification::assertSentTo($ann, RotaPublishedNotification::class, fn ($n) => ! str_contains((string) $n->toMail($ann)->render(), 'Welcome'));
 });
 
 it('escapes the announcement in the mail and stores a Filament database notification', function () {
@@ -415,9 +431,8 @@ it('escapes the announcement in the mail and stores a Filament database notifica
     [$section, $rota, $future] = pfixture();
     $ann = pmember($section, 'Ann');
     put($future, $ann);
-    app(RotaPublisher::class)->publish($rota);
-    app(RotaPublisher::class)->setAnnouncement($rota, '<script>x</script>');
-    app(RotaPublisher::class)->publishChanges($rota->fresh());
+    app(RotaPublisher::class)->publish($rota, notify: false);
+    app(RotaPublisher::class)->sendAnnouncement($rota->fresh(), '<script>x</script>');
 
     $row = $ann->notifications()->where('type', RotaAnnouncementNotification::class)->first();
     expect($row)->not->toBeNull()
@@ -433,28 +448,12 @@ it('stores an escaped, line-broken body so links and tags never render in the be
     [$section, $rota, $future] = pfixture();
     $ann = pmember($section, 'Ann');
     put($future, $ann);
-    app(RotaPublisher::class)->publish($rota);
-    app(RotaPublisher::class)->setAnnouncement($rota, "<a href=\"https://x\">x</a>\nline two");
+    app(RotaPublisher::class)->publish($rota, notify: false);
     Notification::swap(new ChannelManager(app()));
-    app(RotaPublisher::class)->publishChanges($rota->fresh());
+    app(RotaPublisher::class)->sendAnnouncement($rota->fresh(), "<a href=\"https://x\">x</a>\nline two");
 
     $body = $ann->notifications()->first()->data['body'];
     expect($body)->not->toContain('<a ')->toContain('&lt;a href')->toContain('<br />');
-});
-
-it('escapes the announcement in the first-publish email and keeps line breaks', function () {
-    [$section, $rota, $future] = pfixture();
-    $ann = pmember($section, 'Ann');
-    put($future, $ann);
-    app(RotaPublisher::class)->setAnnouncement($rota, "<script>x</script>\nline");
-    app(RotaPublisher::class)->publish($rota->fresh());
-
-    Notification::assertSentTo($ann, RotaPublishedNotification::class, function ($n) use ($ann) {
-        $html = (string) $n->toMail($ann)->render();
-        expect($html)->toContain('&lt;script&gt;x&lt;/script&gt;')->toContain('<br')->not->toContain('<script>');
-
-        return true;
-    });
 });
 
 it('leaves no empty announcement block in the first-publish email without an announcement', function () {
@@ -515,7 +514,7 @@ it('keeps past snapshot rows when changes are published after a role is removed'
         ->and($rota->publishedAssignments()->whereDate('date', '2026-02-15')->count())->toBe(0);
 });
 
-it('sends a person affected by both assignment and announcement changes one email carrying the announcement', function () {
+it('tells changed people about their dates only, never the announcement', function () {
     [$section, $rota, $future] = pfixture();
     $ann = pmember($section, 'Ann');
     $bob = pmember($section, 'Bob');
@@ -528,21 +527,13 @@ it('sends a person affected by both assignment and announcement changes one emai
 
     RotaAssignment::query()->where('person_id', $bob->person_id)->delete();
     put($future, $cat);
-    $publisher->setAnnouncement($rota, "Bring <b>charts</b>\nThanks");
+    $rota->update(['announcement' => 'Bring charts']);
     $publisher->publishChanges($rota->fresh());
 
     Notification::assertSentToTimes($bob, RotaChangedNotification::class, 1);
-    Notification::assertSentToTimes($cat, RotaChangedNotification::class, 1);
-    Notification::assertSentTo($cat, RotaChangedNotification::class, function ($n) use ($cat) {
-        $html = (string) $n->toMail($cat)->render();
-        expect($html)->toContain('Bring &lt;b&gt;charts&lt;/b&gt;')->toContain('<br')->not->toContain('<b>charts');
-
-        return true;
-    });
-    Notification::assertSentTo($ann, RotaAnnouncementNotification::class, fn ($n) => $n->via($ann) === ['mail', 'database']);
-    Notification::assertSentTo($cat, RotaAnnouncementNotification::class, fn ($n) => $n->via($cat) === ['database']);
-    Notification::assertNotSentTo($bob, RotaAnnouncementNotification::class);
+    Notification::assertSentTo($cat, RotaChangedNotification::class, fn ($n) => ! str_contains((string) $n->toMail($cat)->render(), 'Bring charts'));
     Notification::assertNotSentTo($ann, RotaChangedNotification::class);
+    Notification::assertNotSentTo([$ann, $bob, $cat], RotaAnnouncementNotification::class);
 });
 
 it('escapes the rota name in the bell title', function () {
