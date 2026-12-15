@@ -452,10 +452,21 @@ class RotaPage extends Page
                     ->visible(fn (): bool => $this->canManageRotas())
                     ->authorize(fn (): bool => $this->canManageRotas())
                     ->requiresConfirmation()
-                    ->modalDescription('This permanently deletes the rota, its dates and its share links.')
+                    ->modalDescription('This permanently deletes the rota, its dates and its share links. Nobody will be emailed or notified.')
                     ->action(function (): void {
-                        $rota = $this->guard();
-                        app(RotaPublisher::class)->delete($rota);
+                        app(RotaPublisher::class)->delete($this->guard(), false);
+                        $this->redirect($this->backUrl());
+                    }),
+                Action::make('deleteAndNotify')
+                    ->label('Delete and notify')
+                    ->icon('heroicon-o-trash')
+                    ->color('danger')
+                    ->visible(fn (): bool => $this->canManageRotas() && $this->rota()->isPublished())
+                    ->authorize(fn (): bool => $this->canManageRotas())
+                    ->requiresConfirmation()
+                    ->modalDescription('This permanently deletes the rota, its dates and its share links. Everyone with an account who is on the published rota is emailed and notified that it has been withdrawn.')
+                    ->action(function (): void {
+                        app(RotaPublisher::class)->delete($this->guard(), true);
                         $this->redirect($this->backUrl());
                     }),
             ])->icon('heroicon-m-ellipsis-vertical')->label('More')->iconButton()->visible(fn (): bool => $this->canManageRotas()),

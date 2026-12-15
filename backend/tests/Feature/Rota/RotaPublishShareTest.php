@@ -94,7 +94,9 @@ it('unpublishes and deletes with withdrawn emails', function () {
     $this->get(PS_HOST.'/share/'.$share->token)->assertNotFound();
 
     app(RotaPublisher::class)->publish($this->rota->fresh());
-    psPage()->callAction('delete')->assertRedirect();
+    Notification::fake();
+    psPage()->callAction('deleteAndNotify')->assertRedirect();
+    Notification::assertSentTo($this->player, RotaWithdrawnNotification::class);
     expect(Rota::query()->whereKey($this->rota->id)->exists())->toBeFalse();
     $this->get(PS_HOST.'/share/'.$share->token)->assertNotFound();
 });
@@ -127,12 +129,31 @@ it('renames the tab and moves delete into the header menu with confirmation', fu
     expect(Rota::query()->whereKey($this->rota->id)->exists())->toBeFalse();
 });
 
+it('deletes silently by default, even when published', function () {
+    psAssign($this->rota, $this->role, $this->player, $this->future);
+    app(RotaPublisher::class)->publish($this->rota);
+    Notification::fake();
+
+    psPage()->callAction('delete')->assertRedirect();
+
+    Notification::assertNothingSent();
+    expect(Rota::query()->whereKey($this->rota->id)->exists())->toBeFalse();
+});
+
+it('hides delete and notify on a draft rota', function () {
+    psPage()->assertActionVisible('delete')->assertActionHidden('deleteAndNotify');
+    app(RotaPublisher::class)->publish($this->rota);
+    psPage()->assertActionVisible('deleteAndNotify');
+});
+
 it('gives a non-manager no delete', function () {
     app(RotaPublisher::class)->publish($this->rota);
     $component = Livewire::actingAs($this->player)
         ->test(RotaPage::class, ['slug' => $this->section->slug, 'rota' => (string) $this->rota->id]);
     $component->assertActionHidden('delete');
+    $component->assertActionHidden('deleteAndNotify');
     $component->call('mountAction', 'delete')->call('callMountedAction');
+    $component->call('mountAction', 'deleteAndNotify')->call('callMountedAction');
     expect(Rota::query()->whereKey($this->rota->id)->exists())->toBeTrue();
 });
 

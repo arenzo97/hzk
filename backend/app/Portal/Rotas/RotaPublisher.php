@@ -179,9 +179,10 @@ class RotaPublisher
         $rota->update(['status' => RotaStatus::Draft]);
     }
 
-    public function delete(Rota $rota): void
+    /** $notify false deletes silently: nobody on the rota is emailed. */
+    public function delete(Rota $rota, bool $notify = true): void
     {
-        if ($rota->isPublished()) {
+        if ($notify && $rota->isPublished()) {
             $this->withdraw($rota);
         }
 

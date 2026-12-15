@@ -221,6 +221,19 @@ it('emails withdrawn on unpublish and delete for future snapshot users only', fu
     expect(Rota::query()->find($rota->id))->toBeNull();
 });
 
+it('deletes a published rota silently when notify is false', function () {
+    [$section, $rota, $future] = pfixture();
+    put($future, pmember($section, 'Ann'));
+    $publisher = app(RotaPublisher::class);
+    $publisher->publish($rota);
+    Notification::fake();
+
+    $publisher->delete($rota->fresh(), false);
+
+    Notification::assertNothingSent();
+    expect(Rota::query()->find($rota->id))->toBeNull();
+});
+
 it('sends nothing when deleting a draft', function () {
     [$section, $rota, $future] = pfixture();
     put($future, pmember($section, 'Ann'));

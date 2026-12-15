@@ -167,7 +167,7 @@ it('shows ViewAll holders the steps read-only', function () {
     $page->call('selectTab', 'publish')->assertSet('tab', 'publish')
         ->assertDontSee('Send announcement')->assertDontSee('Create share link')
         ->assertActionHidden('publish')->assertActionHidden('publishChanges')->assertActionHidden('unpublish')
-        ->assertActionHidden('settings')->assertActionHidden('delete');
+        ->assertActionHidden('settings')->assertActionHidden('delete')->assertActionHidden('deleteAndNotify');
 });
 
 it('appends the current step to the breadcrumb for managers', function () {
