@@ -58,7 +58,7 @@ it('has no Rotas tab but keeps the Rotas header button', function () {
     Rota::factory()->for($this->section, 'section')->published()->create(['name' => 'Band rota']);
 
     $page = tabsFor($admin, $this->section);
-    expect(array_keys($page->instance()->tabs()))->toBe(['calendar', 'calendar-settings']);
+    expect(array_keys($page->instance()->tabs()))->toBe(['calendar']);
     $page->assertSet('tab', 'calendar')->assertActionVisible('rotas');
 
     tabsFor($this->member, $this->section, ['tab' => 'rotas'])->assertSet('tab', 'calendar')->assertActionVisible('rotas');

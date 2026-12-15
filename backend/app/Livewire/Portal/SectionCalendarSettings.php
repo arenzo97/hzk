@@ -15,7 +15,7 @@ use InvalidArgumentException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
-/** A section's Calendar settings tab: its modules, their order, names and sharing. Portal Admins only. */
+/** A section's Calendar settings (a side panel off the calendar's ⋯ menu): its modules, their order, names and sharing. Portal Admins only. */
 class SectionCalendarSettings extends Component
 {
     #[Locked]

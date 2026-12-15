@@ -43,10 +43,15 @@ class SectionPage extends Page
     #[Url(as: 'entry')]
     public ?string $openEntry = null;
 
+    /** Old ?tab=calendar-settings links land on the calendar with its settings panel open (managers only). */
+    #[Locked]
+    public bool $openSettings = false;
+
     public function mount(string $slug): void
     {
         $this->sectionSlug = $slug;
         $this->section();
+        $this->openSettings = $this->tab === 'calendar-settings' && $this->canManageCalendarModules();
         $this->resetInvalidTab();
     }
 
@@ -60,10 +65,6 @@ class SectionPage extends Page
         }
 
         $tabs['calendar'] = 'Calendar';
-
-        if ($this->canManageCalendarModules()) {
-            $tabs['calendar-settings'] = 'Calendar settings';
-        }
 
         return $tabs;
     }

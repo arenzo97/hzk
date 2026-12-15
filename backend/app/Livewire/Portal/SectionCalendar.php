@@ -85,11 +85,16 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
     /** @var array<string, mixed>|null */
     public ?array $textData = [];
 
+    /** The Calendar settings side panel (managers only). */
+    #[Locked]
+    public bool $settingsOpen = false;
+
     /** $entry is a deep link (portal home's Coming up): opened when the viewer may see it from here, else ignored. */
-    public function mount(string $sectionSlug, ?int $entry = null): void
+    public function mount(string $sectionSlug, ?int $entry = null, bool $settings = false): void
     {
         $this->sectionSlug = $sectionSlug;
         $this->section();
+        $this->settingsOpen = $settings && $this->canManageSettings();
 
         $today = PortalTime::today();
         $this->year = $today->year;
@@ -107,6 +112,22 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
     public function section(): PortalSection
     {
         return app(SectionDirectory::class)->findForUser($this->user(), $this->sectionSlug);
+    }
+
+    public function canManageSettings(): bool
+    {
+        return app(CalendarModules::class)->canManage($this->user(), $this->section());
+    }
+
+    public function openSettings(): void
+    {
+        abort_unless($this->canManageSettings(), 403);
+        $this->settingsOpen = true;
+    }
+
+    public function closeSettings(): void
+    {
+        $this->settingsOpen = false;
     }
 
     private function user(): User

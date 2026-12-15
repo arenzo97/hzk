@@ -694,3 +694,8 @@
 .portal-chart__fill { display: block; height: 100%; border-radius: 999px; background: var(--primary-500, #3b82f6); }
 .portal-chart__value { display: inline-flex; align-items: center; gap: 0.25rem; font-variant-numeric: tabular-nums; min-width: 2rem; justify-content: flex-end; }
 .portal-chart__row.is-zero { opacity: 0.55; }
+
+.portal-cal-drawer { position: fixed; inset: 0; z-index: 35; background: rgb(0 0 0 / 0.5); display: flex; justify-content: flex-end; }
+.portal-cal-drawer__panel { width: min(100%, 36rem); height: 100%; overflow-y: auto; background: var(--portal-surface, #fff); padding: 1rem; }
+.dark .portal-cal-drawer__panel { background: rgb(var(--gray-900)); }
+.portal-cal-drawer__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; }

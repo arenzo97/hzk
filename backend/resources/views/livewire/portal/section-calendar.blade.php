@@ -11,6 +11,16 @@
             @if ($this->newEntryAction->isVisible())
                 {{ $this->newEntryAction }}
             @endif
+            @if ($this->canManageSettings())
+                <x-filament::dropdown placement="bottom-end">
+                    <x-slot name="trigger">
+                        <x-filament::icon-button icon="heroicon-m-ellipsis-vertical" color="gray" label="More calendar options" />
+                    </x-slot>
+                    <x-filament::dropdown.list>
+                        <x-filament::dropdown.list.item icon="heroicon-o-cog-6-tooth" wire:click="openSettings">Calendar settings</x-filament::dropdown.list.item>
+                    </x-filament::dropdown.list>
+                </x-filament::dropdown>
+            @endif
         </div>
     </div>
 
@@ -119,6 +129,22 @@
             x-on:keydown.escape.window="dismissUnlessBusy()" x-on:click.self="dismissUnlessBusy()" x-trap.noscroll="true">
             <div class="portal-build__panel portal-cal__panel">
                 @include('filament.portal.partials.calendar-entry', ['entry' => $popup['entry'], 'blocks' => $popup['blocks']])
+            </div>
+        </div>
+        @endteleport
+    @endif
+
+    @if ($settingsOpen)
+        @teleport('body')
+        <div class="portal-cal-drawer" role="dialog" aria-modal="true" aria-label="Calendar settings"
+            x-data="{ busy() { return document.querySelector('.fi-modal-open') !== null; } }"
+            x-on:keydown.escape.window="if (! busy()) $wire.closeSettings()" x-on:click.self="$wire.closeSettings()" x-trap.noscroll="true">
+            <div class="portal-cal-drawer__panel">
+                <div class="portal-cal-drawer__head">
+                    <strong>Calendar settings</strong>
+                    <x-filament::icon-button icon="heroicon-m-x-mark" color="gray" label="Close" wire:click="closeSettings" />
+                </div>
+                @livewire(\App\Livewire\Portal\SectionCalendarSettings::class, ['sectionSlug' => $sectionSlug], key('calendar-settings-'.$sectionSlug))
             </div>
         </div>
         @endteleport

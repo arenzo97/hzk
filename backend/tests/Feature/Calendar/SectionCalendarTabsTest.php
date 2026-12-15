@@ -73,18 +73,51 @@ it('the section shows Calendar instead of Rotas', function () {
     $page->assertSet('tab', 'calendar')->assertSeeLivewire(SectionCalendar::class);
 });
 
-it('Calendar settings is only for Portal Admins', function () {
+it('has no Calendar settings tab; the old url falls back to the calendar and opens the panel for managers', function () {
     $admin = person($this->music, PortalRole::Admin);
     $member = person($this->music);
 
     $page = Livewire::actingAs($admin)->test(SectionPage::class, ['slug' => $this->music->slug]);
-    expect(array_keys($page->instance()->tabs()))->toBe(['calendar', 'calendar-settings']);
-    $page->call('selectTab', 'calendar-settings')->assertSeeLivewire(SectionCalendarSettings::class);
+    expect($page->instance()->tabs())->toBe(['calendar' => 'Calendar']);
+    $page->call('selectTab', 'calendar-settings')->assertSet('tab', 'calendar');
 
-    Livewire::actingAs($member)->test(SectionPage::class, ['slug' => $this->music->slug])
-        ->call('selectTab', 'calendar-settings')->assertSet('tab', 'calendar');
+    Livewire::actingAs($admin)->withQueryParams(['tab' => 'calendar-settings'])->test(SectionPage::class, ['slug' => $this->music->slug])
+        ->assertSet('tab', 'calendar')->assertSeeLivewire(SectionCalendarSettings::class);
+
+    Livewire::actingAs($member)->withQueryParams(['tab' => 'calendar-settings'])->test(SectionPage::class, ['slug' => $this->music->slug])
+        ->assertSet('tab', 'calendar')->assertDontSeeLivewire(SectionCalendarSettings::class);
 
     settings($member, $this->music)->assertForbidden();
+});
+
+it('the toolbar has a more-options menu with Calendar settings, for managers only', function () {
+    $admin = person($this->music, PortalRole::Admin);
+    $member = person($this->music);
+    $allMembers = User::factory()->create();
+    Permission::findOrCreate('ManageAllMembers:PortalSection');
+    $allMembers->givePermissionTo('ManageAllMembers:PortalSection');
+    Permission::findOrCreate('ViewAll:PortalSection');
+    $allMembers->givePermissionTo('ViewAll:PortalSection');
+
+    foreach ([$admin, $allMembers] as $manager) {
+        calendar($manager, $this->music)
+            ->assertSeeHtml('aria-label="More calendar options"')
+            ->assertSee('Calendar settings')
+            ->assertDontSeeLivewire(SectionCalendarSettings::class)
+            ->call('openSettings')
+            ->assertSet('settingsOpen', true)
+            ->assertSeeLivewire(SectionCalendarSettings::class)
+            ->assertSee('Calendar modules')
+            ->call('closeSettings')
+            ->assertSet('settingsOpen', false)
+            ->assertDontSeeLivewire(SectionCalendarSettings::class);
+    }
+
+    calendar($member, $this->music)
+        ->assertDontSeeHtml('More calendar options')
+        ->assertDontSee('Calendar settings')
+        ->call('openSettings')
+        ->assertForbidden();
 });
 
 it('the agenda lists upcoming entries with time, venue and their content', function () {
