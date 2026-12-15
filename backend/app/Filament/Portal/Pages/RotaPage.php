@@ -238,6 +238,42 @@ class RotaPage extends Page
             });
     }
 
+    /** Turns the trust-based public rota link on; managers only. */
+    public function turnOnPublicLinkAction(): Action
+    {
+        return Action::make('turnOnPublicLink')
+            ->label('Turn on public link')
+            ->icon('heroicon-o-globe-alt')
+            ->visible(fn (): bool => $this->canManageRotas() && $this->publicRotaUrl() === null)
+            ->authorize(fn (): bool => $this->canManageRotas())
+            ->action(function (): void {
+                app(PublicShares::class)->create($this->guard(), auth()->user(), PublicShares::PUBLIC_ROTA);
+                Notification::make()->title('Public link turned on')->success()->send();
+            });
+    }
+
+    /** Revokes the public rota link; managers only. */
+    public function turnOffPublicLinkAction(): Action
+    {
+        return Action::make('turnOffPublicLink')
+            ->label('Turn off')
+            ->icon('heroicon-o-no-symbol')
+            ->color('danger')
+            ->outlined()
+            ->size('sm')
+            ->visible(fn (): bool => $this->canManageRotas() && $this->publicRotaUrl() !== null)
+            ->authorize(fn (): bool => $this->canManageRotas())
+            ->requiresConfirmation()
+            ->modalDescription('The public link stops working. Turning it on again creates a new link.')
+            ->action(function (): void {
+                $share = app(PublicShares::class)->activeFor($this->guard(), PublicShares::PUBLIC_ROTA);
+                if ($share) {
+                    app(PublicShares::class)->revoke($share);
+                }
+                Notification::make()->title('Public link turned off')->success()->send();
+            });
+    }
+
     public function announcementRecipientCount(): int
     {
         return $this->canManageRotas() ? app(RotaPublisher::class)->announcementRecipients($this->rota())->count() : 0;
@@ -412,38 +448,6 @@ class RotaPage extends Page
                     ->action(function (array $data): void {
                         $this->guard()->update(['availability_mode' => AvailabilityMode::from($data['availability_mode'])]);
                         Notification::make()->title('Settings saved')->success()->send();
-                    }),
-                Action::make('makePublic')
-                    ->label('Make public')
-                    ->icon('heroicon-o-globe-alt')
-                    ->visible(fn (): bool => $this->canManageRotas() && $this->publicRotaUrl() === null)
-                    ->authorize(fn (): bool => $this->canManageRotas())
-                    ->requiresConfirmation()
-                    ->modalDescription('Anyone with the link can pick a name from the people without an account, give availability for them and see the published rota. Nothing is verified. Share the link with them yourself.')
-                    ->action(function (): void {
-                        app(PublicShares::class)->create($this->guard(), auth()->user(), PublicShares::PUBLIC_ROTA);
-                        Notification::make()->title('Public link turned on')->success()->send();
-                    }),
-                Action::make('copyPublicLink')
-                    ->label('Copy public link')
-                    ->icon('heroicon-o-clipboard')
-                    ->visible(fn (): bool => $this->publicRotaUrl() !== null)
-                    ->authorize(fn (): bool => $this->canManageRotas())
-                    ->alpineClickHandler(fn (): string => 'window.navigator.clipboard.writeText('.Js::from((string) $this->publicRotaUrl()).'); $tooltip(\'Copied\', { timeout: 1500 })'),
-                Action::make('turnOffPublic')
-                    ->label('Turn off public link')
-                    ->icon('heroicon-o-no-symbol')
-                    ->color('danger')
-                    ->visible(fn (): bool => $this->publicRotaUrl() !== null)
-                    ->authorize(fn (): bool => $this->canManageRotas())
-                    ->requiresConfirmation()
-                    ->modalDescription('The public link stops working. Turning it on again makes a new link.')
-                    ->action(function (): void {
-                        $share = app(PublicShares::class)->activeFor($this->guard(), PublicShares::PUBLIC_ROTA);
-                        if ($share) {
-                            app(PublicShares::class)->revoke($share);
-                        }
-                        Notification::make()->title('Public link turned off')->success()->send();
                     }),
                 Action::make('delete')
                     ->label('Delete')

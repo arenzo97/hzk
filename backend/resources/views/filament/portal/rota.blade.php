@@ -117,6 +117,30 @@
         @livewire(\App\Livewire\Portal\RotaBuildGrid::class, ['rotaId' => $rota->getKey()], key('build-'.$rota->getKey()))
     @else
         @if ($manager)
+            @php($publicUrl = $this->publicRotaUrl())
+            <x-filament::section heading="Share with people without an account" compact>
+                <ol class="portal-share-steps">
+                    <li>Turn on the public link.</li>
+                    <li>Copy it and post it in your team's group chat.</li>
+                    <li>They open it, pick their name and give availability, and see the rota once it's published.</li>
+                </ol>
+                @if ($publicUrl)
+                    <div x-data="{ copied: false }" class="portal-share-link">
+                        <input type="text" readonly value="{{ $publicUrl }}" x-ref="url" aria-label="Public link" onfocus="this.select()">
+                        <button type="button" class="portal-rota-tabs__tab" x-on:click="
+                            if (navigator.clipboard && window.isSecureContext) {
+                                navigator.clipboard.writeText($refs.url.value).then(() => { copied = true; setTimeout(() => copied = false, 2000) })
+                            } else { $refs.url.focus(); $refs.url.select() }
+                        ">
+                            <span x-show="!copied">Copy link</span><span x-show="copied" x-cloak>Copied</span>
+                        </button>
+                        {{ $this->turnOffPublicLinkAction }}
+                    </div>
+                @else
+                    {{ $this->turnOnPublicLinkAction }}
+                @endif
+                <p class="portal-announcement-hint">Anyone with the link can answer for anyone on the list, so only share it with your team.</p>
+            </x-filament::section>
             <x-filament::section heading="Answers">
                 @livewire(\App\Livewire\Portal\RotaAvailabilityTable::class, ['rotaId' => $rota->getKey()], key('table-'.$rota->getKey()))
             </x-filament::section>
