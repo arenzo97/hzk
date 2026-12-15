@@ -27,6 +27,8 @@ Editors manage everything in a **Filament** admin panel; visitors get a fast **A
 - [API](#api)
 - [Deployment](#deployment)
 - [Roadmap](#roadmap)
+- [Contributing](#contributing)
+- [Licence](#licence)
 
 ---
 
@@ -296,3 +298,13 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 - [x] Admin email through Microsoft 365
 - [ ] Single sign-on with Google
 - [ ] Integrations with external tools (events, donations), so it can be an organisation's central platform
+
+---
+
+## Contributing
+
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) to get set up and open a pull request.
+
+## Licence
+
+Project Hezekiah is open source under the [MIT License](LICENSE).
