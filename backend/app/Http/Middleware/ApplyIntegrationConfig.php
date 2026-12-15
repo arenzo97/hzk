@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Integrations\IntegrationRegistry;
 use App\Models\Integration;
 use Closure;
+use Filament\Facades\Filament;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -32,7 +33,7 @@ class ApplyIntegrationConfig
 
             config(["services.$key" => $provider->socialiteConfig(
                 $integration,
-                route('socialite.filament.admin.oauth.callback', ['provider' => $key]),
+                route('socialite.filament.'.(Filament::getCurrentPanel()?->getId() ?? 'admin').'.oauth.callback', ['provider' => $key]),
             )]);
         }
 

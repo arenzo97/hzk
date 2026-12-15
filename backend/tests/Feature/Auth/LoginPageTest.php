@@ -11,6 +11,7 @@ use App\Models\User;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
 
 const PASSWORD_INPUT = 'type="password"';
 
@@ -73,7 +74,7 @@ it('logs in with a password from the password page', function () {
     $user = User::factory()->create([
         'email' => 'admin@example.org',
         'password' => Hash::make('correct-horse'),
-    ]);
+    ])->assignRole(Role::create(['name' => 'editor']));
 
     Livewire::test(PasswordLogin::class)
         ->fillForm(['email' => 'admin@example.org', 'password' => 'wrong'])

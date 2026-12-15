@@ -8,6 +8,9 @@ x-laravel: &laravel
   environment:
     # LOCAL_SCHEME=https with the templates-https nginx variant, see README "Local HTTPS".
     APP_URL: ${LOCAL_SCHEME:-http}://admin.${APP_DOMAIN:-hzk.test}
+    PORTAL_URL: ${LOCAL_SCHEME:-http}://${PORTAL_HOST_PREFIX:-portal}.${APP_DOMAIN:-hzk.test}
+    SITE_URL: ${LOCAL_SCHEME:-http}://${APP_DOMAIN:-hzk.test}
+    PORTAL_TIMEZONE: ${PORTAL_TIMEZONE:-}
     ASSETS_PUBLIC_URL: ${LOCAL_SCHEME:-http}://${APP_DOMAIN:-hzk.test}/documents
     DB_HOST: db
     DB_PORT: 5432
@@ -74,7 +77,8 @@ services:
       - "443:443"
     environment:
       APP_DOMAIN: ${APP_DOMAIN:-hzk.test}
-      NGINX_ENVSUBST_FILTER: ^APP_DOMAIN$$
+      PORTAL_HOST_PREFIX: ${PORTAL_HOST_PREFIX:-portal}
+      NGINX_ENVSUBST_FILTER: ^(APP_DOMAIN|PORTAL_HOST_PREFIX)$$
     volumes:
       - ./backend:/var/www/html
       # templates (http, default) or templates-https (needs scripts/setup-local-https.sh).

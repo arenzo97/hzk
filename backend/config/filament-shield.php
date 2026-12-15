@@ -1,7 +1,9 @@
 <?php
 
 declare(strict_types=1);
+use App\Filament\Resources\CalendarEntries\CalendarEntryResource;
 use App\Filament\Resources\PageResource;
+use App\Filament\Resources\PortalSections\PortalSectionResource;
 use App\Filament\Resources\Users\UserResource;
 use BezhanSalleh\FilamentShield\Resources\Roles\RoleResource;
 use Filament\Pages\Dashboard;
@@ -185,6 +187,15 @@ return [
             // Merged with the default methods: adds "ManageSettings:User" for the User settings tab.
             UserResource::class => [
                 'manageSettings',
+            ],
+            // Merged with the default methods: adds "ViewAll:PortalSection" (see every section) and "ManageAllMembers:PortalSection" (manage members of every section).
+            PortalSectionResource::class => [
+                'viewAll',
+                'manageAllMembers',
+            ],
+            // Adds "Manage:CalendarEntry" (change central calendar entries and holidays). 
+            CalendarEntryResource::class => [
+                'manage',
             ],
         ],
         'exclude' => [

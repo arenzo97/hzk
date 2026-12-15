@@ -4,6 +4,7 @@ namespace Tests\Feature\Integrations\ProfileLinkingTest;
 
 use App\Filament\Pages\Auth\EditProfile;
 use App\Models\Integration;
+use App\Models\PortalSection;
 use App\Models\SocialiteUser;
 use App\Models\User;
 use Filament\Actions\Testing\TestAction;
@@ -14,6 +15,16 @@ use Illuminate\Testing\TestResponse;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as OAuthUser;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
+use Tests\Support\Members;
+
+/**
+ * @param  array<string, mixed>  $attributes
+ */
+function roledUser(array $attributes = []): User
+{
+    return User::factory()->create($attributes)->assignRole(Role::findOrCreate('editor'));
+}
 
 const TENANT = '11111111-1111-1111-1111-111111111111';
 
@@ -62,7 +73,7 @@ function profileAction(string $name): TestAction
 }
 
 it('saves the first and last name on the profile', function () {
-    $user = User::factory()->create(['first_name' => 'Old', 'last_name' => 'Name']);
+    $user = roledUser(['first_name' => 'Old', 'last_name' => 'Name']);
     $this->actingAs($user);
 
     Livewire::test(EditProfile::class)
@@ -76,7 +87,7 @@ it('saves the first and last name on the profile', function () {
 });
 
 it('lets an sso-only user set a password without a current one and stay logged in', function () {
-    $user = User::factory()->create(['password' => null]);
+    $user = roledUser(['password' => null]);
     $this->actingAs($user);
 
     Livewire::test(EditProfile::class)
@@ -95,7 +106,7 @@ it('lets an sso-only user set a password without a current one and stay logged i
 });
 
 it('links the current user on callback even if the email differs', function () {
-    $user = User::factory()->create(['email' => 'someone@elsewhere.test']);
+    $user = roledUser(['email' => 'someone@elsewhere.test']);
     fakeMicrosoftUser();
 
     $this->actingAs($user);
@@ -110,9 +121,9 @@ it('links the current user on callback even if the email differs', function () {
 });
 
 it('refuses on callback an account linked to another user', function () {
-    $other = User::factory()->create();
+    $other = roledUser();
     $otherLink = linkFor($other);
-    $user = User::factory()->create();
+    $user = roledUser();
     fakeMicrosoftUser();
 
     $this->actingAs($user);
@@ -125,7 +136,7 @@ it('refuses on callback an account linked to another user', function () {
 });
 
 it('refuses on callback a wrong tenant', function () {
-    $user = User::factory()->create();
+    $user = roledUser();
     fakeMicrosoftUser(['tid' => '99999999-9999-9999-9999-999999999999']);
 
     $this->actingAs($user);
@@ -137,7 +148,7 @@ it('refuses on callback a wrong tenant', function () {
 });
 
 it('does not duplicate the link on callback for the user\'s own account', function () {
-    $user = User::factory()->create();
+    $user = roledUser();
     linkFor($user);
     fakeMicrosoftUser();
 
@@ -150,13 +161,13 @@ it('does not duplicate the link on callback for the user\'s own account', functi
 
 it('redirects a signed-in user to the provider to link', function () {
     fakeMicrosoftUser();
-    $this->actingAs(User::factory()->create());
+    $this->actingAs(roledUser());
 
     $this->get('/integrations/microsoft/link')->assertRedirect('https://socialite.fake/microsoft/authorize');
 });
 
 it('returns to the profile when the callback fails', function (string $query) {
-    $user = User::factory()->create();
+    $user = roledUser();
     $this->actingAs($user);
 
     $this->get('/integrations/microsoft/link/callback?'.$query)
@@ -174,7 +185,7 @@ it('404s the link routes when disabled', function () {
     fakeMicrosoftUser();
     Integration::for('microsoft')->fill(['enabled' => false])->save();
 
-    $this->actingAs(User::factory()->create());
+    $this->actingAs(roledUser());
 
     $this->get('/integrations/microsoft/link')->assertNotFound();
     linkCallback()->assertNotFound();
@@ -192,7 +203,7 @@ it('requires login for the link routes', function () {
 });
 
 it('hides unlink for a user without a password', function () {
-    $user = User::factory()->create(['password' => null]);
+    $user = roledUser(['password' => null]);
     linkFor($user);
     $this->actingAs($user);
 
@@ -205,9 +216,9 @@ it('hides unlink for a user without a password', function () {
 });
 
 it('removes only the user\'s own link on unlink', function () {
-    $user = User::factory()->create();
+    $user = roledUser();
     linkFor($user);
-    $other = User::factory()->create();
+    $other = roledUser();
     linkFor($other, 'oid-other');
     $this->actingAs($user);
 
@@ -218,4 +229,22 @@ it('removes only the user\'s own link on unlink', function () {
 
     expect($user->socialiteUsers()->count())->toBe(0)
         ->and($other->socialiteUsers()->count())->toBe(1);
+});
+
+describe('portal profile', function () {
+    it('renders for a member without the link action, while admin shows it', function () {
+        $member = User::factory()->create();
+        Members::add(PortalSection::factory()->create(), $member);
+
+        Filament::setCurrentPanel('portal');
+        Livewire::actingAs($member)->test(EditProfile::class)
+            ->assertOk()
+            ->assertDontSee('Linked accounts')
+            ->assertDontSee('Microsoft');
+
+        $this->actingAs($member)->get('http://portal.hzk.test/profile')->assertOk();
+
+        Filament::setCurrentPanel('admin');
+        Livewire::actingAs(roledUser())->test(EditProfile::class)->assertSee('Microsoft');
+    });
 });

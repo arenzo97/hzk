@@ -117,7 +117,7 @@ it('hides the expiry badge when expiry is far off', function () {
 
 it('still routes link requests to the link controller', function () {
     setUpMicrosoft();
-    $this->actingAs(User::factory()->create());
+    $this->actingAs(User::factory()->create()->assignRole(Role::create(['name' => 'editor'])));
 
     $this->get('/integrations/microsoft/link')->assertStatus(302);
 });

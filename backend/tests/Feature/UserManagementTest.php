@@ -173,6 +173,7 @@ it('neither logs the typed password nor keeps it on the page', function () {
             'last_name' => 'Smith',
             'email' => 'sam@example.com',
             'password' => 'Typed-Pass-1',
+            'roles' => [$this->editorRole->getKey()],
         ])
         ->call('create')
         ->assertHasNoFormErrors();
@@ -215,7 +216,7 @@ it('skips super admins when a user manager bulk deletes', function () {
 });
 
 it('keeps the password when a user is saved with a blank one', function () {
-    $someone = User::factory()->create(['password' => 'original-pass']);
+    $someone = User::factory()->create(['password' => 'original-pass'])->assignRole($this->editorRole);
     $hash = $someone->fresh()->password;
     $this->actingAs(userManager());
 
@@ -230,7 +231,7 @@ it('keeps the password when a user is saved with a blank one', function () {
 });
 
 it('saves an sso-only user who has no password', function () {
-    $someone = User::factory()->create(['password' => null]);
+    $someone = User::factory()->create(['password' => null])->assignRole($this->editorRole);
     $this->actingAs(userManager());
 
     Livewire::test(EditUser::class, ['record' => $someone->getRouteKey()])

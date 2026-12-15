@@ -9,6 +9,9 @@ x-laravel-prod-env: &laravel-prod-env
   APP_ENV: production
   APP_DEBUG: "false"
   APP_URL: https://admin.${APP_DOMAIN:?set APP_DOMAIN}
+  PORTAL_URL: https://${PORTAL_HOST_PREFIX:-portal}.${APP_DOMAIN:?set APP_DOMAIN}
+  SITE_URL: https://www.${APP_DOMAIN:?set APP_DOMAIN}
+  PORTAL_TIMEZONE: ${PORTAL_TIMEZONE:-}
   ASSETS_PUBLIC_URL: https://www.${APP_DOMAIN:?set APP_DOMAIN}/documents
   DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
 
