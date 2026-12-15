@@ -5,6 +5,7 @@
     @php($wizard = $this->isWizard())
     @php($steps = $this->steps())
 
+    <div class="portal-rota-page">
     <div>
         <x-filament::link :href="$this->backUrl()" icon="heroicon-o-arrow-left">
             Back to {{ $this->section()->name }} rotas
@@ -166,4 +167,5 @@
             @endif
         </div>
     @endif
+    </div>
 </x-filament-panels::page>
