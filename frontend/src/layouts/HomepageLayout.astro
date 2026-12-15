@@ -11,7 +11,7 @@ interface Props {
 const { title, description, banner } = Astro.props;
 ---
 
-<BaseLayout title={title} description={description}>
+<BaseLayout title={title} description={description} image={banner?.url}>
   <section class:list={['relative isolate overflow-hidden text-white', banner ? 'bg-accent' : 'bg-hero']}>
     {banner ? (
       <>

@@ -14,7 +14,7 @@ const title = entry?.title || 'Page Not Found';
 const description = entry?.excerpt || (entry?.content ? excerpt(entry.content) : null);
 const published = formatDate(entry?.published_at);
 ---
-<BasicPageLayout title={title} description={description}>
+<BasicPageLayout title={title} description={description} image={entry?.image} type="article">
   {entry && (published || entry.author) && (
     <p slot="header" class="flex flex-wrap items-center justify-center gap-x-2 text-sm font-medium">
       {published && <time datetime={entry.published_at!}>{published}</time>}

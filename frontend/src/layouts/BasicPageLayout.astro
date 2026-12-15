@@ -10,12 +10,14 @@ interface Props {
   pageId?: number;
   /** Page's own banner, overriding the site banner. */
   banner?: Asset | null;
+  image?: string | null;
+  type?: 'website' | 'article';
 }
 
-const { title, description, banner } = Astro.props;
+const { title, description, banner, image, type } = Astro.props;
 ---
 
-<BaseLayout title={title} description={description}>
+<BaseLayout title={title} description={description} image={image ?? banner?.url} type={type}>
   {Astro.slots.has('header') ? (
     <PageHeader title={title} banner={banner}><slot name="header" /></PageHeader>
   ) : (
