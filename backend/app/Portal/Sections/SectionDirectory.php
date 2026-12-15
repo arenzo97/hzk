@@ -57,6 +57,12 @@ class SectionDirectory
         return $section->is_active && $user->portalRoleIn($section) === PortalRole::Admin;
     }
 
+    /** ViewAll:PortalSection: read every section's rotas without managing them. */
+    public function canViewAll(User $user): bool
+    {
+        return $user->can('ViewAll:PortalSection');
+    }
+
     /** Same rule as managing members: a section's rotas are run by whoever runs its people. */
     public function canManageRotas(User $user, PortalSection $section): bool
     {

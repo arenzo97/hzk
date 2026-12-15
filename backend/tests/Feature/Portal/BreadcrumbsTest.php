@@ -54,10 +54,11 @@ it('trails Home > Section > Rotas', function () {
     expect(array_keys(crumbs($t))[1])->toBe(SectionPage::getUrl($this->slug));
 });
 
-it('trails Home > Section > Rotas > Rota', function () {
+it('trails Home > Section > Rotas > Rota > Step for a manager', function () {
     $t = Livewire::actingAs($this->admin)->test(RotaPage::class, $this->slug + ['rota' => $this->rota->id]);
-    expectTrail(crumbs($t), ['Home', 'Choir <b>Team</b>', 'Rotas', 'Sunday rota']);
+    expectTrail(crumbs($t), ['Home', 'Choir <b>Team</b>', 'Rotas', 'Sunday rota', 'Dates']);
     expect(array_keys(crumbs($t))[2])->toBe(SectionRotasPage::getUrl($this->slug));
+    expect(array_keys(crumbs($t))[3])->toBe(RotaPage::urlFor($this->section, $this->rota));
 });
 
 it('trails Home > Section > Members', function () {

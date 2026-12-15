@@ -2,6 +2,8 @@
     @php($rota = $this->rota())
     @php($tabs = $this->tabs())
     @php($manager = $this->canManageRotas())
+    @php($wizard = $this->isWizard())
+    @php($steps = $this->steps())
 
     <div>
         <x-filament::link :href="$this->backUrl()" icon="heroicon-o-arrow-left">
@@ -9,7 +11,30 @@
         </x-filament::link>
     </div>
 
-    @if (count($tabs) > 1)
+    @if ($wizard)
+        @php($progress = $this->stepProgress())
+        @php($stepKeys = array_keys($steps))
+        <div class="portal-steps-bar">
+            <nav class="portal-steps" aria-label="Rota steps">
+                <ol class="portal-steps__list">
+                    @foreach ($steps as $key => $label)
+                        <li @class(['portal-steps__item', 'is-current' => $tab === $key, 'is-done' => $progress[$key]['done'] ?? false])>
+                            <button type="button" class="portal-steps__step" wire:click="selectTab('{{ $key }}')" @if ($tab === $key) aria-current="step" @endif>
+                                <span class="portal-steps__number" aria-hidden="true">{{ $loop->iteration }}</span>
+                                <span class="portal-steps__text">
+                                    <span class="portal-steps__label"><span class="sr-only">Step {{ $loop->iteration }} of {{ count($steps) }}: </span>{{ $label }}</span>
+                                    <span class="portal-steps__status">{{ $progress[$key]['status'] ?? '' }}</span>
+                                </span>
+                            </button>
+                        </li>
+                    @endforeach
+                </ol>
+            </nav>
+            @if ($rota->isPublished() && $tab !== 'rota')
+                <x-filament::button color="gray" size="sm" icon="heroicon-o-eye" wire:click="selectTab('rota')" class="portal-steps-bar__view">View published rota</x-filament::button>
+            @endif
+        </div>
+    @elseif (count($tabs) > 1)
         <nav class="portal-rota-tabs" role="tablist">
             @foreach ($tabs as $key => $label)
                 <button type="button" role="tab" aria-selected="{{ $tab === $key ? 'true' : 'false' }}" wire:click="selectTab('{{ $key }}')" @class(['portal-rota-tabs__tab', 'is-active' => $tab === $key])>{{ $label }}</button>
@@ -17,7 +42,7 @@
         </nav>
     @endif
 
-    @if ($tab === 'calendar' && $manager)
+    @if ($tab === 'calendar' && $wizard)
         <x-filament::section>
             @livewire(\App\Livewire\Portal\RotaMonthGrid::class, ['rotaId' => $rota->getKey(), 'mode' => 'dates'], key('grid-dates-'.$rota->getKey()))
         </x-filament::section>
@@ -49,6 +74,17 @@
         <x-filament::section heading="Full rota">
             @include('filament.portal.partials.rota-table', ['table' => $table, 'me' => $myPersonId])
         </x-filament::section>
+    @elseif ($tab === 'publish' && $wizard && ! $manager)
+        <x-filament::section heading="Status">
+            @if ($rota->isPublished())
+                <p>Published {{ $rota->published_at?->diffForHumans() }}@if ($rota->changes_published_at), changes published {{ $rota->changes_published_at->diffForHumans() }}@endif.</p>
+            @else
+                <p>This rota is a draft.</p>
+            @endif
+            <p>Only rota managers can review and publish.</p>
+        </x-filament::section>
+    @elseif ($tab === 'build' && $wizard && ! $manager)
+        <x-filament::section>Only rota managers can build the rota.</x-filament::section>
     @elseif ($tab === 'publish' && $manager)
         @php($changes = $this->pendingChanges())
         @php($shareUrl = $this->shareUrl())
@@ -119,5 +155,17 @@
         @elseif (! $manager)
             <x-filament::section>You are viewing this rota without being a member of the section.</x-filament::section>
         @endif
+    @endif
+
+    @if ($wizard && isset($steps[$tab]))
+        @php($at = array_search($tab, $stepKeys, true))
+        <div class="portal-steps__footer">
+            @if ($at > 0)
+                <x-filament::button color="gray" icon="heroicon-m-arrow-left" wire:click="previousStep" :aria-label="'Back to step '.$at.': '.$steps[$stepKeys[$at - 1]]">Back: {{ $steps[$stepKeys[$at - 1]] }}</x-filament::button>
+            @endif
+            @if (isset($stepKeys[$at + 1]))
+                <x-filament::button icon="heroicon-m-arrow-right" icon-position="after" wire:click="nextStep" class="portal-steps__next" :aria-label="'Next, step '.($at + 2).': '.$steps[$stepKeys[$at + 1]]">Next: {{ $steps[$stepKeys[$at + 1]] }}</x-filament::button>
+            @endif
+        </div>
     @endif
 </x-filament-panels::page>

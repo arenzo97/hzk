@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Portal\PortalHosts;
 use App\Portal\Rotas\RotaChanges;
 use App\Portal\Rotas\RotaDirectory;
+use App\Portal\Rotas\RotaProgress;
 use App\Portal\Rotas\RotaPublisher;
 use App\Portal\Sections\SectionDirectory;
 use App\Portal\Shares\PublicShares;
@@ -67,7 +68,7 @@ class RotaPage extends Page
         $this->announcementDraft = $this->canManageRotas() ? (string) $this->rota()->announcement : '';
 
         if (! array_key_exists($this->tab, $this->tabs())) {
-            $this->tab = array_key_first($this->tabs());
+            $this->tab = $this->defaultTab();
         }
     }
 
@@ -76,7 +77,7 @@ class RotaPage extends Page
         return $this->rota()->name;
     }
 
-    /** @return array<string|int, string> Home > Section > Rotas > Rota */
+    /** @return array<string|int, string> Home > Section > Rotas > Rota, then > Step for managers */
     public function getBreadcrumbs(): array
     {
         $crumbs = [
@@ -85,8 +86,14 @@ class RotaPage extends Page
             SectionRotasPage::getUrl(['slug' => $this->sectionSlug]) => 'Rotas',
         ];
 
-        // HOOK: when the wizard lands, link the rota crumb (static::urlFor(...) => name) and append the current step as the unlinked last crumb.
-        $crumbs[] = $this->rota()->name;
+        if (! $this->canManageRotas()) {
+            $crumbs[] = $this->rota()->name;
+
+            return $crumbs;
+        }
+
+        $crumbs[static::urlFor($this->section(), $this->rota())] = $this->rota()->name;
+        $crumbs[] = $this->steps()[$this->tab] ?? 'Published rota';
 
         return $crumbs;
     }
@@ -120,27 +127,81 @@ class RotaPage extends Page
         return app(SectionDirectory::class)->canManageRotas($user, $this->section());
     }
 
-    /** @return array<string, string> */
+    /** Managers and ViewAll holders get the step-by-step wizard; ViewAll alone sees it read-only. */
+    public function isWizard(): bool
+    {
+        /** @var User $user */
+        $user = auth()->user();
+
+        return $this->canManageRotas() || app(SectionDirectory::class)->canViewAll($user);
+    }
+
+    /** @return array<string, string> The wizard steps in order (keys are the ?tab= values); empty for members. */
+    public function steps(): array
+    {
+        return $this->isWizard()
+            ? ['calendar' => 'Dates', 'availability' => 'Availability', 'build' => 'Build', 'publish' => 'Review & publish']
+            : [];
+    }
+
+    /** @return array<string, array{status: string, done: bool}> */
+    public function stepProgress(): array
+    {
+        return $this->isWizard() ? app(RotaProgress::class)->for($this->rota()) : [];
+    }
+
+    /** @return array<string, string> Every key the page accepts: wizard steps plus the published view, or the members' tabs. */
     public function tabs(): array
     {
-        $published = $this->rota()->isPublished();
+        $rota = $this->rota()->isPublished() ? ['rota' => 'Rota'] : [];
 
-        if ($this->canManageRotas()) {
-            return ['calendar' => 'Calendar', 'availability' => 'Availability', 'build' => 'Build']
-                + ($published ? ['rota' => 'Rota'] : [])
-                + ['publish' => 'Review & publish'];
+        if ($this->isWizard()) {
+            return $this->steps() + $rota;
         }
 
-        $rota = $published ? ['rota' => 'Rota'] : [];
+        return $this->memberTabs();
+    }
+
+    /** @return array<string, string> */
+    private function memberTabs(): array
+    {
+        $rota = $this->rota()->isPublished() ? ['rota' => 'Rota'] : [];
 
         return $this->rota()->availability_open ? ['availability' => 'Availability'] + $rota : $rota + ['availability' => 'Availability'];
+    }
+
+    /** Managers start at the first step; everyone else where members land (availability while open, else the published rota). */
+    private function defaultTab(): string
+    {
+        return $this->canManageRotas() ? 'calendar' : (string) array_key_first($this->memberTabs());
     }
 
     public function updatedTab(): void
     {
         $this->publishState = null;
         if (! array_key_exists($this->tab, $this->tabs())) {
-            $this->tab = array_key_first($this->tabs());
+            $this->tab = $this->defaultTab();
+        }
+    }
+
+    public function nextStep(): void
+    {
+        $this->moveStep(1);
+    }
+
+    public function previousStep(): void
+    {
+        $this->moveStep(-1);
+    }
+
+    /** Navigation only: no step is gated, and members (no steps) stay put. */
+    private function moveStep(int $by): void
+    {
+        $keys = array_keys($this->steps());
+        $at = array_search($this->tab, $keys, true);
+
+        if ($at !== false && isset($keys[$at + $by])) {
+            $this->selectTab($keys[$at + $by]);
         }
     }
 

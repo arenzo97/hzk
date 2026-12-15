@@ -246,7 +246,7 @@ it('renders tabs per role', function () {
     $url = RotaPage::urlFor($this->section, $this->rota);
 
     $this->actingAs(pageMember($this->section, PortalRole::Admin))->get($url)
-        ->assertOk()->assertSee('Calendar')->assertSee('Availability');
+        ->assertOk()->assertSee('Dates')->assertSee('Availability')->assertSee('portal-steps', false);
 
     $this->rota->update(['availability_open' => true]);
     $this->actingAs(pageMember($this->section))->get($url)
