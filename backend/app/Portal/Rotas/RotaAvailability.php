@@ -67,8 +67,8 @@ class RotaAvailability
         return $stored;
     }
 
-    /** none, Available, Unavailable, none. */
-    public function cycle(RotaDate $date, Person $person): ?AvailabilityStatus
+    /** none, Available, Unavailable, none; in unavailable-only mode none, Unavailable, none. */
+    public function cycle(RotaDate $date, Person $person, string $source = self::SOURCE_PORTAL): ?AvailabilityStatus
     {
         $stored = Answer::query()->where('rota_date_id', $date->getKey())->where('person_id', $person->getKey())->first()?->status;
         $unavailableOnly = $date->rota->availability_mode === AvailabilityMode::UnavailableOnly;
@@ -80,7 +80,7 @@ class RotaAvailability
             AvailabilityStatus::Unavailable => null,
         };
 
-        $this->set($date, $person, $next);
+        $this->set($date, $person, $next, $source);
 
         return $next;
     }

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Livewire\Portal;
 
-use App\Enums\AvailabilityStatus;
 use App\Filament\Portal\Pages\RotaPage;
 use App\Models\Person;
 use App\Models\Rota;
@@ -104,24 +103,23 @@ class PublicRota extends Component
         $this->notice = null;
     }
 
-    /** Sets (or with null clears) the chosen person's answer for one of this rota's future dates, while collecting. */
-    public function setAvailability(int $rotaDateId, ?string $status): void
+    /** Cycles the chosen person's answer for one of this rota's dates, like the member calendar; past dates and closed collection are refused. */
+    public function cycle(int $rotaDateId): void
     {
         $this->throttle();
         $rota = $this->rota();
         $person = $this->person($rota);
 
         $date = $rota->dates()->whereKey($rotaDateId)->first();
-        $answer = $status === null ? null : AvailabilityStatus::tryFrom($status);
 
-        if ($date === null || ($status !== null && $answer === null)) {
+        if ($date === null) {
             $this->notice = 'That date is not on this rota.';
 
             return;
         }
 
         try {
-            app(RotaAvailability::class)->set($date, $person, $answer, RotaAvailability::SOURCE_PUBLIC_LINK);
+            app(RotaAvailability::class)->cycle($date, $person, RotaAvailability::SOURCE_PUBLIC_LINK);
             $this->notice = null;
         } catch (InvalidArgumentException $e) {
             $this->notice = $e->getMessage();
@@ -185,6 +183,7 @@ class PublicRota extends Component
             'weeks' => $person ? app(RotaCalendar::class)->month($rota, $month->year, $month->month) : [],
             'monthLabel' => $month->format('F Y'),
             'answers' => $person ? app(RotaAvailability::class)->forMember($rota, $person) : [],
+            'canAnswer' => $person !== null && $rota->availability_open,
             'table' => $person && $rota->isPublished() ? PublishedRotaTable::for($rota) : null,
         ])->title($rota->name);
     }

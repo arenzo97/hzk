@@ -123,16 +123,24 @@ it('the public rota respects the mode', function () {
     Answer::query()->create(['rota_date_id' => $this->date->id, 'person_id' => $guest->id, 'status' => AvailabilityStatus::Available]);
 
     $page = Livewire::test(PublicRota::class, ['token' => $token])->call('pick', $guest->id)
-        ->assertSee('Unavailable')->assertSee('Not set')->assertDontSee("setAvailability({$this->date->id}, 'available')", false);
+        ->set('year', $this->date->date->year)->set('month', $this->date->date->month)
+        ->assertSee('Each tap toggles unavailable. Not set means you are available.')
+        ->assertDontSeeHtml('portal-month__badge');
 
-    $page->call('setAvailability', $this->date->id, 'available');
-    expect(Answer::query()->sole()->status)->toBe(AvailabilityStatus::Available);
+    $page->call('cycle', $this->date->id);
+    expect(Answer::query()->sole()->status)->toBe(AvailabilityStatus::Unavailable)->and(Answer::query()->sole()->source)->toBe('public_link');
+    $page->assertSeeHtml('portal-month__badge is-no');
 
-    $page->call('setAvailability', $this->date->id, 'unavailable');
+    $page->call('cycle', $this->date->id);
+    expect(Answer::query()->count())->toBe(0);
+
+    $page->call('cycle', $this->date->id);
     expect(Answer::query()->sole()->status)->toBe(AvailabilityStatus::Unavailable);
 
     $this->rota->update(['availability_mode' => AvailabilityMode::AvailableUnavailable]);
-    Livewire::test(PublicRota::class, ['token' => $token])->call('pick', $guest->id)->assertSee("setAvailability({$this->date->id}, 'available')", false);
+    Livewire::test(PublicRota::class, ['token' => $token])->call('pick', $guest->id)
+        ->set('year', $this->date->date->year)->set('month', $this->date->date->month)
+        ->assertSee('Each tap cycles: available, unavailable, no answer.');
 });
 
 it('sets the mode on create and in Settings', function () {

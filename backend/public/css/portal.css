@@ -643,12 +643,9 @@
 .portal-public__people button:hover { border-color: #6b7280; }
 .portal-public__bar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between; }
 .portal-public__back { background: none; border: 0; color: #2563eb; cursor: pointer; padding: 0; }
-.portal-public__choices { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.25rem; }
-.portal-public__choices button { font: inherit; padding: 0.25rem 0.6rem; border: 1px solid #d1d5db; border-radius: 999px; background: #fff; cursor: pointer; font-size: 0.75rem; }
-.portal-public__choices button.is-on.is-yes { background: #bbf7d0; border-color: #15803d; color: #14532d; }
-.portal-public__choices button.is-on.is-no { background: #fecaca; border-color: #b91c1c; color: #7f1d1d; }
-.portal-public__choices button.is-on.is-none { background: #e5e7eb; }
 .portal-public__hint { color: #4b5563; }
+.portal-share .fi-section { border: 1px solid #e5e7eb; border-radius: 0.75rem; padding: 1rem; margin: 1rem 0; background: #fff; }
+.portal-share .fi-section-header-heading { font-size: 1rem; font-weight: 600; margin: 0 0 0.5rem; }
 
 .portal-month__cell--static { position: relative; }
 .portal-month__fill { position: absolute; inset: 0; z-index: 0; background: transparent; border: 0; cursor: pointer; }

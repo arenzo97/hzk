@@ -88,38 +88,65 @@ it('does not let the client set the person or the token', function () {
     expect(fn () => prPage()->set('token', 'other'))->toThrow(CannotUpdateLockedPropertyException::class);
 });
 
-it('availability saves with source public_link', function () {
-    prPage()->call('pick', $this->guest->id)
-        ->assertSee('Easter')
-        ->call('setAvailability', $this->date->id, 'unavailable');
+it('clicking a date cycles Not set, Available, Unavailable, Not set and saves with source public_link', function () {
+    $page = prPage()->call('pick', $this->guest->id)->assertSee('Easter');
 
+    $page->call('cycle', $this->date->id)->assertSet('notice', null);
     $answer = Answer::query()->where('person_id', $this->guest->id)->sole();
-    expect($answer->status)->toBe(AvailabilityStatus::Unavailable)->and($answer->source)->toBe('public_link');
+    expect($answer->status)->toBe(AvailabilityStatus::Available)->and($answer->source)->toBe('public_link');
 
-    prPage()->call('pick', $this->guest->id)->call('setAvailability', $this->date->id, null);
+    $page->call('cycle', $this->date->id);
+    expect(Answer::query()->sole()->status)->toBe(AvailabilityStatus::Unavailable)->and(Answer::query()->sole()->source)->toBe('public_link');
+
+    $page->call('cycle', $this->date->id);
     expect(Answer::query()->count())->toBe(0);
 
     app(RotaAvailability::class)->set($this->date, $this->holder->person, AvailabilityStatus::Available);
     expect(Answer::query()->sole()->source)->toBe('portal');
 });
 
-it('cannot set availability when the rota isn\'t collecting, or for past dates', function () {
+it('cannot cycle when the rota isn\'t collecting, for past dates, another rota\'s date or without picking', function () {
     $past = RotaDate::factory()->for($this->rota)->on(PortalTime::today()->subDays(3)->format('Y-m-d'))->create();
     $otherRota = Rota::factory()->for($this->section, 'section')->create(['availability_open' => true]);
     $otherDate = RotaDate::factory()->for($otherRota)->on(PortalTime::today()->addDays(4)->format('Y-m-d'))->create();
 
     $page = prPage()->call('pick', $this->guest->id);
-    $page->call('setAvailability', $past->id, 'available');
-    $page->call('setAvailability', $otherDate->id, 'available');
-    $page->call('setAvailability', $this->date->id, 'maybe');
+    $page->call('cycle', $past->id)->assertSet('notice', 'Availability cannot be changed for a past date.');
+    $page->call('cycle', $otherDate->id)->assertSet('notice', 'That date is not on this rota.');
     expect(Answer::query()->count())->toBe(0);
 
     $this->rota->update(['availability_open' => false]);
-    $page->call('setAvailability', $this->date->id, 'available');
+    $page->call('cycle', $this->date->id);
     expect(Answer::query()->count())->toBe(0);
 
-    prPage()->call('setAvailability', $this->date->id, 'available')->assertNotFound();
+    prPage()->call('cycle', $this->date->id)->assertNotFound();
     expect(Answer::query()->count())->toBe(0);
+});
+
+it('the availability grid uses the member calendar markup', function () {
+    $past = RotaDate::factory()->for($this->rota)->on(PortalTime::today()->subDays(1)->format('Y-m-d'), 'Gone')->create();
+    Answer::query()->create(['rota_date_id' => $this->date->id, 'person_id' => $this->guest->id, 'status' => AvailabilityStatus::Unavailable]);
+
+    $page = prPage()->call('pick', $this->guest->id)->set('year', $this->date->date->year)->set('month', $this->date->date->month);
+
+    $page->assertSeeHtml('class="portal-month__grid"')
+        ->assertSeeHtml('wire:click="cycle('.$this->date->id.')"')
+        ->assertSeeHtml('portal-month__chip is-on is-answerable')
+        ->assertSeeHtml('portal-month__badge is-no')
+        ->assertSee('Each tap cycles: available, unavailable, no answer.')
+        ->assertDontSeeHtml('setAvailability')
+        ->assertDontSeeHtml('portal-public__choices');
+
+    $page->set('year', $past->date->year)->set('month', $past->date->month)
+        ->assertSeeHtml('portal-month__chip is-on is-locked')
+        ->assertSee('Past date')
+        ->assertDontSeeHtml('wire:click="cycle('.$past->id.')"');
+
+    $this->rota->update(['availability_open' => false]);
+    prPage()->call('pick', $this->guest->id)->set('year', $this->date->date->year)->set('month', $this->date->date->month)
+        ->assertSee('Availability is not being collected right now.')
+        ->assertSee('Collection closed')
+        ->assertDontSeeHtml('wire:click="cycle(');
 });
 
 it('the rota view shows only the published version', function () {
@@ -130,8 +157,21 @@ it('the rota view shows only the published version', function () {
 
     prPage()->call('pick', $this->guest->id)
         ->assertSeeHtml('portal-rota-person is-me')
-        ->assertSeeInOrder(['Drums', 'Gina Guest'])
+        ->assertSeeInOrder(['Your dates', 'Easter', '(Drums)', 'Full rota', 'Drums', 'Gina Guest'])
         ->assertDontSeeHtml('>Dora Draft<');
+});
+
+it('the published view matches the member view and highlights only the picked person', function () {
+    $other = prGuest($this->section, 'Ollie', 'Other');
+    RotaAssignment::query()->create(['rota_date_id' => $this->date->id, 'rota_role_id' => $this->role->id, 'person_id' => $other->id]);
+    app(RotaPublisher::class)->publish($this->rota);
+    $this->rota->update(['published_announcement' => 'Bring snacks']);
+
+    $html = prPage()->call('pick', $this->guest->id)
+        ->assertSeeInOrder(['Announcement', 'Bring snacks', 'Your dates', 'You are not on the rota for any upcoming date.', 'Full rota', 'Ollie Other'])
+        ->html();
+
+    expect(substr_count($html, 'is-me'))->toBe(0)->and($html)->toContain('portal-rota-table');
 });
 
 it('the page shows no emails, phones or tags', function () {
@@ -156,7 +196,7 @@ it('revoked or unknown token 404s', function () {
     $page = prPage()->call('pick', $this->guest->id);
     app(PublicShares::class)->revoke($this->share);
     $this->get(PR_HOST.'/r/'.$this->token)->assertNotFound();
-    $page->call('setAvailability', $this->date->id, 'available')->assertNotFound();
+    $page->call('cycle', $this->date->id)->assertNotFound();
     expect(Answer::query()->count())->toBe(0);
 });
 
@@ -253,7 +293,7 @@ it('saves availability for the right person when membership ids differ from pers
     $guest = prGuest($this->section, 'Late', 'Guest');
     expect(\DB::table('portal_section_person')->where('person_id', $guest->id)->value('id'))->not->toBe($guest->id);
 
-    prPage()->call('pick', $guest->id)->call('setAvailability', $this->date->id, 'available')->assertSet('notice', null);
+    prPage()->call('pick', $guest->id)->call('cycle', $this->date->id)->assertSet('notice', null);
 
     expect(Answer::query()->where('person_id', $guest->id)->where('rota_date_id', $this->date->id)->value('status'))->toBe(AvailabilityStatus::Available);
 });

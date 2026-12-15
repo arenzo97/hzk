@@ -47,33 +47,7 @@
             @livewire(\App\Livewire\Portal\RotaMonthGrid::class, ['rotaId' => $rota->getKey(), 'mode' => 'dates'], key('grid-dates-'.$rota->getKey()))
         </x-filament::section>
     @elseif ($tab === 'rota' && $rota->isPublished())
-        @php($table = \App\Portal\Rotas\PublishedRotaTable::for($rota))
-        @php($myPersonId = auth()->user()?->person_id)
-        @php($mine = $myPersonId === null ? collect() : $table->mine($myPersonId))
-        @if ($rota->published_announcement)
-            <x-filament::section heading="Announcement">
-                <div class="portal-rota-announcement">{!! nl2br(e($rota->published_announcement)) !!}</div>
-            </x-filament::section>
-        @endif
-        <x-filament::section heading="Your dates">
-            @if ($mine->isEmpty())
-                <p>You are not on the rota for any upcoming date.</p>
-            @else
-                <ul class="portal-rota-mine">
-                    @foreach ($mine as $row)
-                        <li>
-                            <strong>{{ $row['date']->format('D j M Y') }}</strong>
-                            @if ($row['label']) - {{ $row['label'] }}@endif
-                            @php($roles = collect($row['cells'])->filter(fn ($people) => collect($people)->contains('person_id', $myPersonId))->keys()->filter()->implode(', '))
-                            @if ($roles) ({{ $roles }})@endif
-                        </li>
-                    @endforeach
-                </ul>
-            @endif
-        </x-filament::section>
-        <x-filament::section heading="Full rota">
-            @include('filament.portal.partials.rota-table', ['table' => $table, 'me' => $myPersonId])
-        </x-filament::section>
+        @include('filament.portal.partials.published-rota', ['rota' => $rota, 'table' => \App\Portal\Rotas\PublishedRotaTable::for($rota), 'me' => auth()->user()?->person_id])
     @elseif ($tab === 'publish' && $wizard && ! $manager)
         <x-filament::section heading="Status">
             @if ($rota->isPublished())
