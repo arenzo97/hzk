@@ -115,6 +115,12 @@ class SectionPage extends Page
         return $this->section()->name;
     }
 
+    /** @return array<string|int, string> Home > Section (url => label; an int key renders as the unlinked current page) */
+    public function getBreadcrumbs(): array
+    {
+        return [Home::getUrl() => 'Home', $this->section()->name];
+    }
+
     public function section(): PortalSection
     {
         /** @var User $user */

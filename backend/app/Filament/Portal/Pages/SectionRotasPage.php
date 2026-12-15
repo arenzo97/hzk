@@ -50,6 +50,16 @@ class SectionRotasPage extends Page
         return $this->section()->name.' rotas';
     }
 
+    /** @return array<string|int, string> Home > Section > Rotas */
+    public function getBreadcrumbs(): array
+    {
+        return [
+            Home::getUrl() => 'Home',
+            SectionPage::getUrl(['slug' => $this->sectionSlug]) => $this->section()->name,
+            'Rotas',
+        ];
+    }
+
     /** Re-resolved on every request; a non-visible section is a 404. */
     public function section(): PortalSection
     {

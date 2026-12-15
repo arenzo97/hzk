@@ -51,6 +51,12 @@ class CalendarManager extends Page implements HasActions, HasSchemas, HasTable
         abort_unless(app(CalendarEntries::class)->holdsManage($this->user()), 404);
     }
 
+    /** @return array<string|int, string> */
+    public function getBreadcrumbs(): array
+    {
+        return [Home::getUrl() => 'Home', 'Calendar'];
+    }
+
     public static function canAccess(): bool
     {
         return true;

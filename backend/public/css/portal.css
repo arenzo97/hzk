@@ -703,3 +703,9 @@
 .portal-cal-drawer__panel { width: min(100%, 36rem); height: 100%; overflow-y: auto; background: var(--portal-surface, #fff); padding: 1rem; }
 .dark .portal-cal-drawer__panel { background: rgb(var(--gray-900)); }
 .portal-cal-drawer__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; }
+
+@media (max-width: 40rem) {
+    .fi-breadcrumbs-list > .fi-breadcrumbs-item:nth-last-child(n+3) { display: none; }
+    .fi-breadcrumbs-list > .fi-breadcrumbs-item:nth-last-child(2) { display: inline-flex; }
+    .fi-breadcrumbs-list > .fi-breadcrumbs-item:nth-last-child(2) > .fi-breadcrumbs-item-separator { display: none; }
+}

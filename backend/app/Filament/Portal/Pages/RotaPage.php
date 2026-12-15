@@ -76,6 +76,21 @@ class RotaPage extends Page
         return $this->rota()->name;
     }
 
+    /** @return array<string|int, string> Home > Section > Rotas > Rota */
+    public function getBreadcrumbs(): array
+    {
+        $crumbs = [
+            Home::getUrl() => 'Home',
+            SectionPage::getUrl(['slug' => $this->sectionSlug]) => $this->section()->name,
+            SectionRotasPage::getUrl(['slug' => $this->sectionSlug]) => 'Rotas',
+        ];
+
+        // HOOK: when the wizard lands, link the rota crumb (static::urlFor(...) => name) and append the current step as the unlinked last crumb.
+        $crumbs[] = $this->rota()->name;
+
+        return $crumbs;
+    }
+
     /** Re-resolved on every request; a non-visible section or rota is a 404. */
     public function section(): PortalSection
     {

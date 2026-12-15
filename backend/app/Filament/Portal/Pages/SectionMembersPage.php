@@ -57,6 +57,16 @@ class SectionMembersPage extends Page implements HasActions, HasSchemas, HasTabl
     }
 
     /** Re-resolved and re-authorised on every request, so a stale page can never act on a section. */
+    /** @return array<string|int, string> Home > Section > Members */
+    public function getBreadcrumbs(): array
+    {
+        return [
+            Home::getUrl() => 'Home',
+            SectionPage::getUrl(['slug' => $this->sectionSlug]) => $this->section()->name,
+            'Members',
+        ];
+    }
+
     public function section(): PortalSection
     {
         /** @var User $user */
