@@ -20,7 +20,7 @@
                 <ol class="portal-steps__list">
                     @foreach ($steps as $key => $label)
                         <li @class(['portal-steps__item', 'is-current' => $tab === $key, 'is-done' => $progress[$key]['done'] ?? false])>
-                            <button type="button" class="portal-steps__step" wire:click="selectTab('{{ $key }}')" @if ($tab === $key) aria-current="step" @endif>
+                            <button type="button" class="portal-steps__step" wire:click="selectTab('{{ $key }}')" title="{{ $label }}{{ filled($progress[$key]['status'] ?? null) ? ' · '.$progress[$key]['status'] : '' }}" @if ($tab === $key) aria-current="step" @endif>
                                 <span class="portal-steps__number" aria-hidden="true">{{ $loop->iteration }}</span>
                                 <span class="portal-steps__text">
                                     <span class="portal-steps__label"><span class="sr-only">Step {{ $loop->iteration }} of {{ count($steps) }}: </span>{{ $label }}</span>

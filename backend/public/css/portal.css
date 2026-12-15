@@ -740,9 +740,9 @@
 .portal-steps-bar { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .portal-steps { flex: 1 1 auto; min-width: 0; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .portal-steps__list { display: flex; list-style: none; margin: 0; padding: 0.125rem 0; min-width: max-content; }
-.portal-steps__item { position: relative; display: flex; align-items: center; flex: 1 1 0; }
-.portal-steps__item + .portal-steps__item::before { content: ""; display: block; width: 2rem; min-width: 1rem; height: 2px; margin: 0 0.35rem; background: rgb(0 0 0 / 0.15); flex: 1 1 auto; }
-.portal-steps__item.is-done + .portal-steps__item::before { background: var(--primary-600, #333); }
+.portal-steps__item { position: relative; display: flex; align-items: center; flex: none; }
+.portal-steps__item + .portal-steps__item::before { content: "\203A"; display: block; margin: 0 0.15rem; font-size: 1.1rem; line-height: 1; opacity: 0.45; }
+.portal-steps__item.is-done + .portal-steps__item::before { opacity: 0.7; }
 .portal-steps__step { display: flex; align-items: center; gap: 0.45rem; padding: 0.25rem 0.4rem; border: 0; border-radius: 0.5rem; background: transparent; cursor: pointer; text-align: left; white-space: nowrap; }
 .portal-steps__step:hover { background: rgb(0 0 0 / 0.05); }
 .portal-steps__step:focus-visible { outline: 2px solid var(--primary-600, #333); outline-offset: 2px; }
@@ -753,9 +753,10 @@
 .portal-steps__label { font-weight: 500; }
 .portal-steps__item.is-current .portal-steps__label { font-weight: 700; }
 .portal-steps__status { font-size: 0.75rem; opacity: 0.85; }
+.portal-steps__item:not(.is-current) .portal-steps__status { display: none; }
 .portal-steps__footer { display: flex; gap: 0.75rem; align-items: center; }
 .portal-steps__next { margin-left: auto; }
-.dark .portal-steps__item + .portal-steps__item::before { background: rgb(255 255 255 / 0.2); }
+
 .dark .portal-steps__number { border-color: rgb(255 255 255 / 0.3); }
 .dark .portal-steps__step:hover { background: rgb(255 255 255 / 0.06); }
 
@@ -822,7 +823,6 @@
 
     /* Wizard: current step labelled, others as numbers; footer buttons stack with Next first. */
     .portal-steps__item:not(.is-current) .portal-steps__text { display: none; }
-    .portal-steps__item + .portal-steps__item::before { width: 1rem; margin: 0 0.25rem; }
     .portal-steps__footer { flex-wrap: wrap; }
     .portal-steps__footer > * { flex: 1 1 100%; }
     .portal-steps__next { order: -1; margin-left: 0; }
