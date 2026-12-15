@@ -19,9 +19,13 @@ class SectionDirectory
             return PortalSection::query()->ordered()->get();
         }
 
+        if ($user->person_id === null) {
+            return new Collection;
+        }
+
         return PortalSection::query()
             ->active()
-            ->whereHas('members', fn ($query) => $query->whereKey($user->getKey()))
+            ->whereHas('members', fn ($query) => $query->whereKey($user->person_id))
             ->ordered()
             ->get();
     }
@@ -51,6 +55,12 @@ class SectionDirectory
         }
 
         return $section->is_active && $user->portalRoleIn($section) === PortalRole::Admin;
+    }
+
+    /** ViewAll:PortalSection: read every section's rotas without managing them. */
+    public function canViewAll(User $user): bool
+    {
+        return $user->can('ViewAll:PortalSection');
     }
 
     /** Same rule as managing members: a section's rotas are run by whoever runs its people. */

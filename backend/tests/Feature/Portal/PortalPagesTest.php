@@ -1,22 +1,38 @@
 <?php
 
+use App\Enums\PageTypesEnum;
 use App\Enums\PortalRole;
 use App\Filament\Portal\Pages\SectionMembersPage;
+use App\Filament\Portal\Pages\SectionPage;
+use App\Integrations\Facebook\FacebookIntegration;
+use App\Integrations\Facebook\FacebookPosts;
+use App\Models\Asset;
+use App\Models\Embed;
+use App\Models\FacebookPage;
+use App\Models\Integration;
+use App\Models\Page;
 use App\Models\PortalSection;
 use App\Models\User;
 use App\Portal\PortalNavigation;
-use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
+use App\Portal\Sections\SectionPages;
 use Filament\Facades\Filament;
+use Illuminate\Http\Client\Factory;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Tests\Support\Members;
 
 const PORTAL_PAGES_URL = 'http://portal.hzk.test';
 
 function portalMember(PortalSection $section, PortalRole $role = PortalRole::Member, array $attributes = []): User
 {
     $user = User::factory()->create($attributes);
-    $user->portalSections()->attach($section, ['role' => $role->value]);
+    Members::add($section, $user, $role);
 
     return $user;
 }
@@ -47,14 +63,14 @@ it('shows a member only their own sections on the home page and in navigation', 
         ->assertDontSee('Elders Council');
 });
 
-it('shows the under construction text on a section page', function () {
+it('shows the calendar on a section page without website pages', function () {
     $section = PortalSection::factory()->create(['name' => 'Youth Group', 'description' => 'For the young']);
 
     $this->actingAs(portalMember($section))->get(PORTAL_PAGES_URL.'/sections/'.$section->slug)
         ->assertOk()
         ->assertSee('Youth Group')
         ->assertSee('For the young')
-        ->assertSee('This application is under construction.')
+        ->assertSee('Nothing on the calendar yet.')
         ->assertDontSee('/members');
 });
 
@@ -95,7 +111,7 @@ it('badges navigation items', function () {
     $viewed = PortalSection::factory()->create(['name' => 'Viewed']);
     $off = PortalSection::factory()->inactive()->create(['name' => 'Switched Off']);
     $user = userWith('ViewAll:PortalSection');
-    $user->portalSections()->attach($admined, ['role' => PortalRole::Admin->value]);
+    Members::add($admined, $user, PortalRole::Admin);
 
     $this->actingAs($user);
     $html = $this->get(PORTAL_PAGES_URL.'/')->assertOk()->getContent();
@@ -125,7 +141,7 @@ it('answers 404 to a member removed mid-session', function () {
     $section = PortalSection::factory()->create();
     $other = PortalSection::factory()->create();
     $user = portalMember($section);
-    $user->portalSections()->attach($other, ['role' => PortalRole::Member->value]);
+    Members::add($other, $user);
 
     $this->actingAs($user)->get(PORTAL_PAGES_URL.'/sections/'.$section->slug)->assertOk();
     $user->portalSections()->detach($section);
@@ -164,9 +180,9 @@ it('removes a member from the members page', function () {
     $mine = portalMember($section);
     $this->actingAs($admin);
 
-    Livewire::test(SectionMembersPage::class, ['slug' => $section->slug])->callTableAction('remove', $mine);
+    Livewire::test(SectionMembersPage::class, ['slug' => $section->slug])->callTableAction('remove', $mine->person);
 
-    expect($section->members()->pluck('users.id')->all())->toBe([$admin->id]);
+    expect($section->members()->pluck('people.id')->all())->toBe([$admin->person_id]);
 });
 
 it('refuses remove and changeRole on a member of another section', function (string $action, array $data) {
@@ -186,9 +202,9 @@ it('refuses remove and changeRole on a member of another section', function (str
     }
     expect($refused?->getMessage())->toContain('no longer exists');
 
-    expect($b->members()->pluck('users.id')->all())->toBe([$foreign->id]);
+    expect($b->members()->pluck('people.id')->all())->toBe([$foreign->person_id]);
     expect($foreign->portalRoleIn($b))->toBe(PortalRole::Member);
-    expect($a->members()->pluck('users.id')->all())->toBe([$admin->id]);
+    expect($a->members()->pluck('people.id')->all())->toBe([$admin->person_id]);
 })->with([
     'remove' => ['remove', []],
     'changeRole' => ['changeRole', ['role' => 'admin']],
@@ -209,7 +225,7 @@ it('refuses a tampered section slug', function () {
     }
     expect($refused)->toBeInstanceOf(CannotUpdateLockedPropertyException::class);
 
-    expect($b->members()->pluck('users.id')->all())->toBe([$victim->id]);
+    expect($b->members()->pluck('people.id')->all())->toBe([$victim->person_id]);
 });
 
 it('badges each case of a section', function () {
@@ -230,7 +246,7 @@ it('changes a role and invites from the members page', function () {
     $this->actingAs($admin);
 
     $test = Livewire::test(SectionMembersPage::class, ['slug' => $section->slug]);
-    $test->callTableAction('changeRole', $member, data: ['role' => 'admin'])->assertHasNoTableActionErrors();
+    $test->callTableAction('changeRole', $member->person, data: ['role' => 'admin'])->assertHasNoTableActionErrors();
     expect($member->portalRoleIn($section))->toBe(PortalRole::Admin);
 
     $test->callTableAction('invite', data: ['email' => 'new@example.com', 'first_name' => 'N', 'last_name' => 'P', 'role' => 'member'])
@@ -246,8 +262,8 @@ it('shows resend only while an invite is pending', function () {
     $this->actingAs($admin);
 
     Livewire::test(SectionMembersPage::class, ['slug' => $section->slug])
-        ->assertTableActionHidden('resendInvite', $joined)
-        ->assertTableActionVisible('resendInvite', $pending);
+        ->assertTableActionHidden('resendInvite', $joined->person)
+        ->assertTableActionVisible('resendInvite', $pending->person);
 });
 
 it('refuses a lone admin removing themselves with a friendly error', function () {
@@ -256,10 +272,10 @@ it('refuses a lone admin removing themselves with a friendly error', function ()
     $this->actingAs($admin);
 
     Livewire::test(SectionMembersPage::class, ['slug' => $section->slug])
-        ->callTableAction('remove', $admin)
+        ->callTableAction('remove', $admin->person)
         ->assertNotified();
 
-    expect($section->members()->whereKey($admin->id)->exists())->toBeTrue();
+    expect($section->members()->whereKey($admin->person_id)->exists())->toBeTrue();
 });
 
 it('refuses a lone admin demoting themselves', function () {
@@ -268,7 +284,7 @@ it('refuses a lone admin demoting themselves', function () {
     $this->actingAs($admin);
 
     Livewire::test(SectionMembersPage::class, ['slug' => $section->slug])
-        ->callTableAction('changeRole', $admin, data: ['role' => 'member']);
+        ->callTableAction('changeRole', $admin->person, data: ['role' => 'member']);
 
     expect($admin->portalRoleIn($section))->toBe(PortalRole::Admin);
 });
@@ -276,18 +292,18 @@ it('refuses a lone admin demoting themselves', function () {
 it('lets a manage-all holder remove the last admin', function () {
     $section = PortalSection::factory()->create();
     $user = userWith('ManageAllMembers:PortalSection');
-    $user->portalSections()->attach($section, ['role' => PortalRole::Admin->value]);
+    Members::add($section, $user, PortalRole::Admin);
     $this->actingAs($user);
 
-    Livewire::test(SectionMembersPage::class, ['slug' => $section->slug])->callTableAction('remove', $user);
+    Livewire::test(SectionMembersPage::class, ['slug' => $section->slug])->callTableAction('remove', $user->person);
 
-    expect($section->members()->whereKey($user->id)->exists())->toBeFalse();
+    expect($section->members()->whereKey($user->person_id)->exists())->toBeFalse();
 });
 
 it('lists linked website pages on a section page in order', function () {
     $section = PortalSection::factory()->create();
-    $b = \App\Models\Page::factory()->create(['title' => 'Rota', 'slug' => 'rota']);
-    $a = \App\Models\Page::factory()->create(['title' => 'Song list', 'slug' => 'song-list']);
+    $b = Page::factory()->create(['title' => 'Rota', 'slug' => 'rota']);
+    $a = Page::factory()->create(['title' => 'Song list', 'slug' => 'song-list']);
     $section->pages()->attach($b, ['sort' => 2]);
     $section->pages()->attach($a, ['sort' => 1]);
 
@@ -297,19 +313,19 @@ it('lists linked website pages on a section page in order', function () {
         ->assertDontSee('This application is under construction.');
 });
 
-it('shows the placeholder when only unpublished pages are linked', function () {
+it('shows only the calendar when only unpublished pages are linked', function () {
     $section = PortalSection::factory()->create();
-    $section->pages()->attach(\App\Models\Page::factory()->draft()->create(['title' => 'Hidden one']));
+    $section->pages()->attach(Page::factory()->draft()->create(['title' => 'Hidden one']));
 
     $this->actingAs(portalMember($section))->get(PORTAL_PAGES_URL.'/sections/'.$section->slug)
         ->assertOk()
-        ->assertSee('This application is under construction.')
+        ->assertSee('Nothing on the calendar yet.')
         ->assertDontSee('Hidden one');
 });
 
 it('still 404s a non-member on a section with linked pages', function () {
     $section = PortalSection::factory()->create();
-    $section->pages()->attach(\App\Models\Page::factory()->create());
+    $section->pages()->attach(Page::factory()->create());
 
     $this->actingAs(portalMember(PortalSection::factory()->create()))->get(PORTAL_PAGES_URL.'/sections/'.$section->slug)->assertNotFound();
 });
@@ -319,7 +335,7 @@ function sectionWithPages(array ...$pages): array
     $section = PortalSection::factory()->create();
     $models = [];
     foreach ($pages as $i => $attributes) {
-        $models[] = $page = \App\Models\Page::factory()->create($attributes);
+        $models[] = $page = Page::factory()->create($attributes);
         $section->pages()->attach($page, ['sort' => $i + 1]);
     }
 
@@ -349,9 +365,9 @@ it('renders page content as html', function () {
 
 it('shows the banner image', function () {
     [$section, [$page]] = sectionWithPages(['title' => 'With banner']);
-    $banner = \App\Models\Asset::create([
+    $banner = Asset::create([
         'title' => 'Banner',
-        'file_path' => \Illuminate\Http\UploadedFile::fake()->image('b.jpg', 20, 20)->store('assets', 'public'),
+        'file_path' => UploadedFile::fake()->image('b.jpg', 20, 20)->store('assets', 'public'),
     ]);
     $page->update(['banner_asset_id' => $banner->id]);
 
@@ -360,10 +376,10 @@ it('shows the banner image', function () {
 
 it('shows attachments as download links', function () {
     [$section, [$page]] = sectionWithPages([]);
-    $asset = \App\Models\Asset::create([
+    $asset = Asset::create([
         'title' => 'Song sheet',
         'original_name' => 'songs.pdf',
-        'file_path' => \Illuminate\Http\UploadedFile::fake()->create('songs.pdf', 10, 'application/pdf')->store('assets', 'public'),
+        'file_path' => UploadedFile::fake()->create('songs.pdf', 10, 'application/pdf')->store('assets', 'public'),
     ]);
     $page->assets()->attach($asset);
 
@@ -373,7 +389,7 @@ it('shows attachments as download links', function () {
 });
 
 it('shows featured links on a feature page', function () {
-    [$section, [$page]] = sectionWithPages(['type' => \App\Enums\PageTypesEnum::FEATURE]);
+    [$section, [$page]] = sectionWithPages(['type' => PageTypesEnum::FEATURE]);
     $page->featuredLinks()->create(['name' => 'give', 'label' => 'Give online', 'url' => 'https://give.example/now', 'icon' => 'heroicon-o-heart']);
 
     viewSection($section)->assertOk()
@@ -382,14 +398,14 @@ it('shows featured links on a feature page', function () {
         ->assertSee('<svg', false);
 });
 
-it('shows the placeholder only when no pages are visible', function () {
+it('shows only the calendar when no pages are visible', function () {
     [$section] = sectionWithPages(['published' => false]);
 
-    viewSection($section)->assertOk()->assertSee('This application is under construction.');
+    viewSection($section)->assertOk()->assertSee('Nothing on the calendar yet.')->assertDontSee('portal-rota-tabs', false);
 });
 
 it('points site-relative featured links at the website', function () {
-    [$section, [$page]] = sectionWithPages(['type' => \App\Enums\PageTypesEnum::FEATURE]);
+    [$section, [$page]] = sectionWithPages(['type' => PageTypesEnum::FEATURE]);
     $page->featuredLinks()->create(['name' => 'a', 'label' => 'Events', 'url' => '/events', 'icon' => 'heroicon-o-heart']);
     $page->featuredLinks()->create(['name' => 'b', 'label' => 'Elsewhere', 'url' => 'https://example.org/x', 'icon' => 'heroicon-o-heart']);
 
@@ -411,26 +427,26 @@ it('rewrites relative hrefs in content but leaves other markup alone', function 
 
 function fakeFacebook(array $posts): void
 {
-    $row = \App\Models\Integration::for(\App\Integrations\Facebook\FacebookIntegration::KEY);
+    $row = Integration::for(FacebookIntegration::KEY);
     $row->settings = ['app_id' => '111', 'config_id' => '222'];
     $row->credentials = ['app_secret' => 'secret', 'business_token' => 'business'];
     $row->enabled = true;
     $row->save();
-    \Illuminate\Support\Facades\Cache::flush();
-    \Illuminate\Support\Facades\Http::swap(new \Illuminate\Http\Client\Factory);
-    \Illuminate\Support\Facades\Http::fake(['graph.facebook.com/*' => $posts === []
-        ? \Illuminate\Support\Facades\Http::response(['error' => ['message' => 'down']], 500)
-        : \Illuminate\Support\Facades\Http::response(['data' => $posts])]);
+    Cache::flush();
+    Http::swap(new Factory);
+    Http::fake(['graph.facebook.com/*' => $posts === []
+        ? Http::response(['error' => ['message' => 'down']], 500)
+        : Http::response(['data' => $posts])]);
 }
 
-function collectionWithPosts(PortalSection $section = null, int $count = 2): array
+function collectionWithPosts(?PortalSection $section = null, int $count = 2): array
 {
     $section ??= PortalSection::factory()->create();
-    $collection = \App\Models\Page::factory()->collection()->create(['title' => 'Articles', 'slug' => 'articles']);
+    $collection = Page::factory()->collection()->create(['title' => 'Articles', 'slug' => 'articles']);
     $section->pages()->attach($collection);
     $posts = [];
     for ($i = 1; $i <= $count; $i++) {
-        $posts[] = \App\Models\Page::factory()->entryOf($collection)->create([
+        $posts[] = Page::factory()->entryOf($collection)->create([
             'title' => "Post number $i",
             'content' => "<p>Body of post $i</p>",
             'published_at' => now()->subDays($count - $i + 1),
@@ -441,7 +457,7 @@ function collectionWithPosts(PortalSection $section = null, int $count = 2): arr
 }
 
 it('shows the embed code in the card', function () {
-    $embed = \App\Models\Embed::create(['title' => 'Video', 'code' => '<iframe src="https://player.example/v1" title="vid"></iframe>']);
+    $embed = Embed::create(['title' => 'Video', 'code' => '<iframe src="https://player.example/v1" title="vid"></iframe>']);
     [$section] = sectionWithPages(['embed_id' => $embed->id]);
 
     viewSection($section)->assertOk()->assertSee('<iframe src="https://player.example/v1" title="vid"></iframe>', false);
@@ -452,7 +468,7 @@ it('shows facebook posts in the card', function () {
         'id' => 'p1', 'message' => 'Hello from the fellowship', 'created_time' => '2026-12-01T10:00:00+0000',
         'permalink_url' => 'https://facebook.com/p1',
     ]]);
-    $fb = \App\Models\FacebookPage::factory()->create(['name' => 'Our Page']);
+    $fb = FacebookPage::factory()->create(['name' => 'Our Page']);
     [$section] = sectionWithPages(['facebook_page_id' => $fb->id]);
 
     viewSection($section)->assertOk()->assertSee('Hello from the fellowship')->assertSee('Latest from Our Page')
@@ -464,7 +480,7 @@ it('links a facebook post to its permalink in a new tab', function () {
         'id' => 'p1', 'message' => 'Hello from the fellowship', 'created_time' => '2026-12-01T10:00:00+0000',
         'permalink_url' => 'https://facebook.com/p1',
     ]]);
-    $fb = \App\Models\FacebookPage::factory()->create();
+    $fb = FacebookPage::factory()->create();
     [$section] = sectionWithPages(['facebook_page_id' => $fb->id]);
 
     viewSection($section)->assertOk()
@@ -476,7 +492,7 @@ it('renders no link for a facebook post whose url is not https', function () {
         'id' => 'p1', 'message' => 'Hello from the fellowship', 'created_time' => '2026-12-01T10:00:00+0000',
         'permalink_url' => 'http://facebook.com/p1',
     ]]);
-    $fb = \App\Models\FacebookPage::factory()->create();
+    $fb = FacebookPage::factory()->create();
     [$section] = sectionWithPages(['facebook_page_id' => $fb->id]);
 
     viewSection($section)->assertOk()->assertSee('Hello from the fellowship')->assertDontSee('facebook.com/p1');
@@ -484,22 +500,22 @@ it('renders no link for a facebook post whose url is not https', function () {
 
 it('renders the card without facebook posts when the service fails', function () {
     fakeFacebook([]);
-    $fb = \App\Models\FacebookPage::factory()->create();
+    $fb = FacebookPage::factory()->create();
     [$section] = sectionWithPages(['title' => 'Still here', 'facebook_page_id' => $fb->id]);
 
     viewSection($section)->assertOk()->assertSee('Still here')->assertDontSee('Latest from');
 
-    app()->bind(\App\Integrations\Facebook\FacebookPosts::class, fn () => throw new RuntimeException('boom'));
+    app()->bind(FacebookPosts::class, fn () => throw new RuntimeException('boom'));
     viewSection($section)->assertOk()->assertSee('Still here');
 });
 
 it('lists the 12 newest live posts of a collection', function () {
     [$section, $collection] = collectionWithPosts(null, 0);
     foreach (range(1, 14) as $i) {
-        \App\Models\Page::factory()->entryOf($collection)->create(['title' => "Live post $i", 'published_at' => now()->subDays(20 - $i)]);
+        Page::factory()->entryOf($collection)->create(['title' => "Live post $i", 'published_at' => now()->subDays(20 - $i)]);
     }
-    \App\Models\Page::factory()->entryOf($collection)->draft()->create(['title' => 'Draft post']);
-    \App\Models\Page::factory()->entryOf($collection)->create(['title' => 'Future post', 'published_at' => now()->addDay()]);
+    Page::factory()->entryOf($collection)->draft()->create(['title' => 'Draft post']);
+    Page::factory()->entryOf($collection)->create(['title' => 'Future post', 'published_at' => now()->addDay()]);
 
     $response = viewSection($section)->assertOk();
     $response->assertSee('Live post 14')->assertSee('Live post 3')
@@ -527,7 +543,7 @@ it('opens a post in the modal', function () {
     [$section, , [$post]] = collectionWithPosts(null, 1);
     $this->actingAs(portalMember($section));
 
-    Livewire::test(\App\Filament\Portal\Pages\SectionPage::class, ['slug' => $section->slug])
+    Livewire::test(SectionPage::class, ['slug' => $section->slug])
         ->mountAction('openPost', ['post' => $post->id])
         ->assertSee('Post number 1')
         ->assertSee('Body of post 1');
@@ -540,22 +556,22 @@ it('refuses to open a post it should not show', function (Closure $make) {
 
     $html = '';
     try {
-        $html = Livewire::test(\App\Filament\Portal\Pages\SectionPage::class, ['slug' => $section->slug])
+        $html = Livewire::test(SectionPage::class, ['slug' => $section->slug])
             ->mountAction('openPost', ['post' => $post->id])->html();
     } catch (Throwable $e) {
-        expect($e)->toBeInstanceOf(\Symfony\Component\HttpKernel\Exception\NotFoundHttpException::class);
+        expect($e)->toBeInstanceOf(NotFoundHttpException::class);
     }
     expect($html)->not->toContain('Secret body');
 })->with([
-    'unlinked collection' => fn () => \App\Models\Page::factory()->entryOf(\App\Models\Page::factory()->collection()->create())->create(['content' => 'Secret body']),
-    'draft post' => fn ($section) => \App\Models\Page::factory()->entryOf($section->pages()->first() ?? tap(\App\Models\Page::factory()->collection()->create(), fn ($c) => $section->pages()->attach($c)))->draft()->create(['content' => 'Secret body']),
-    'other section' => fn () => \App\Models\Page::factory()->entryOf(tap(\App\Models\Page::factory()->collection()->create(), fn ($c) => PortalSection::factory()->create()->pages()->attach($c)))->create(['content' => 'Secret body']),
-    'basic page' => fn ($section) => tap(\App\Models\Page::factory()->create(['content' => 'Secret body']), fn ($p) => $section->pages()->attach($p)),
+    'unlinked collection' => fn () => Page::factory()->entryOf(Page::factory()->collection()->create())->create(['content' => 'Secret body']),
+    'draft post' => fn ($section) => Page::factory()->entryOf($section->pages()->first() ?? tap(Page::factory()->collection()->create(), fn ($c) => $section->pages()->attach($c)))->draft()->create(['content' => 'Secret body']),
+    'other section' => fn () => Page::factory()->entryOf(tap(Page::factory()->collection()->create(), fn ($c) => PortalSection::factory()->create()->pages()->attach($c)))->create(['content' => 'Secret body']),
+    'basic page' => fn ($section) => tap(Page::factory()->create(['content' => 'Secret body']), fn ($p) => $section->pages()->attach($p)),
 ]);
 
 function embedSection(string $code): PortalSection
 {
-    $embed = \App\Models\Embed::create(['title' => 'E', 'code' => $code]);
+    $embed = Embed::create(['title' => 'E', 'code' => $code]);
 
     return sectionWithPages(['embed_id' => $embed->id])[0];
 }
@@ -594,7 +610,7 @@ it('sanitises post content in the modal', function () {
     $post->update(['content' => '<h2>Post head</h2><script src="https://evil.example/x.js"></script><img src="x" onerror="alert(2)">']);
     $this->actingAs(portalMember($section));
 
-    Livewire::test(\App\Filament\Portal\Pages\SectionPage::class, ['slug' => $section->slug])
+    Livewire::test(SectionPage::class, ['slug' => $section->slug])
         ->mountAction('openPost', ['post' => $post->id])
         ->assertSee('Post head')
         ->assertDontSee('evil.example')
@@ -602,9 +618,9 @@ it('sanitises post content in the modal', function () {
 });
 
 it('falls back to the sanitised content when the href rewrite fails', function () {
-    $page = \App\Models\Page::factory()->create(['content' => '<p>Kept text <a href="/a">A</a></p>'.str_repeat('x', 5000)]);
+    $page = Page::factory()->create(['content' => '<p>Kept text <a href="/a">A</a></p>'.str_repeat('x', 5000)]);
     $old = ini_set('pcre.backtrack_limit', '10');
-    $html = app(\App\Portal\Sections\SectionPages::class)->contentHtml($page);
+    $html = app(SectionPages::class)->contentHtml($page);
     ini_set('pcre.backtrack_limit', $old);
 
     expect($html)->toContain('Kept text');

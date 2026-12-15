@@ -56,12 +56,14 @@
                 @endforeach
                 @foreach ($weeks as $week)
                     @foreach ($week as $day)
-                        @php($rotaDate = $day['rotaDate'])
+                        @php($rotaDates = collect($day['entries'])->pluck('rotaDate')->filter()->values())
                         <div @class(['portal-minical__day', 'is-out' => ! $day['inMonth'], 'is-today' => $day['isToday'], 'is-past' => $day['isPast']]) wire:key="mini-{{ $day['date']->format('Y-m-d') }}">
-                            @if ($rotaDate !== null)
-                                <button type="button" x-on:click="pick({{ $rotaDate->id }})">
+                            @if ($rotaDates->isNotEmpty())
+                                <button type="button" x-on:click="pick({{ $rotaDates->first()->id }})" title="{{ $rotaDates->map->label->implode(', ') }}">
                                     {{ $day['date']->day }}
-                                    @include('livewire.portal.partials.rota-status-dot', ['status' => $statuses[$rotaDate->id] ?? 'empty'])
+                                    @foreach ($rotaDates as $rotaDate)
+                                        @include('livewire.portal.partials.rota-status-dot', ['status' => $statuses[$rotaDate->id] ?? 'empty'])
+                                    @endforeach
                                 </button>
                             @else
                                 <span>{{ $day['date']->day }}</span>
@@ -83,10 +85,10 @@
             <table class="portal-build__table">
                 <thead>
                     <tr x-sortable x-on:start="dragging = true" x-on:end="dragging = false; $wire.reorderRoleColumns($event.target.sortable.toArray())" data-sortable-animation-duration="150">
-                        <th scope="col">Date</th>
+                        <th scope="col" class="portal-build__date">Date</th>
                         @foreach ($columns as $column)
                             @if ($column['role'] !== null)
-                                <th scope="col" class="portal-build__colhead" wire:key="head-{{ $column['key'] }}" x-sortable-item="{{ $column['key'] }}" x-sortable-handle title="Drag to reorder">⠿ {{ $column['label'] }}</th>
+                                <th scope="col" class="portal-build__colhead" wire:key="head-{{ $column['key'] }}" x-sortable-item="{{ $column['key'] }}"><span class="portal-build__grip" x-sortable-handle title="Drag to reorder" aria-hidden="true">⠿</span> {{ $column['label'] }}</th>
                             @else
                                 <th scope="col" wire:key="head-{{ $column['key'] }}">{{ $column['label'] }}</th>
                             @endif
@@ -97,9 +99,9 @@
                     @foreach ($dates as $date)
                         @php($past = $date->date->format('Y-m-d') < $today)
                         <tr wire:key="date-{{ $date->id }}" id="rota-date-{{ $date->id }}" @class(['is-past' => $past])>
-                            <th scope="row">
+                            <th scope="row" class="portal-build__date">
                                 @include('livewire.portal.partials.rota-status-dot', ['status' => $statuses[$date->id] ?? 'empty'])
-                                {{ $date->date->format('D j M Y') }}@if (filled($date->label)) <small>{{ $date->label }}</small>@endif
+                                {{ $date->date->format('D j M Y') }}@if ($date->entry?->starts_at) {{ substr((string) $date->entry->starts_at, 0, 5) }}@endif @if (filled($date->label)) <small>{{ $date->label }}</small>@endif
                                 @unless ($past)
                                     <button type="button" class="portal-build__complete" wire:click="toggleComplete({{ $date->id }})">{{ $date->completed_at ? 'Mark incomplete' : 'Mark complete' }}</button>
                                 @endunless
@@ -111,9 +113,9 @@
                                     <ul class="portal-build__people">
                                         @foreach ($assigned as $assignment)
                                             <li>
-                                                {{ $assignment->user->name }}
+                                                {{ $assignment->person->name }}@if (filled($assignment->note)) <small>({{ $assignment->note }})</small>@endif
                                                 @unless ($past)
-                                                    <button type="button" wire:click="unassign({{ $date->id }}, {{ $roleKey ?: 'null' }}, {{ $assignment->user_id }})" aria-label="Remove {{ $assignment->user->name }}">×</button>
+                                                    <button type="button" class="portal-build__remove" wire:click="unassign({{ $date->id }}, {{ $roleKey ?: 'null' }}, {{ $assignment->person_id }})" aria-label="Remove {{ $assignment->person->name }}">×</button>
                                                 @endunless
                                             </li>
                                         @endforeach
@@ -139,7 +141,19 @@
                     <h3>{{ $pickerRole?->name ?? 'People' }} · {{ $pickerDate->date->format('D j M Y') }}</h3>
                     <button type="button" class="portal-build__close" wire:click="closePicker" aria-label="Close">×</button>
                 </header>
-                <input type="search" x-model="q" autofocus x-init="$nextTick(() => $el.focus())" placeholder="Search" aria-label="Search members">
+                <input type="search" x-model="q" x-init="if (! navigator.maxTouchPoints) $nextTick(() => $el.focus())" placeholder="Search" aria-label="Search members">
+                @php($assignedHere = $pickerDate->assignments->filter(fn ($a) => (int) $a->rota_role_id === (int) $pickerRole?->id))
+                @if ($assignedHere->isNotEmpty())
+                    <div class="portal-build__notes">
+                        <h4>Notes</h4>
+                        @foreach ($assignedHere as $assignment)
+                            <label wire:key="note-{{ $assignment->id }}" x-data="{ note: {{ \Illuminate\Support\Js::from((string) $assignment->note) }} }">
+                                <span>Note for {{ $assignment->person->name }}</span>
+                                <input type="text" maxlength="80" x-model="note" placeholder="e.g. support back up" x-on:change="$wire.saveNote({{ $assignment->id }}, note)">
+                            </label>
+                        @endforeach
+                    </div>
+                @endif
                 <div class="portal-build__list">
                     @php($sections = $groups['suggested']->isEmpty()
                         ? [['title' => null, 'rows' => $groups['others']]]
@@ -151,15 +165,19 @@
                         <ul>
                             @foreach ($section['rows'] as $candidate)
                                 @php($status = $candidate['availability']?->value)
-                                <li wire:key="pick-{{ $candidate['user']->id }}" x-show="q === '' || {{ \Illuminate\Support\Js::from(mb_strtolower($candidate['user']->name)) }}.includes(q.toLowerCase())">
-                                    <button type="button" wire:click="assign({{ $pickerDate->id }}, {{ $pickerRole?->id ?: 'null' }}, {{ $candidate['user']->id }})">
-                                        <span>{{ $candidate['user']->name }}</span>
+                                <li wire:key="pick-{{ $candidate['person']->id }}" x-show="q === '' || {{ \Illuminate\Support\Js::from(mb_strtolower($candidate['person']->name)) }}.includes(q.toLowerCase())">
+                                    <button type="button" wire:click="assign({{ $pickerDate->id }}, {{ $pickerRole?->id ?: 'null' }}, {{ $candidate['person']->id }})">
+                                        <span>{{ $candidate['person']->name }}</span>
                                         @foreach ($candidate['tags'] as $tag)
                                             <span class="portal-build__chip">{{ $tag }}</span>
                                         @endforeach
-                                        <span @class(['portal-build__badge', 'is-yes' => $status === 'available', 'is-no' => $status === 'unavailable'])>
-                                            {{ $status === 'available' ? 'Available' : ($status === 'unavailable' ? '⚠ Unavailable' : 'No answer') }}
+                                        @php($assumed = $status === null && $rota->availability_mode === \App\Enums\AvailabilityMode::UnavailableOnly)
+                                        <span @class(['portal-build__badge', 'is-yes' => $status === 'available', 'is-no' => $status === 'unavailable']) @if ($assumed) title="Not set: counts as available" @endif>
+                                            {{ $status === 'available' ? 'Available' : ($status === 'unavailable' ? '⚠ Unavailable' : ($assumed ? 'Not set' : 'No answer')) }}
                                         </span>
+                                        @if ($candidate['viaPublicLink'])
+                                            <span class="portal-build__public" title="Given through the public link"><x-filament::icon icon="heroicon-m-link" class="portal-build__public-icon" /><span class="sr-only">Given through the public link</span><span class="portal-build__public-text" aria-hidden="true">Public link</span></span>
+                                        @endif
                                     </button>
                                 </li>
                             @endforeach

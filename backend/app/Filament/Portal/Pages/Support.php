@@ -62,6 +62,12 @@ class Support extends Page
             ]);
     }
 
+    /** @return array<string|int, string> */
+    public function getBreadcrumbs(): array
+    {
+        return [Home::getUrl() => 'Home', 'Support'];
+    }
+
     /** @return array<int, Component> */
     private function faqComponents(): array
     {

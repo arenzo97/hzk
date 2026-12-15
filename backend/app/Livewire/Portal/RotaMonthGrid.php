@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Livewire\Portal;
 
+use App\Models\CalendarSeries;
+use App\Models\Person;
 use App\Models\Rota;
 use App\Models\User;
 use App\Portal\PortalTime;
@@ -17,22 +19,33 @@ use Filament\Actions\Action;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\TimePicker;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Schema;
 use Filament\Schemas\Concerns\InteractsWithSchemas;
 use Filament\Schemas\Contracts\HasSchemas;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
+use Throwable;
 
-/** A month grid of a rota's days: managers pick dates ("dates" mode), members answer them ("availability" mode). */
+/**
+ * A month grid of the section's calendar entries: managers pick the entries the rota covers ("dates" mode),
+ * members answer the rota's dates ("availability" mode).
+ */
 class RotaMonthGrid extends Component implements HasActions, HasSchemas
 {
     use InteractsWithActions;
     use InteractsWithSchemas;
+
+    private const WEEKDAYS = [1 => 'Monday', 2 => 'Tuesday', 3 => 'Wednesday', 4 => 'Thursday', 5 => 'Friday', 6 => 'Saturday', 7 => 'Sunday'];
 
     #[Locked]
     public int $rotaId = 0;
@@ -125,28 +138,41 @@ class RotaMonthGrid extends Component implements HasActions, HasSchemas
         $this->month = $first->month;
     }
 
-    public function clickDay(string $date): void
+    /** Dates mode: adds the section's entry to the rota, or removes it. */
+    public function toggleEntry(int $entryId): void
     {
-        $rota = $this->rota();
-        $day = $this->parseDate($date);
+        $rota = $this->requireManager();
+        $entry = app(RotaCalendar::class)->sectionEntries($rota->section)->whereKey($entryId)->first();
 
-        if ($day === null) {
+        if ($entry === null) {
             return;
         }
 
         try {
-            if ($this->mode === 'dates') {
-                abort_unless($this->canManage(), 403);
-                app(RotaCalendar::class)->toggleDate($rota, $day);
+            app(RotaCalendar::class)->toggleEntry($rota, $entry);
+        } catch (InvalidArgumentException $e) {
+            $this->refuse($e->getMessage());
+        }
+    }
 
-                return;
+    /** Availability mode: cycles the member's answer for one of the rota's dates. */
+    public function answer(int $rotaDateId): void
+    {
+        $rota = $this->rota();
+        $rotaDate = $rota->dates()->whereKey($rotaDateId)->first();
+
+        if ($rotaDate === null || $this->mode !== 'availability') {
+            return;
+        }
+
+        try {
+            $person = $this->user()->person;
+
+            if ($person === null || ! $rota->section->members()->whereKey($person->getKey())->exists()) {
+                throw new InvalidArgumentException('Only members of the section can give availability.');
             }
 
-            $rotaDate = $rota->dates()->whereDate('date', $day->format('Y-m-d'))->first();
-
-            if ($rotaDate !== null) {
-                app(RotaAvailability::class)->cycle($rotaDate, $this->user());
-            }
+            app(RotaAvailability::class)->cycle($rotaDate, $person);
         } catch (InvalidArgumentException $e) {
             $this->refuse($e->getMessage());
         }
@@ -163,61 +189,160 @@ class RotaMonthGrid extends Component implements HasActions, HasSchemas
         }
     }
 
-    public function repeatAction(): Action
+    public function newEntryAction(): Action
     {
-        return Action::make('repeat')
-            ->label('Repeat…')
-            ->icon('heroicon-o-arrow-path')
+        return Action::make('newEntry')
+            ->label('New entry')
+            ->icon('heroicon-o-plus')
             ->color('gray')
-            ->modalHeading('Repeat on a weekday')
-            ->modalSubmitActionLabel('Add dates')
+            ->modalHeading('New team entry')
+            ->modalDescription('Creates an entry on this team\'s calendar and adds it to the rota.')
+            ->modalSubmitActionLabel('Create and add')
+            ->mountUsing(function (Schema $schema, array $arguments, Action $action): void {
+                $date = $this->ymd($arguments['date'] ?? null) ?? PortalTime::today()->format('Y-m-d');
+
+                if (! $this->canManage() || $this->mode !== 'dates' || $date < PortalTime::today()->format('Y-m-d')) {
+                    $action->halt();
+                }
+
+                $schema->fill(['date' => $date]);
+            })
             ->schema([
-                Select::make('weekday')->label('Every')->required()->native(false)->options([
-                    1 => 'Monday', 2 => 'Tuesday', 3 => 'Wednesday', 4 => 'Thursday', 5 => 'Friday', 6 => 'Saturday', 7 => 'Sunday',
-                ]),
-                DatePicker::make('from')->required()->default(fn () => PortalTime::today()->format('Y-m-d')),
-                DatePicker::make('to')->required()->afterOrEqual('from')->default(fn () => PortalTime::today()->addMonths(3)->format('Y-m-d')),
+                DatePicker::make('date')->required()->native(false)->minDate(fn () => PortalTime::today()->format('Y-m-d')),
+                ...$this->entryFields(),
             ])
             ->action(function (array $data): void {
                 $rota = $this->requireManager();
 
                 try {
-                    $added = app(RotaCalendar::class)->addPattern(
-                        $rota,
-                        (int) $data['weekday'],
-                        CarbonImmutable::parse($data['from'], PortalTime::timezone()),
-                        CarbonImmutable::parse($data['to'], PortalTime::timezone()),
-                    );
-                    Notification::make()->success()->title($added === 1 ? '1 date added' : $added.' dates added')->send();
-                } catch (InvalidArgumentException $e) {
-                    $this->refuse($e->getMessage());
+                    app(RotaCalendar::class)->createTeamEntry($rota, $this->user(), $this->entryData($data) + ['date' => $this->ymd($data['date'] ?? null)]);
+                    Notification::make()->success()->title('Entry added')->send();
+                } catch (InvalidArgumentException|AuthorizationException|ValidationException $e) {
+                    $this->refuse($this->reason($e));
                 }
             });
     }
 
-    public function editDateAction(): Action
+    public function addSeriesAction(): Action
     {
-        return Action::make('editDate')
-            ->label('Edit date')
-            ->modalHeading('Edit date')
-            ->fillForm(function (array $arguments): array {
-                $date = $this->requireManager()->dates()->whereKey($arguments['dateId'] ?? 0)->firstOrFail();
-
-                return ['label' => $date->label, 'notes' => $date->notes];
-            })
+        return Action::make('addSeries')
+            ->label('Add a series')
+            ->icon('heroicon-o-arrow-path')
+            ->color('gray')
+            ->modalHeading('Add all entries in a series')
+            ->modalDescription('Adds the series\' upcoming entries on this team\'s calendar. Entries the series gets later are not added automatically.')
+            ->modalSubmitActionLabel('Add entries')
             ->schema([
-                TextInput::make('label')->maxLength(120),
-                Textarea::make('notes')->maxLength(1000),
+                Select::make('series')->required()->native(false)->options(fn (): array => $this->seriesOptions()),
             ])
-            ->action(function (array $data, array $arguments): void {
-                $date = $this->requireManager()->dates()->whereKey($arguments['dateId'] ?? 0)->firstOrFail();
+            ->action(function (array $data): void {
+                $rota = $this->requireManager();
+                $series = CalendarSeries::query()->whereKey(array_keys($this->seriesOptions()))->find($data['series'] ?? 0);
+
+                if ($series === null) {
+                    $this->refuse('That series is not on this team\'s calendar.');
+
+                    return;
+                }
+
+                $added = app(RotaCalendar::class)->addSeries($rota, $series);
+                Notification::make()->success()->title($added === 1 ? '1 date added' : $added.' dates added')->send();
+            });
+    }
+
+    public function newSeriesAction(): Action
+    {
+        return Action::make('newSeries')
+            ->label('New repeating entry')
+            ->icon('heroicon-o-calendar-days')
+            ->color('gray')
+            ->modalHeading('New repeating team entry')
+            ->modalDescription('Creates repeating entries on this team\'s calendar and adds them to the rota.')
+            ->modalSubmitActionLabel('Create and add')
+            ->schema([
+                ...$this->entryFields(),
+                Select::make('freq')->label('Repeats')->required()->native(false)->live()->default('weekly')
+                    ->options(['weekly' => 'Weekly', 'monthly' => 'Monthly']),
+                Select::make('weekday')->label('On')->required()->native(false)->options(self::WEEKDAYS),
+                TextInput::make('interval')->label('Every how many weeks')->integer()->minValue(1)->maxValue(52)->default(1)
+                    ->required(fn (Get $get): bool => $get('freq') === 'weekly')->visible(fn (Get $get): bool => $get('freq') === 'weekly'),
+                Select::make('nth')->label('Which one')->native(false)
+                    ->options([1 => 'First', 2 => 'Second', 3 => 'Third', 4 => 'Fourth', -1 => 'Last'])
+                    ->required(fn (Get $get): bool => $get('freq') === 'monthly')->visible(fn (Get $get): bool => $get('freq') === 'monthly'),
+                DatePicker::make('starts_on')->label('From')->required()->native(false)->default(fn () => PortalTime::today()->format('Y-m-d')),
+                DatePicker::make('until')->label('Until (optional)')->native(false)->afterOrEqual('starts_on'),
+            ])
+            ->action(function (array $data): void {
+                $rota = $this->requireManager();
+                $rule = ($data['freq'] ?? null) === 'monthly'
+                    ? ['freq' => 'monthly', 'weekday' => (int) ($data['weekday'] ?? 0), 'nth' => (int) ($data['nth'] ?? 0)]
+                    : ['freq' => 'weekly', 'weekday' => (int) ($data['weekday'] ?? 0), 'interval' => (int) ($data['interval'] ?? 1)];
 
                 try {
-                    app(RotaCalendar::class)->updateDate($date, $data['label'] ?? null, $data['notes'] ?? null);
-                } catch (InvalidArgumentException $e) {
-                    $this->refuse($e->getMessage());
+                    $added = app(RotaCalendar::class)->createTeamSeries($rota, $this->user(), $this->entryData($data) + [
+                        'rule' => $rule,
+                        'starts_on' => $this->ymd($data['starts_on'] ?? null),
+                        'until' => $this->ymd($data['until'] ?? null),
+                    ]);
+                    Notification::make()->success()->title($added === 1 ? '1 date added' : $added.' dates added')->send();
+                } catch (InvalidArgumentException|AuthorizationException|ValidationException $e) {
+                    $this->refuse($this->reason($e));
                 }
             });
+    }
+
+    /** @return list<Field> */
+    private function entryFields(): array
+    {
+        return [
+            TextInput::make('title')->required()->maxLength(120),
+            TimePicker::make('starts_at')->label('Starts')->seconds(false),
+            TimePicker::make('ends_at')->label('Ends')->seconds(false)->after('starts_at'),
+            TextInput::make('venue')->maxLength(120),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function entryData(array $data): array
+    {
+        return [
+            'title' => $data['title'] ?? null,
+            'starts_at' => $data['starts_at'] ?? null,
+            'ends_at' => $data['ends_at'] ?? null,
+            'venue' => $data['venue'] ?? null,
+        ];
+    }
+
+    private function reason(Throwable $e): string
+    {
+        return match (true) {
+            $e instanceof AuthorizationException => 'You cannot create entries for this team.',
+            $e instanceof ValidationException => (string) collect($e->errors())->flatten()->first(),
+            default => $e->getMessage(),
+        };
+    }
+
+    private function ymd(mixed $value): ?string
+    {
+        return filled($value) ? CarbonImmutable::parse((string) $value, PortalTime::timezone())->format('Y-m-d') : null;
+    }
+
+    /** Series with upcoming entries on this team's calendar. @return array<int, string> */
+    private function seriesOptions(): array
+    {
+        $rota = $this->requireManager();
+        $ids = app(RotaCalendar::class)->sectionEntries($rota->section)
+            ->whereNotNull('calendar_series_id')
+            ->whereDate('date', '>=', PortalTime::today()->format('Y-m-d'))
+            ->distinct()
+            ->pluck('calendar_series_id');
+
+        return CalendarSeries::query()->whereKey($ids)->orderBy('title')->get()
+            ->mapWithKeys(fn (CalendarSeries $s): array => [$s->getKey() => $s->title.($s->starts_at ? ' · '.substr((string) $s->starts_at, 0, 5) : '')])
+            ->all();
     }
 
     private function refuse(string $message): void
@@ -225,17 +350,11 @@ class RotaMonthGrid extends Component implements HasActions, HasSchemas
         Notification::make()->danger()->title($message)->send();
     }
 
-    private function parseDate(string $date): ?CarbonImmutable
-    {
-        $parsed = CarbonImmutable::createFromFormat('!Y-m-d', $date, PortalTime::timezone());
-
-        return $parsed !== false && $parsed->format('Y-m-d') === $date ? $parsed : null;
-    }
-
     public function render(): View
     {
         $rota = $this->rota();
-        $answers = $this->mode === 'availability' ? app(RotaAvailability::class)->forMember($rota, $this->user()) : [];
+        $person = $this->user()->person;
+        $answers = $this->mode === 'availability' && $person instanceof Person ? app(RotaAvailability::class)->forMember($rota, $person) : [];
 
         return view('livewire.portal.rota-month-grid', [
             'rota' => $rota,
@@ -244,7 +363,7 @@ class RotaMonthGrid extends Component implements HasActions, HasSchemas
             'answers' => $answers,
             'manager' => $this->canManage(),
             'canAnswer' => $this->mode === 'availability' && $rota->availability_open
-                && $rota->section->members()->whereKey($this->user()->getKey())->exists(),
+                && $person instanceof Person && $rota->section->members()->whereKey($person->getKey())->exists(),
         ]);
     }
 }

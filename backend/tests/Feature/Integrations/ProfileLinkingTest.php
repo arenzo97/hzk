@@ -4,6 +4,7 @@ namespace Tests\Feature\Integrations\ProfileLinkingTest;
 
 use App\Filament\Pages\Auth\EditProfile;
 use App\Models\Integration;
+use App\Models\PortalSection;
 use App\Models\SocialiteUser;
 use App\Models\User;
 use Filament\Actions\Testing\TestAction;
@@ -15,6 +16,7 @@ use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as OAuthUser;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
+use Tests\Support\Members;
 
 /**
  * @param  array<string, mixed>  $attributes
@@ -232,7 +234,7 @@ it('removes only the user\'s own link on unlink', function () {
 describe('portal profile', function () {
     it('renders for a member without the link action, while admin shows it', function () {
         $member = User::factory()->create();
-        $member->portalSections()->attach(\App\Models\PortalSection::factory()->create(), ['role' => 'member']);
+        Members::add(PortalSection::factory()->create(), $member);
 
         Filament::setCurrentPanel('portal');
         Livewire::actingAs($member)->test(EditProfile::class)

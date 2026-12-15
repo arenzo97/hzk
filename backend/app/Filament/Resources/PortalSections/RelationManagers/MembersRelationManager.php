@@ -4,7 +4,7 @@ namespace App\Filament\Resources\PortalSections\RelationManagers;
 
 use App\Enums\PortalRole;
 use App\Filament\Support\SectionMemberFields;
-use App\Models\User;
+use App\Models\Person;
 use App\Portal\Sections\SectionMembers;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -61,6 +61,23 @@ class MembersRelationManager extends RelationManager
 
                         SectionMemberFields::notifyInvite($result);
                     }),
+                Action::make('addWithoutAccount')
+                    ->label('Add without account')
+                    ->icon('heroicon-o-user')
+                    ->visible(fn (): bool => self::canManage())
+                    ->authorize(fn (): bool => self::canManage())
+                    ->schema(SectionMemberFields::withoutAccountSchema())
+                    ->action(function (array $data) use ($members): void {
+                        try {
+                            $members->addWithoutAccount($this->getOwnerRecord(), $data['first_name'], $data['last_name'], $data['email'] ?? null, $data['phone'] ?? null, auth()->user());
+                        } catch (InvalidArgumentException $e) {
+                            Notification::make()->danger()->title($e->getMessage())->send();
+
+                            return;
+                        }
+
+                        Notification::make()->success()->title('Added to the section')->send();
+                    }),
             ])
             ->recordActions([
                 Action::make('changeRole')
@@ -68,8 +85,8 @@ class MembersRelationManager extends RelationManager
                     ->icon('heroicon-o-arrows-right-left')
                     ->authorize(fn (): bool => self::canManage())
                     ->schema([SectionMemberFields::roleSelect()])
-                    ->fillForm(fn (User $record): array => ['role' => $record->portalRoleIn($this->getOwnerRecord())?->value])
-                    ->action(function (User $record, array $data) use ($members): void {
+                    ->fillForm(fn (Person $record): array => ['role' => $record->pivot?->role?->value])
+                    ->action(function (Person $record, array $data) use ($members): void {
                         $members->changeRole($this->getOwnerRecord(), $record, PortalRole::from($data['role']), auth()->user(), asHzkAdmin: true);
                         Notification::make()->success()->title('Role updated')->send();
                     }),
@@ -78,18 +95,36 @@ class MembersRelationManager extends RelationManager
                     ->icon('heroicon-o-tag')
                     ->authorize(fn (): bool => self::canManage())
                     ->schema([SectionMemberFields::tagsInput($this->getOwnerRecord())])
-                    ->fillForm(fn (User $record): array => ['tags' => $record->pivot?->tags ?? []])
-                    ->action(function (User $record, array $data) use ($members): void {
+                    ->fillForm(fn (Person $record): array => ['tags' => $record->pivot?->tags ?? []])
+                    ->action(function (Person $record, array $data) use ($members): void {
                         $members->setTags($this->getOwnerRecord(), $record, $data['tags'] ?? []);
                         Notification::make()->success()->title('Tags updated')->send();
+                    }),
+                Action::make('inviteExisting')
+                    ->label('Invite')
+                    ->icon('heroicon-o-envelope')
+                    ->authorize(fn (): bool => self::canManage())
+                    ->visible(fn (Person $record): bool => self::canManage() && $record->user === null)
+                    ->schema(SectionMemberFields::inviteExistingSchema())
+                    ->fillForm(fn (Person $record): array => ['email' => $record->email])
+                    ->action(function (Person $record, array $data) use ($members): void {
+                        try {
+                            $result = $members->inviteExisting($this->getOwnerRecord(), $record, $data['email'], auth()->user());
+                        } catch (InvalidArgumentException $e) {
+                            Notification::make()->danger()->title($e->getMessage())->send();
+
+                            return;
+                        }
+
+                        SectionMemberFields::notifyInvite($result);
                     }),
                 Action::make('resendInvite')
                     ->label('Resend invite')
                     ->icon('heroicon-o-envelope')
                     ->authorize(fn (): bool => self::canManage())
-                    ->visible(fn (User $record): bool => self::canManage() && $members->isPending($record))
+                    ->visible(fn (Person $record): bool => self::canManage() && $members->isPendingMember($record))
                     ->requiresConfirmation()
-                    ->action(function (User $record) use ($members): void {
+                    ->action(function (Person $record) use ($members): void {
                         try {
                             $members->resendInvite($this->getOwnerRecord(), $record);
                         } catch (InvalidArgumentException $e) {
@@ -105,7 +140,7 @@ class MembersRelationManager extends RelationManager
                     ->color('danger')
                     ->authorize(fn (): bool => self::canManage())
                     ->requiresConfirmation()
-                    ->action(function (User $record) use ($members): void {
+                    ->action(function (Person $record) use ($members): void {
                         $members->remove($this->getOwnerRecord(), $record, auth()->user(), asHzkAdmin: true);
                         Notification::make()->success()->title('Removed from the section')->send();
                     }),

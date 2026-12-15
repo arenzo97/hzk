@@ -15,6 +15,7 @@ use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
+use Tests\Support\Members;
 
 beforeEach(function () {
     Filament::setCurrentPanel('admin');
@@ -26,7 +27,7 @@ beforeEach(function () {
 function addMember(PortalSection $section, PortalRole $role = PortalRole::Member, array $attrs = []): User
 {
     $user = User::factory()->create($attrs);
-    $section->members()->attach($user, ['role' => $role->value]);
+    Members::add($section, $user, $role);
 
     return $user;
 }
@@ -92,12 +93,12 @@ it('changes a role and removes the last admin from admin', function () {
 
     $test = Livewire::test(MembersRelationManager::class, ['ownerRecord' => $section, 'pageClass' => EditPortalSection::class]);
 
-    $test->callTableAction('changeRole', $lone, data: ['role' => PortalRole::Member->value])
+    $test->callTableAction('changeRole', $lone->person, data: ['role' => PortalRole::Member->value])
         ->assertHasNoTableActionErrors();
     expect($lone->portalRoleIn($section))->toBe(PortalRole::Member);
 
-    $section->members()->updateExistingPivot($lone->id, ['role' => PortalRole::Admin->value]);
-    $test->callTableAction('remove', $lone);
+    $section->members()->updateExistingPivot($lone->person_id, ['role' => PortalRole::Admin->value]);
+    $test->callTableAction('remove', $lone->person);
     expect($section->members()->count())->toBe(0);
 });
 
@@ -108,8 +109,8 @@ it('hides resend for a member who has signed in and shows it while pending', fun
     $this->actingAs($this->admin);
 
     Livewire::test(MembersRelationManager::class, ['ownerRecord' => $section, 'pageClass' => EditPortalSection::class])
-        ->assertTableActionHidden('resendInvite', $joined)
-        ->assertTableActionVisible('resendInvite', $pending);
+        ->assertTableActionHidden('resendInvite', $joined->person)
+        ->assertTableActionVisible('resendInvite', $pending->person);
 });
 
 it('allows reordering only with Reorder:PortalSection', function () {
@@ -155,9 +156,9 @@ it('refuses member management to a role without Update:PortalSection', function 
     };
 
     $attempt(fn ($t) => $t->callTableAction('invite', data: ['email' => 'x@example.com', 'first_name' => 'X', 'last_name' => 'Y', 'role' => PortalRole::Member->value]));
-    $attempt(fn ($t) => $t->callTableAction('changeRole', $member, data: ['role' => PortalRole::Admin->value]));
-    $attempt(fn ($t) => $t->callTableAction('resendInvite', $member));
-    $attempt(fn ($t) => $t->callTableAction('remove', $member));
+    $attempt(fn ($t) => $t->callTableAction('changeRole', $member->person, data: ['role' => PortalRole::Admin->value]));
+    $attempt(fn ($t) => $t->callTableAction('resendInvite', $member->person));
+    $attempt(fn ($t) => $t->callTableAction('remove', $member->person));
 
     expect(User::where('email', 'x@example.com')->exists())->toBeFalse()
         ->and($member->portalRoleIn($section))->toBe(PortalRole::Member)

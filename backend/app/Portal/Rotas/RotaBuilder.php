@@ -4,15 +4,17 @@ declare(strict_types=1);
 
 namespace App\Portal\Rotas;
 
+use App\Enums\AvailabilityMode;
 use App\Enums\AvailabilityStatus;
+use App\Models\Person;
 use App\Models\PortalSection;
 use App\Models\Rota;
 use App\Models\RotaAssignment;
 use App\Models\RotaAvailability;
 use App\Models\RotaDate;
 use App\Models\RotaRole;
-use App\Models\User;
 use App\Portal\PortalTime;
+use App\Portal\Rotas\RotaAvailability as AvailabilityService;
 use App\Portal\Tags;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -35,6 +37,7 @@ class RotaBuilder
             $rota = $section->rotas()->create([
                 'name' => trim($data['name']),
                 'description' => filled($data['description'] ?? null) ? trim($data['description']) : null,
+                'availability_mode' => AvailabilityMode::tryFrom((string) ($data['availability_mode'] ?? '')) ?? AvailabilityMode::AvailableUnavailable,
             ]);
 
             $names = [];
@@ -87,8 +90,8 @@ class RotaBuilder
         $role->delete();
     }
 
-    /** Returns the existing row when the (date, user, role) assignment is already there, including a concurrent insert. */
-    public function assign(RotaDate $date, User $user, ?RotaRole $role): RotaAssignment
+    /** Returns the existing row when the (date, person, role) assignment is already there, including a concurrent insert. */
+    public function assign(RotaDate $date, Person $person, ?RotaRole $role): RotaAssignment
     {
         $rota = $date->rota;
 
@@ -100,11 +103,11 @@ class RotaBuilder
             throw new InvalidArgumentException('That role belongs to another rota.');
         }
 
-        if (! $rota->section->members()->whereKey($user->getKey())->exists()) {
+        if (! $rota->section->members()->whereKey($person->getKey())->exists()) {
             throw new InvalidArgumentException('Only members of the section can be assigned.');
         }
 
-        $existing = fn (): ?RotaAssignment => $this->query($date, $user, $role)->first();
+        $existing = fn (): ?RotaAssignment => $this->query($date, $person, $role)->first();
 
         if ($found = $existing()) {
             return $found;
@@ -113,7 +116,7 @@ class RotaBuilder
         try {
             return DB::transaction(fn () => RotaAssignment::query()->create([
                 'rota_date_id' => $date->getKey(),
-                'user_id' => $user->getKey(),
+                'person_id' => $person->getKey(),
                 'rota_role_id' => $role?->getKey(),
             ]));
         } catch (UniqueConstraintViolationException) {
@@ -121,34 +124,52 @@ class RotaBuilder
         }
     }
 
-    public function unassign(RotaDate $date, User $user, ?RotaRole $role): void
+    /** Blank clears the note; at most 80 characters. */
+    public function setNote(RotaAssignment $assignment, ?string $note): void
+    {
+        $note = trim((string) $note);
+
+        if (mb_strlen($note) > 80) {
+            throw new InvalidArgumentException('A note can be at most 80 characters.');
+        }
+
+        if ($assignment->date->date->format('Y-m-d') < PortalTime::today()->format('Y-m-d')) {
+            throw new InvalidArgumentException('Past dates cannot be changed.');
+        }
+
+        $assignment->update(['note' => $note === '' ? null : $note]);
+    }
+
+    public function unassign(RotaDate $date, Person $person, ?RotaRole $role): void
     {
         if ($date->date->format('Y-m-d') < PortalTime::today()->format('Y-m-d')) {
             throw new InvalidArgumentException('Past dates cannot be changed.');
         }
 
-        $this->query($date, $user, $role)->delete();
+        $this->query($date, $person, $role)->delete();
     }
 
     /**
      * Section members only. "Suggested" shares at least one tag with the role's suggested tags; both groups are
      * alphabetical, with no ranking by matches or availability. Without suggested tags everyone is in "others".
+     * Availability is the effective answer: null is Not set (in unavailable-only mode that means available).
      *
-     * @return array{suggested: Collection<int, array{user: User, tags: array<int, string>, availability: ?AvailabilityStatus}>, others: Collection<int, array{user: User, tags: array<int, string>, availability: ?AvailabilityStatus}>}
+     * @return array{suggested: Collection<int, array{person: Person, tags: array<int, string>, availability: ?AvailabilityStatus, viaPublicLink: bool}>, others: Collection<int, array{person: Person, tags: array<int, string>, availability: ?AvailabilityStatus, viaPublicLink: bool}>}
      */
     public function candidateGroups(Rota $rota, RotaDate $date, ?RotaRole $role): array
     {
         $wanted = $role?->suggested_tags ?? [];
-        $answers = RotaAvailability::query()->where('rota_date_id', $date->getKey())->pluck('status', 'user_id');
+        $answers = RotaAvailability::query()->where('rota_date_id', $date->getKey())->get()->keyBy('person_id');
 
         $rows = $rota->section->members()->get()
-            ->map(fn (User $user): array => [
-                'user' => $user,
-                'tags' => array_values($user->pivot?->tags ?? []),
-                'availability' => $answers->get($user->getKey()),
+            ->map(fn (Person $person): array => [
+                'person' => $person,
+                'tags' => array_values($person->pivot?->tags ?? []),
+                'availability' => app(AvailabilityService::class)->effective($rota, $answers->get($person->getKey())?->status),
+                'viaPublicLink' => $answers->get($person->getKey())?->source === AvailabilityService::SOURCE_PUBLIC_LINK,
             ])
-            ->sort(fn (array $a, array $b): int => [mb_strtolower($a['user']->name), $a['user']->getKey()]
-                <=> [mb_strtolower($b['user']->name), $b['user']->getKey()])
+            ->sort(fn (array $a, array $b): int => [mb_strtolower($a['person']->name), $a['person']->getKey()]
+                <=> [mb_strtolower($b['person']->name), $b['person']->getKey()])
             ->values();
 
         [$suggested, $others] = $rows->partition(fn (array $row): bool => array_intersect($wanted, $row['tags']) !== []);
@@ -174,7 +195,7 @@ class RotaBuilder
     public function dateStatus(Rota $rota): array
     {
         $roleIds = $rota->roles()->pluck('id')->all();
-        $dates = $rota->dates()->get(['id', 'completed_at']);
+        $dates = $rota->dates()->without('entry')->get(['rota_dates.id', 'rota_dates.completed_at']);
         $filled = RotaAssignment::query()
             ->whereIn('rota_date_id', $dates->pluck('id'))
             ->get(['rota_date_id', 'rota_role_id'])
@@ -205,11 +226,11 @@ class RotaBuilder
     }
 
     /** @return Builder<RotaAssignment> */
-    private function query(RotaDate $date, User $user, ?RotaRole $role)
+    private function query(RotaDate $date, Person $person, ?RotaRole $role)
     {
         return RotaAssignment::query()
             ->where('rota_date_id', $date->getKey())
-            ->where('user_id', $user->getKey())
+            ->where('person_id', $person->getKey())
             ->when($role === null, fn ($q) => $q->whereNull('rota_role_id'), fn ($q) => $q->where('rota_role_id', $role->getKey()));
     }
 }

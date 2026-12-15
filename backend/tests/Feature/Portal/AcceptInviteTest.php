@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Portal\AcceptInviteTest;
 
-use App\Enums\PortalRole;
 use App\Filament\Portal\Pages\Auth\AcceptInvite;
 use App\Models\PortalSection;
 use App\Models\User;
@@ -10,13 +9,14 @@ use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Livewire\Livewire;
+use Tests\Support\Members;
 
 const EXPIRED = 'This invite link has expired. Ask the person who invited you to send a new one.';
 
 beforeEach(function () {
     Filament::setCurrentPanel('portal');
     $this->user = User::factory()->create(['email' => 'new@example.com', 'password' => null]);
-    PortalSection::factory()->create()->members()->attach($this->user, ['role' => PortalRole::Member->value]);
+    Members::add(PortalSection::factory()->create(), $this->user);
     $this->token = Password::broker('invites')->createToken($this->user);
     $this->url = 'http://portal.hzk.test/invite/'.$this->token.'?email=new@example.com';
 });
@@ -78,7 +78,7 @@ it('shows the expired message once the person has no portal access left', functi
 
 it('rejects an ordinary password-reset token for a user who has a password', function () {
     $user = User::factory()->create(['email' => 'has@example.com', 'password' => 'Old-Passw0rd!x']);
-    PortalSection::factory()->create()->members()->attach($user, ['role' => PortalRole::Member->value]);
+    Members::add(PortalSection::factory()->create(), $user);
     $token = Password::broker()->createToken($user);
 
     $this->get('http://portal.hzk.test/invite/'.$token.'?email=has@example.com')->assertOk()->assertSee(EXPIRED)->assertDontSee('Confirm password');

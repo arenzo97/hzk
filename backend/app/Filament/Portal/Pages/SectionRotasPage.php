@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Portal\Pages;
 
+use App\Enums\AvailabilityMode;
 use App\Models\PortalSection;
 use App\Models\Rota;
 use App\Models\User;
@@ -49,6 +50,16 @@ class SectionRotasPage extends Page
         return $this->section()->name.' rotas';
     }
 
+    /** @return array<string|int, string> Home > Section > Rotas */
+    public function getBreadcrumbs(): array
+    {
+        return [
+            Home::getUrl() => 'Home',
+            SectionPage::getUrl(['slug' => $this->sectionSlug]) => $this->section()->name,
+            'Rotas',
+        ];
+    }
+
     /** Re-resolved on every request; a non-visible section is a 404. */
     public function section(): PortalSection
     {
@@ -92,6 +103,12 @@ class SectionRotasPage extends Page
                 ->schema([
                     TextInput::make('name')->required()->maxLength(120),
                     Textarea::make('description')->maxLength(1000),
+                    Select::make('availability_mode')
+                        ->label('Availability')
+                        ->options(collect(AvailabilityMode::cases())->mapWithKeys(fn (AvailabilityMode $m) => [$m->value => $m->label()])->all())
+                        ->default(AvailabilityMode::AvailableUnavailable->value)
+                        ->required()
+                        ->selectablePlaceholder(false),
                     Select::make('copy_roles_from')
                         ->label('Copy roles from…')
                         ->helperText('Copies role names, suggested tags and order. Roles you add below come after.')

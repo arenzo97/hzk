@@ -11,12 +11,11 @@ return new class extends Migration
         Schema::create('rota_dates', function (Blueprint $table) {
             $table->id();
             $table->foreignId('rota_id')->constrained('rotas')->cascadeOnDelete();
-            $table->date('date');
-            $table->string('label')->nullable();
-            $table->text('notes')->nullable();
+            $table->foreignId('calendar_entry_id')->constrained('calendar_entries')->cascadeOnDelete();
+            $table->timestamp('completed_at')->nullable();
             $table->timestamps();
 
-            $table->unique(['rota_id', 'date']);
+            $table->unique(['rota_id', 'calendar_entry_id']);
         });
     }
 

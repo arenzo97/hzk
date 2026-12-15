@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\CalendarModuleKind;
 use App\Enums\PortalRole;
 use Database\Factories\PortalSectionFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -25,11 +26,23 @@ class PortalSection extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        static::created(function (PortalSection $section): void {
+            $section->modules()->create(['kind' => CalendarModuleKind::Rota, 'name' => 'Rota', 'sort' => 0]);
+        });
+    }
+
+    public function modules(): HasMany
+    {
+        return $this->hasMany(CalendarModule::class)->orderBy('sort')->orderBy('id');
+    }
+
     public function members(): BelongsToMany
     {
-        return $this->belongsToMany(User::class, 'portal_section_user')
+        return $this->belongsToMany(Person::class, 'portal_section_person')
             ->using(PortalMembership::class)
-            ->withPivot('role', 'invited_by', 'tags')
+            ->withPivot('role', 'tags', 'invited_by')
             ->withTimestamps();
     }
 

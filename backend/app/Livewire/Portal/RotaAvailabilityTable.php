@@ -42,13 +42,14 @@ class RotaAvailabilityTable extends Component
     public function render(): View
     {
         $rota = $this->rota();
-        $members = $rota->section->members()->orderBy('users.first_name')->orderBy('users.last_name')->get();
+        $members = $rota->section->members()->orderBy('people.first_name')->orderBy('people.last_name')->get();
         $dates = $rota->dates()->get();
 
         $answers = Answer::query()
             ->whereIn('rota_date_id', $dates->modelKeys())
             ->get()
-            ->mapWithKeys(fn (Answer $a) => [$a->rota_date_id.'-'.$a->user_id => $a->status->value]);
+            ->mapWithKeys(fn (Answer $a) => [$a->rota_date_id.'-'.$a->person_id => app(RotaAvailability::class)->effective($rota, $a->status)?->value])
+            ->filter();
 
         return view('livewire.portal.rota-availability-table', [
             'rota' => $rota,

@@ -5,12 +5,12 @@ use App\Filament\Portal\Pages\Support;
 use App\Filament\Resources\PortalFeedback\Pages\ListPortalFeedback;
 use App\Filament\Resources\PortalFeedback\Pages\ViewPortalFeedback;
 use App\Filament\Resources\PortalFeedback\PortalFeedbackResource;
+use App\Http\Middleware\AuthenticatePortal;
 use App\Models\PortalFaqTopic;
 use App\Models\PortalFeedback;
 use App\Models\PortalSection;
 use App\Models\User;
 use App\Portal\Support\FeedbackInbox;
-use App\Http\Middleware\AuthenticatePortal;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
@@ -19,12 +19,13 @@ use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
+use Tests\Support\Members;
 
 function feedbackMember(): User
 {
     $user = User::factory()->create();
     RateLimiter::clear('portal-feedback:'.$user->id);
-    $user->portalSections()->attach(PortalSection::factory()->create(), ['role' => 'member']);
+    Members::add(PortalSection::factory()->create(), $user);
 
     return $user;
 }

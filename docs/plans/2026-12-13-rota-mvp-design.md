@@ -28,7 +28,7 @@ The rota is the portal's main selling point.
 - Reminders before a date. (The only extra emails are the one-off "give your availability" request and "rota withdrawn".)
 - Websockets (Laravel Reverb) and instant sync. Polling only.
 - ChurchSuite sync (designed for later; see "Data ownership").
-- More than one entry per day in one rota. Use two rotas (for example "Morning" and "Evening") or the date's label.
+- ~~More than one entry per day in one rota. Use two rotas (for example "Morning" and "Evening") or the date's label.~~ Superseded by the [calendar design](2026-12-14-calendar-design.md): rota dates point at calendar entries, and a day can have several.
 - Times and calendar invites (`.ics`).
 - Admin-panel screens for building rotas. Rotas are managed in the portal.
 - Editable rota email templates. They use fixed copy for now and can join Portal → Email settings later.

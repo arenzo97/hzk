@@ -8,15 +8,15 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('rota_dates', function (Blueprint $table) {
-            $table->timestamp('completed_at')->nullable();
+        Schema::table('users', function (Blueprint $table) {
+            $table->foreignId('person_id')->nullable()->unique()->constrained('people')->nullOnDelete();
         });
     }
 
     public function down(): void
     {
-        Schema::table('rota_dates', function (Blueprint $table) {
-            $table->dropColumn('completed_at');
+        Schema::table('users', function (Blueprint $table) {
+            $table->dropConstrainedForeignId('person_id');
         });
     }
 };

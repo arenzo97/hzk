@@ -15,6 +15,7 @@ return new class extends Migration
             $table->text('description')->nullable();
             $table->string('status')->default('draft')->comment('draft | published');
             $table->boolean('availability_open')->default(false);
+            $table->string('availability_mode')->default('available_unavailable')->comment('available_unavailable | unavailable_only');
             $table->timestamp('availability_requested_at')->nullable();
             $table->timestamp('published_at')->nullable();
             $table->timestamp('changes_published_at')->nullable();

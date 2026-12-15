@@ -6,12 +6,14 @@ namespace App\Filament\Portal\Pages;
 
 use App\Enums\PortalRole;
 use App\Filament\Support\SectionMemberFields;
+use App\Models\Person;
 use App\Models\PortalSection;
 use App\Models\User;
 use App\Portal\Sections\LastAdminException;
 use App\Portal\Sections\SectionDirectory;
 use App\Portal\Sections\SectionMembers;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
 use Filament\Notifications\Notification;
@@ -56,6 +58,16 @@ class SectionMembersPage extends Page implements HasActions, HasSchemas, HasTabl
     }
 
     /** Re-resolved and re-authorised on every request, so a stale page can never act on a section. */
+    /** @return array<string|int, string> Home > Section > Members */
+    public function getBreadcrumbs(): array
+    {
+        return [
+            Home::getUrl() => 'Home',
+            SectionPage::getUrl(['slug' => $this->sectionSlug]) => $this->section()->name,
+            'Members',
+        ];
+    }
+
     public function section(): PortalSection
     {
         /** @var User $user */
@@ -78,7 +90,7 @@ class SectionMembersPage extends Page implements HasActions, HasSchemas, HasTabl
 
         return $table
             ->relationship(fn () => $this->section()->members())
-            ->inverseRelationship('portalSections')
+            ->inverseRelationship('sections')
             ->recordTitleAttribute('name')
             ->columns(SectionMemberFields::columns($members))
             ->headerActions([
@@ -96,14 +108,22 @@ class SectionMembersPage extends Page implements HasActions, HasSchemas, HasTabl
                             auth()->user(),
                         )));
                     }),
+                Action::make('addWithoutAccount')
+                    ->label('Add without account')
+                    ->icon('heroicon-o-user')
+                    ->schema(SectionMemberFields::withoutAccountSchema())
+                    ->action(fn (array $data) => $this->attempt(function () use ($members, $data): void {
+                        $members->addWithoutAccount($this->section(), $data['first_name'], $data['last_name'], $data['email'] ?? null, $data['phone'] ?? null, auth()->user());
+                        Notification::make()->success()->title('Added to the section')->send();
+                    })),
             ])
-            ->recordActions([
+            ->recordActions([ActionGroup::make([
                 Action::make('changeRole')
                     ->label('Change role')
                     ->icon('heroicon-o-arrows-right-left')
                     ->schema([SectionMemberFields::roleSelect()])
-                    ->fillForm(fn (User $record): array => ['role' => $record->portalRoleIn($this->section())?->value])
-                    ->action(fn (User $record, array $data) => $this->attempt(function () use ($members, $record, $data): void {
+                    ->fillForm(fn (Person $record): array => ['role' => $record->pivot?->role?->value])
+                    ->action(fn (Person $record, array $data) => $this->attempt(function () use ($members, $record, $data): void {
                         $members->changeRole($this->section(), $record, PortalRole::from($data['role']), auth()->user(), $this->asHzkAdmin());
                         Notification::make()->success()->title('Role updated')->send();
                     })),
@@ -111,17 +131,26 @@ class SectionMembersPage extends Page implements HasActions, HasSchemas, HasTabl
                     ->label('Edit tags')
                     ->icon('heroicon-o-tag')
                     ->schema([SectionMemberFields::tagsInput($this->section())])
-                    ->fillForm(fn (User $record): array => ['tags' => $record->pivot?->tags ?? []])
-                    ->action(fn (User $record, array $data) => $this->attempt(function () use ($members, $record, $data): void {
+                    ->fillForm(fn (Person $record): array => ['tags' => $record->pivot?->tags ?? []])
+                    ->action(fn (Person $record, array $data) => $this->attempt(function () use ($members, $record, $data): void {
                         $members->setTags($this->section(), $record, $data['tags'] ?? []);
                         Notification::make()->success()->title('Tags updated')->send();
+                    })),
+                Action::make('inviteExisting')
+                    ->label('Invite')
+                    ->icon('heroicon-o-envelope')
+                    ->visible(fn (Person $record): bool => $record->user === null)
+                    ->schema(SectionMemberFields::inviteExistingSchema())
+                    ->fillForm(fn (Person $record): array => ['email' => $record->email])
+                    ->action(fn (Person $record, array $data) => $this->attempt(function () use ($members, $record, $data): void {
+                        SectionMemberFields::notifyInvite($members->inviteExisting($this->section(), $record, $data['email'], auth()->user()));
                     })),
                 Action::make('resendInvite')
                     ->label('Resend invite')
                     ->icon('heroicon-o-envelope')
-                    ->visible(fn (User $record): bool => $members->isPending($record))
+                    ->visible(fn (Person $record): bool => $members->isPendingMember($record))
                     ->requiresConfirmation()
-                    ->action(fn (User $record) => $this->attempt(function () use ($members, $record): void {
+                    ->action(fn (Person $record) => $this->attempt(function () use ($members, $record): void {
                         $members->resendInvite($this->section(), $record);
                         Notification::make()->success()->title('Invite sent again')->send();
                     })),
@@ -130,11 +159,11 @@ class SectionMembersPage extends Page implements HasActions, HasSchemas, HasTabl
                     ->icon('heroicon-o-user-minus')
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->action(fn (User $record) => $this->attempt(function () use ($members, $record): void {
+                    ->action(fn (Person $record) => $this->attempt(function () use ($members, $record): void {
                         $members->remove($this->section(), $record, auth()->user(), $this->asHzkAdmin());
                         Notification::make()->success()->title('Removed from the section')->send();
                     })),
-            ]);
+            ])->icon('heroicon-m-ellipsis-vertical')->label('Actions')]);
     }
 
     /** Holders of ManageAllMembers act as Hezekiah admins, who may remove a last admin. */

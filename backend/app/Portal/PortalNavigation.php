@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Portal;
 
 use App\Enums\PortalRole;
+use App\Filament\Portal\Pages\CalendarManager;
 use App\Filament\Portal\Pages\Home;
 use App\Filament\Portal\Pages\SectionPage;
 use App\Filament\Portal\Pages\Support;
 use App\Models\PortalSection;
 use App\Models\User;
+use App\Portal\Calendar\CalendarEntries;
 use App\Portal\Sections\SectionDirectory;
 use Filament\Navigation\NavigationBuilder;
 use Filament\Navigation\NavigationItem;
@@ -38,6 +40,13 @@ class PortalNavigation
                     ->isActiveWhen(fn (): bool => request()->is('sections/'.$section->slug, 'sections/'.$section->slug.'/*'))
                     ->badge($badge = self::badge($user, $section), $badge === 'Admin' ? 'primary' : 'gray');
             }
+        }
+
+        if ($user instanceof User && app(CalendarEntries::class)->holdsManage($user)) {
+            $items[] = NavigationItem::make('Calendar')
+                ->icon('heroicon-o-calendar-days')
+                ->url(fn (): string => CalendarManager::getUrl())
+                ->isActiveWhen(fn (): bool => request()->is('calendar'));
         }
 
         $items[] = NavigationItem::make('Support')

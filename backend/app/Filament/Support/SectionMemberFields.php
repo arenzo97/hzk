@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Filament\Support;
 
 use App\Enums\PortalRole;
+use App\Models\Person;
 use App\Models\PortalSection;
-use App\Models\User;
 use App\Portal\Sections\InviteResult;
 use App\Portal\Sections\SectionMembers;
 use App\Portal\Tags;
@@ -49,26 +49,49 @@ class SectionMemberFields
         ];
     }
 
+    /** @return array<int, mixed> */
+    public static function withoutAccountSchema(): array
+    {
+        return [
+            TextInput::make('first_name')->required(),
+            TextInput::make('last_name')->required(),
+            TextInput::make('email')->email()->helperText('Optional. Lets you invite them later.'),
+            TextInput::make('phone')->tel(),
+        ];
+    }
+
+    /** @return array<int, mixed> */
+    public static function inviteExistingSchema(): array
+    {
+        return [TextInput::make('email')->email()->required()];
+    }
+
     /** @return array<int, TextColumn> */
     public static function columns(SectionMembers $members): array
     {
         return [
             TextColumn::make('name')->label('Name'),
-            TextColumn::make('email'),
+            TextColumn::make('email')->visibleFrom('md'),
             TextColumn::make('pivot.role')
                 ->label('Role')
                 ->formatStateUsing(fn ($state): string => self::roleOptions()[$state instanceof PortalRole ? $state->value : $state] ?? (string) $state),
             TextColumn::make('status')
-                ->state(fn (User $record): string => $members->isPending($record) ? 'Invited' : 'Active')
+                ->state(fn (Person $record): string => $record->user === null ? 'No account' : ($members->isPendingMember($record) ? 'Invited' : 'Active'))
                 ->badge()
-                ->color(fn (string $state): string => $state === 'Invited' ? 'warning' : 'success'),
+                ->color(fn (string $state): string => match ($state) {
+                    'No account' => 'gray',
+                    'Invited' => 'warning',
+                    default => 'success',
+                }),
             TextColumn::make('pivot.tags')
                 ->label('Tags')
                 ->badge()
-                ->state(fn (User $record): array => $record->pivot?->tags ?? []),
+                ->state(fn (Person $record): array => $record->pivot?->tags ?? [])
+                ->visibleFrom('md'),
             TextColumn::make('pivot.created_at')
                 ->label('Joined')
-                ->dateTime(),
+                ->dateTime()
+                ->visibleFrom('lg'),
         ];
     }
 

@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Portal\Rotas;
 
-use App\Models\User;
+use App\Models\Person;
 use Carbon\CarbonInterface;
 
 /**
  * What differs between the draft and the published snapshot, for future dates.
  *
- * @phpstan-type Change array{user: User, date: CarbonInterface, label: ?string, role_name: ?string}
+ * @phpstan-type Change array{person: Person, date: CarbonInterface, label: ?string, role_name: ?string, note?: ?string}
  */
 final class RotaChanges
 {
@@ -22,11 +22,10 @@ final class RotaChanges
         public readonly array $added,
         public readonly array $removed,
         public readonly bool $detailsChanged,
-        public readonly bool $announcementChanged = false,
     ) {}
 
     public function isEmpty(): bool
     {
-        return $this->added === [] && $this->removed === [] && ! $this->detailsChanged && ! $this->announcementChanged;
+        return $this->added === [] && $this->removed === [] && ! $this->detailsChanged;
     }
 }

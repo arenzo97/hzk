@@ -8,14 +8,14 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('portal_section_user', function (Blueprint $table) {
+        Schema::table('portal_section_person', function (Blueprint $table) {
             $table->json('tags')->default('[]');
         });
     }
 
     public function down(): void
     {
-        Schema::table('portal_section_user', function (Blueprint $table) {
+        Schema::table('portal_section_person', function (Blueprint $table) {
             $table->dropColumn('tags');
         });
     }

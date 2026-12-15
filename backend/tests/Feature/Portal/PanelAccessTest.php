@@ -1,6 +1,5 @@
 <?php
 
-use App\Enums\PortalRole;
 use App\Filament\Resources\Users\Pages\CreateUser;
 use App\Filament\Resources\Users\Pages\EditUser;
 use App\Models\PortalSection;
@@ -9,10 +8,11 @@ use Filament\Facades\Filament;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Tests\Support\Members;
 
 function joinSection(User $user, PortalSection $section): void
 {
-    $user->portalSections()->attach($section, ['role' => PortalRole::Member->value]);
+    Members::add($section, $user);
 }
 
 it('refuses a user with no role and no sections from both panels', function () {

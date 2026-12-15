@@ -5,6 +5,7 @@ use App\Models\PortalSection;
 use App\Models\User;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Tests\Support\Members;
 
 function policyUser(bool $viewAll): User
 {
@@ -23,7 +24,7 @@ it('decides portal view and member management per case', function (?PortalRole $
     $user = policyUser($viewAll);
 
     if ($role) {
-        $user->portalSections()->attach($section, ['role' => $role->value]);
+        Members::add($section, $user, $role);
     }
 
     expect($user->can('viewInPortal', $section))->toBe($view);

@@ -11,11 +11,12 @@ return new class extends Migration
         Schema::create('rota_availabilities', function (Blueprint $table) {
             $table->id();
             $table->foreignId('rota_date_id')->constrained('rota_dates')->cascadeOnDelete();
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('person_id')->constrained('people')->cascadeOnDelete();
             $table->string('status')->comment('available | unavailable');
+            $table->string('source')->default('portal')->comment('portal | public_link');
             $table->timestamps();
 
-            $table->unique(['rota_date_id', 'user_id']);
+            $table->unique(['rota_date_id', 'person_id']);
         });
     }
 

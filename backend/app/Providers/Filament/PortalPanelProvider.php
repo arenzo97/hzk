@@ -11,6 +11,7 @@ use App\Http\Controllers\Portal\ShareController;
 use App\Http\Middleware\ApplyIntegrationConfig;
 use App\Http\Middleware\AuthenticatePortal;
 use App\Integrations\SignIn\SocialitePluginFactory;
+use App\Livewire\Portal\PublicRota;
 use App\Portal\PortalAssets;
 use App\Portal\PortalBranding;
 use App\Portal\PortalHosts;
@@ -87,6 +88,9 @@ class PortalPanelProvider extends PanelProvider
                     ->name(AcceptInvite::ROUTE);
                 Route::get('share/{token}', ShareController::class)
                     ->name(ShareController::ROUTE);
+                Route::get('r/{token}', PublicRota::class)
+                    ->middleware('throttle:60,1')
+                    ->name('public-rota');
             })
             ->authMiddleware([
                 AuthenticatePortal::class,

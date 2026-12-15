@@ -9,6 +9,7 @@ use App\Models\PortalSection;
 use App\Models\Rota;
 use App\Models\SiteSetting;
 use App\Models\User;
+use App\Portal\Calendar\CalendarModules;
 use App\Portal\Rotas\RotaDirectory;
 use App\Portal\Sections\SectionDirectory;
 use App\Portal\Sections\SectionPages;
@@ -38,14 +39,23 @@ class SectionPage extends Page
         return '/sections/{slug}';
     }
 
+    /** A calendar entry to open on arrival (?entry=, from the portal home), checked by SectionCalendar. */
+    #[Url(as: 'entry')]
+    public ?string $openEntry = null;
+
+    /** Old ?tab=calendar-settings links land on the calendar with its settings panel open (managers only). */
+    #[Locked]
+    public bool $openSettings = false;
+
     public function mount(string $slug): void
     {
         $this->sectionSlug = $slug;
         $this->section();
+        $this->openSettings = $this->tab === 'calendar-settings' && $this->canManageCalendarModules();
         $this->resetInvalidTab();
     }
 
-    /** @return array<string, string> only the tabs that have content for this viewer */
+    /** @return array<string, string> the tabs this viewer gets: the website when it has pages, always the calendar */
     public function tabs(): array
     {
         $tabs = [];
@@ -54,9 +64,7 @@ class SectionPage extends Page
             $tabs['website'] = $this->websiteTabLabel();
         }
 
-        if ($this->canManageRotas() || $this->visibleRotas()->isNotEmpty()) {
-            $tabs['rotas'] = 'Rotas';
-        }
+        $tabs['calendar'] = 'Calendar';
 
         return $tabs;
     }
@@ -74,8 +82,14 @@ class SectionPage extends Page
         return is_string($host) && $host !== '' ? $host : 'Website';
     }
 
+    public function openEntryId(): ?int
+    {
+        return is_string($this->openEntry) && ctype_digit($this->openEntry) ? (int) $this->openEntry : null;
+    }
+
     public function updatedTab(): void
     {
+        $this->openEntry = null;
         $this->resetInvalidTab();
     }
 
@@ -83,6 +97,7 @@ class SectionPage extends Page
     {
         if (array_key_exists($tab, $this->tabs())) {
             $this->tab = $tab;
+            $this->openEntry = null;
         }
     }
 
@@ -98,6 +113,12 @@ class SectionPage extends Page
     public function getTitle(): string|Htmlable
     {
         return $this->section()->name;
+    }
+
+    /** @return array<string|int, string> Home > Section (url => label; an int key renders as the unlinked current page) */
+    public function getBreadcrumbs(): array
+    {
+        return [Home::getUrl() => 'Home', $this->section()->name];
     }
 
     public function section(): PortalSection
@@ -168,6 +189,14 @@ class SectionPage extends Page
         $user = auth()->user();
 
         return app(SectionDirectory::class)->canManageMembers($user, $this->section());
+    }
+
+    public function canManageCalendarModules(): bool
+    {
+        /** @var User $user */
+        $user = auth()->user();
+
+        return app(CalendarModules::class)->canManage($user, $this->section());
     }
 
     public function membersUrl(): string

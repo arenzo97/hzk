@@ -28,12 +28,11 @@
                             <th scope="row">
                                 {{ $row['date']->format('D j M Y') }}
                                 @if ($row['label'])<span class="portal-rota-table__label">{{ $row['label'] }}</span>@endif
-                                @if ($row['notes'])<span class="portal-rota-table__notes">{{ $row['notes'] }}</span>@endif
                             </th>
                             @foreach ($table->roles as $role)
                                 <td>
                                     @foreach ($row['cells'][$role] ?? [] as $person)
-                                        <span @class(['portal-rota-person', 'is-me' => $me !== null && $person['user_id'] === $me])>{{ $person['name'] }}</span>
+                                        <span @class(['portal-rota-person', 'is-me' => $me !== null && $person['person_id'] === $me])>{{ $person['name'] }}@if (filled($person['note'] ?? null)) ({{ $person['note'] }})@endif</span>
                                     @endforeach
                                 </td>
                             @endforeach

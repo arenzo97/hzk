@@ -9,7 +9,7 @@ class PortalMembership extends Pivot
 {
     public $incrementing = true;
 
-    protected $table = 'portal_section_user';
+    protected $table = 'portal_section_person';
 
     protected function casts(): array
     {

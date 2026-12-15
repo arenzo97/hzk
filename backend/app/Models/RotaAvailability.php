@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class RotaAvailability extends Model
 {
-    protected $fillable = ['rota_date_id', 'user_id', 'status'];
+    protected $fillable = ['rota_date_id', 'person_id', 'status', 'source'];
 
     protected function casts(): array
     {
@@ -22,8 +22,8 @@ class RotaAvailability extends Model
         return $this->belongsTo(RotaDate::class, 'rota_date_id');
     }
 
-    public function user(): BelongsTo
+    public function person(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(Person::class);
     }
 }
