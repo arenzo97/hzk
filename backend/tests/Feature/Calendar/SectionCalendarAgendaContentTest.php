@@ -13,6 +13,7 @@ use App\Models\Rota;
 use App\Models\RotaPublishedAssignment;
 use App\Models\User;
 use App\Portal\PortalTime;
+use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
@@ -215,7 +216,8 @@ it('month view chips show venue, the viewer\'s roles and a text preview', functi
     aWrite(aText($this->music, 'Setlist'), $sunday, '<p><strong>Revival</strong> – original key</p><p>'.str_repeat('More songs ', 20).'</p>');
     aWrite(aText($this->media, 'Media private'), $sunday, '<p>Secret plan</p>');
 
-    $html = agenda($member, $this->music)->set('view', 'month')->html();
+    $full = agenda($member, $this->music)->set('view', 'month')->html();
+    $html = substr($full, 0, strpos($full, 'portal-cal__mini'));
 
     expect($html)->toContain('portal-month__venue')
         ->toContain('Main hall')
@@ -313,4 +315,133 @@ it('agenda rota-only entry has no info column', function () {
     agenda($member, $this->music)
         ->assertSeeHtml('portal-cal__col--rota')
         ->assertDontSeeHtml('portal-cal__col--info');
+});
+
+it('agenda groups entries under one month heading per month, in order, across load more', function () {
+    $member = aMember($this->music);
+    foreach (range(1, 55) as $i) {
+        aEntry([$this->music], ['date' => $this->today->addDays($i)->format('Y-m-d'), 'title' => sprintf('Event %02d', $i)]);
+    }
+    $months = collect(range(1, 55))->map(fn ($i) => $this->today->addDays($i)->format('F Y'))->unique()->values()->all();
+    $shownMonths = collect(range(1, 50))->map(fn ($i) => $this->today->addDays($i)->format('F Y'))->unique()->values()->all();
+    $headings = fn (string $html): array => preg_match_all('/<h3 class="portal-cal__month"[^>]*>\s*([^<]+?)\s*<\/h3>/', $html, $m) ? $m[1] : [];
+
+    $component = agenda($member, $this->music);
+    expect($headings($component->html()))->toBe($shownMonths);
+
+    $component->call('loadMore');
+    expect($headings($component->html()))->toBe($months);
+});
+
+it('agenda rota lines put the role and the people in separate stackable parts', function () {
+    $member = aMember($this->music);
+    $sunday = aEntry([$this->music], ['date' => $this->today->addDays(3)->format('Y-m-d'), 'title' => 'Sunday Service']);
+    $rota = Rota::factory()->published()->create(['portal_section_id' => $this->music->id]);
+    aAssign($rota, $sunday, 'Vocals', 1, 'Jane Doe');
+
+    agenda($member, $this->music)
+        ->assertSeeHtmlInOrder(['portal-rota-line', 'calendar-module__role', 'Vocals', 'portal-rota-line__people', 'Jane Doe']);
+});
+
+function miniMonth(): CarbonImmutable
+{
+    return PortalTime::today()->startOfMonth()->addMonthsNoOverflow(2);
+}
+
+function miniView(User $user, PortalSection $section)
+{
+    return agenda($user, $section)->set('view', 'month')->call('nextMonth')->call('nextMonth');
+}
+
+/** The part of the month view that lists the selected day's entries. */
+function dayView(string $html): string
+{
+    $start = strpos($html, 'portal-cal__dayview');
+    expect($start)->not->toBeFalse();
+
+    return substr($html, $start);
+}
+
+it('month view has a mobile mini calendar with day buttons, dots and spoken labels', function () {
+    $member = aMember($this->music);
+    $first = miniMonth();
+    $fourth = $first->addDays(3);
+    $sunday = aEntry([$this->music], ['date' => $fourth->format('Y-m-d'), 'title' => 'Sunday Service']);
+    aEntry([$this->music], ['date' => $fourth->format('Y-m-d'), 'title' => 'Evening prayer']);
+    foreach (range(1, 5) as $i) {
+        aEntry([$this->music], ['date' => $first->addDays(9)->format('Y-m-d'), 'title' => "Busy $i"]);
+    }
+    $rota = Rota::factory()->published()->create(['portal_section_id' => $this->music->id]);
+    aAssign($rota, $sunday, 'Bass', 1, $member->person->name, null, $member->person);
+
+    $html = miniView($member, $this->music)->html();
+    $mini = substr($html, strpos($html, 'portal-cal__mini'));
+
+    expect($html)->toContain('portal-cal__mini')
+        ->and($html)->toContain('portal-month__chip--detail')
+        ->and($mini)->toContain('wire:click="selectDay(\''.$fourth->format('Y-m-d').'\')"')
+        ->and($mini)->toContain('aria-label="'.$fourth->format('l j F').', 2 entries, you&#039;re on the rota"')
+        ->and($mini)->toContain('aria-label="'.$first->addDays(9)->format('l j F').', 5 entries"')
+        ->and($mini)->toContain('aria-label="'.$first->format('l j F').', no entries"')
+        ->and(substr_count($mini, 'portal-cal__dot is-me'))->toBe(1)
+        ->and(preg_match_all('/class="portal-cal__dot[" ]/', $mini))->toBe(5)
+        ->and($mini)->toContain('+2');
+});
+
+it('month view selects the first day with entries and lists them as agenda cards', function () {
+    $member = aMember($this->music);
+    $first = miniMonth();
+    aEntry([$this->music], ['date' => $first->addDays(3)->format('Y-m-d'), 'title' => 'Sunday Service', 'venue' => 'Main hall']);
+    aEntry([$this->music], ['date' => $first->addDays(9)->format('Y-m-d'), 'title' => 'Band rehearsal']);
+
+    $component = miniView($member, $this->music);
+    $html = $component->html();
+
+    expect(dayView($html))->toContain('Sunday Service')
+        ->and(dayView($html))->toContain('portal-cal__card')
+        ->and(dayView($html))->toContain('Main hall')
+        ->and(dayView($html))->not->toContain('Band rehearsal')
+        ->and($html)->toMatch('/aria-label="'.preg_quote($first->addDays(3)->format('l j F'), '/').', 1 entry"\s+aria-pressed="true"/');
+
+    $component->call('selectDay', $first->addDays(9)->format('Y-m-d'))
+        ->assertSet('selectedDay', $first->addDays(9)->format('Y-m-d'));
+    $html = $component->html();
+
+    expect(dayView($html))->toContain('Band rehearsal')
+        ->and(dayView($html))->not->toContain('Sunday Service')
+        ->and($html)->toMatch('/aria-label="'.preg_quote($first->addDays(9)->format('l j F'), '/').', 1 entry"\s+aria-pressed="true"/');
+
+    $component->call('selectDay', $first->addDays(5)->format('Y-m-d'));
+    expect(dayView($component->html()))->toContain('Nothing on this day.');
+
+    $component->call('selectDay', $first->addMonthsNoOverflow(1)->format('Y-m-d'))
+        ->assertSet('selectedDay', $first->addDays(5)->format('Y-m-d'))
+        ->call('selectDay', 'not-a-date')
+        ->assertSet('selectedDay', $first->addDays(5)->format('Y-m-d'));
+});
+
+it('month view selects today when today has entries', function () {
+    $member = aMember($this->music);
+    aEntry([$this->music], ['date' => $this->today->startOfMonth()->format('Y-m-d'), 'title' => 'Earlier thing']);
+    aEntry([$this->music], ['date' => $this->today->format('Y-m-d'), 'title' => 'Today thing']);
+
+    $html = agenda($member, $this->music)->set('view', 'month')->html();
+
+    expect(dayView($html))->toContain('Today thing');
+    if (! $this->today->isSameDay($this->today->startOfMonth())) {
+        expect(dayView($html))->not->toContain('Earlier thing');
+    }
+});
+
+it('month view resets the selected day when the month changes', function () {
+    $member = aMember($this->music);
+    $first = miniMonth();
+    aEntry([$this->music], ['date' => $first->addDays(3)->format('Y-m-d'), 'title' => 'This month']);
+    aEntry([$this->music], ['date' => $first->addMonthsNoOverflow(1)->addDays(6)->format('Y-m-d'), 'title' => 'Next month']);
+
+    $component = miniView($member, $this->music)->call('selectDay', $first->addDays(3)->format('Y-m-d'))
+        ->call('nextMonth')
+        ->assertSet('selectedDay', null);
+
+    expect(dayView($component->html()))->toContain('Next month');
 });

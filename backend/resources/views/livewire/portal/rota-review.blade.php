@@ -69,36 +69,41 @@
                 @if ($kind === 'upcoming' && $list === [])
                     <p class="portal-review__empty">No upcoming dates.</p>
                 @endif
-                <ul class="portal-review__agenda">
-                    @foreach ($list as $item)
-                        <li wire:key="agenda-{{ $item['id'] }}" @class(['portal-review__date', 'is-past' => $item['isPast']])>
-                            <div class="portal-review__when">
-                                <strong>{{ $item['date']->format('D j M Y') }}</strong>
-                                @if ($item['time'])<span class="portal-month__time">{{ $item['time'] }}</span>@endif
-                                <span>{{ $item['title'] }}</span>
-                                @if (! $item['isPast'] && $item['total'] === 0 && $item['warning'])
-                                    <x-portal.warn-icon :label="$item['warning']" />
-                                @endif
-                            </div>
-                            <ul class="portal-review__roles">
-                                @foreach ($item['groups'] as $group)
-                                    <li>
-                                        <span class="portal-review__role">{{ $group['role'] ?? 'People' }}</span>
-                                        @foreach ($group['people'] as $p)
-                                            <x-portal.person-badge :name="$p['name']" :note="$p['note']" :highlight="$me !== null && $p['person_id'] === $me" />
-                                        @endforeach
-                                        @if ($group['people'] === [])
-                                            <span class="portal-review__none">-</span>
-                                            @if (! $item['isPast'] && $group['role'] !== null && in_array($group['role'], $item['missing'], true))
-                                                <x-portal.warn-icon :label="'No one on '.$group['role']" />
-                                            @endif
-                                        @endif
-                                    </li>
-                                @endforeach
-                            </ul>
-                        </li>
-                    @endforeach
-                </ul>
+                @foreach (collect($list)->groupBy(fn ($item) => $item['date']->format('Y-m')) as $monthKey => $monthItems)
+                    <h3 class="portal-cal__month portal-review__month" wire:key="review-month-{{ $kind }}-{{ $monthKey }}">{{ $monthItems->first()['date']->format('F Y') }}</h3>
+                    <ul class="portal-review__agenda">
+                        @foreach ($monthItems as $item)
+                            <li wire:key="agenda-{{ $item['id'] }}" @class(['portal-review__date', 'is-past' => $item['isPast']])>
+                                <div class="portal-review__when">
+                                    <strong>{{ $item['date']->format('D j M Y') }}</strong>
+                                    @if ($item['time'])<span class="portal-month__time">{{ $item['time'] }}</span>@endif
+                                    <span>{{ $item['title'] }}</span>
+                                    @if (! $item['isPast'] && $item['total'] === 0 && $item['warning'])
+                                        <x-portal.warn-icon :label="$item['warning']" />
+                                    @endif
+                                </div>
+                                <ul class="portal-review__roles">
+                                    @foreach ($item['groups'] as $group)
+                                        <li class="portal-rota-line">
+                                            <span class="portal-review__role">{{ $group['role'] ?? 'People' }}</span>
+                                            <span class="portal-rota-line__people">
+                                                @foreach ($group['people'] as $p)
+                                                    <x-portal.person-badge :name="$p['name']" :note="$p['note']" :highlight="$me !== null && $p['person_id'] === $me" />
+                                                @endforeach
+                                                @if ($group['people'] === [])
+                                                    <span class="portal-review__none">-</span>
+                                                    @if (! $item['isPast'] && $group['role'] !== null && in_array($group['role'], $item['missing'], true))
+                                                        <x-portal.warn-icon :label="'No one on '.$group['role']" />
+                                                    @endif
+                                                @endif
+                                            </span>
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endforeach
             @endforeach
         </div>
     @endif

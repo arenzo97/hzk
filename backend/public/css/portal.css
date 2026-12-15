@@ -517,7 +517,9 @@
 .portal-cal__past { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.875rem; }
 .portal-cal__tools { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-left: auto; }
 .portal-cal__empty { opacity: 0.75; }
-.portal-cal__month { margin: 0.5rem 0 0; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.06em; opacity: 0.7; }
+.portal-cal__month { margin: 0.75rem 0 0; padding-bottom: 0.3rem; font-size: 1rem; font-weight: 700; border-bottom: 2px solid var(--primary-600, #333); }
+.portal-cal__month:first-of-type { margin-top: 0; }
+.portal-review__month { margin-bottom: 0.5rem; }
 .portal-cal__list { list-style: none; margin: 0; padding: 0; border-top: 1px solid rgb(0 0 0 / 0.08); }
 .portal-cal__list li { border-bottom: 1px solid rgb(0 0 0 / 0.08); }
 .portal-cal__row { display: grid; grid-template-columns: 4rem 6.5rem minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; width: 100%; padding: 0.55rem 0.4rem; background: transparent; border: 0; cursor: pointer; text-align: left; color: inherit; }
@@ -610,6 +612,37 @@
     .portal-cal__inline .calendar-module > :not(h4) { grid-column: 1; }
     .portal-month__chip--detail .portal-month__venue, .portal-month__chip--detail .portal-month__preview { display: none; }
     .portal-cal__tools { margin-left: 0; }
+}
+
+/* Rota lines: role then people; on narrow screens the people go on the line below the role. */
+.portal-rota-line__people { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.4rem; min-width: 0; }
+@media (max-width: 640px) {
+    .calendar-module-rota li.portal-rota-line, .portal-review__roles > li.portal-rota-line { display: grid; justify-items: start; gap: 0.2rem; }
+    .portal-review__roles .portal-review__role { min-width: 0; }
+}
+
+/* Month view: the detailed grid on wider screens, a dot mini calendar with the tapped day's cards on narrow ones. */
+.portal-cal__mini { display: none; }
+.portal-cal__mini-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.2rem; }
+.portal-cal__mini-dow { text-align: center; font-size: 0.75rem; font-weight: 600; opacity: 0.6; }
+.portal-cal__mini-day { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0.2rem; min-height: 2.9rem; padding: 0.3rem 0 0.25rem; border: 1px solid transparent; border-radius: 0.5rem; background: transparent; color: inherit; cursor: pointer; font: inherit; }
+.portal-cal__mini-day.is-out { cursor: default; }
+.portal-cal__mini-day.is-past { opacity: 0.55; }
+.portal-cal__mini-day.is-today .portal-cal__mini-number { color: var(--primary-600, #333); font-weight: 700; }
+.portal-cal__mini-day.is-selected { background: var(--primary-600, #333); color: #fff; opacity: 1; }
+.portal-cal__mini-day.is-selected .portal-cal__mini-number { color: #fff; }
+.portal-cal__mini-day:focus-visible { outline: 2px solid var(--primary-600, #333); outline-offset: 1px; }
+.portal-cal__mini-number { font-size: 0.9rem; font-weight: 500; line-height: 1; }
+.portal-cal__dots { display: inline-flex; align-items: center; gap: 0.15rem; min-height: 0.45rem; }
+.portal-cal__dot { width: 0.4rem; height: 0.4rem; border-radius: 999px; background: currentColor; opacity: 0.55; }
+.portal-cal__dot.is-holiday { background: transparent; box-shadow: inset 0 0 0 1px currentColor; }
+.portal-cal__dot.is-me { background: var(--warning-400, #fbbf24); opacity: 1; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.25); }
+.portal-cal__more-dots { font-size: 0.6rem; line-height: 1; opacity: 0.8; }
+.portal-cal__dayview { margin-top: 0.75rem; }
+.portal-cal__dayview-title { margin: 0 0 0.35rem; font-weight: 700; }
+@media (max-width: 640px) {
+    .portal-cal__full { display: none; }
+    .portal-cal__mini { display: block; }
 }
 
 /* Calendar settings tab */

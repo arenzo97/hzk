@@ -134,7 +134,7 @@ it('the agenda lists upcoming entries with time, venue and their content', funct
 
     calendar($member, $this->music)
         ->assertSet('view', 'agenda')
-        ->assertSee(mb_strtoupper($date->format('F Y')))
+        ->assertSee($date->format('F Y'))
         ->assertSeeInOrder(['10:30–12:30', 'Sunday Service', 'Main hall', 'Setlist', 'Songs'])
         ->assertSee('Bank holiday')
         ->assertSee('(holiday)')

@@ -10,7 +10,7 @@
         @endif
         <ul>
             @foreach ($rota['roles'] as $role)
-                <li><span class="calendar-module__role">{{ $role['name'] }}</span>@foreach ($role['people'] as $p)<x-portal.person-badge :name="$p['name']" :note="$p['note'] ?? null" :highlight="$me !== null && ($p['person_id'] ?? null) === $me" />@endforeach</li>
+                <li class="portal-rota-line"><span class="calendar-module__role">{{ $role['name'] }}</span><span class="portal-rota-line__people">@foreach ($role['people'] as $p)<x-portal.person-badge :name="$p['name']" :note="$p['note'] ?? null" :highlight="$me !== null && ($p['person_id'] ?? null) === $me" />@endforeach</span></li>
             @endforeach
         </ul>
     @endforeach

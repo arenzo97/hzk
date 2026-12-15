@@ -357,3 +357,19 @@ it('shows people as profile icons in the calendar and full names in the agenda',
 
     review()->call('setView', 'agenda')->assertDontSeeHtml('class="portal-person__name sr-only"')->assertSee('Pat Player');
 });
+
+it('groups the review agenda by month with one heading per month, in order', function () {
+    RotaDate::factory()->for($this->rota)->on(day(40), 'Later service')->create();
+    RotaDate::factory()->for($this->rota)->on(day(75), 'Much later service')->create();
+    $months = collect([3, 10, 17, 40, 75])->map(fn ($n) => PortalTime::today()->addDays($n)->format('F Y'))->unique()->values()->all();
+
+    $html = review()->call('setView', 'agenda')->html();
+    preg_match_all('/<h3 class="portal-cal__month[^"]*"[^>]*>\s*([^<]+?)\s*<\/h3>/', $html, $m);
+
+    expect($m[1])->toBe($months);
+});
+
+it('puts the role and the people in separate stackable parts in the review agenda', function () {
+    review()->call('setView', 'agenda')
+        ->assertSeeHtmlInOrder(['portal-rota-line', 'portal-review__role', 'Drums', 'portal-rota-line__people', 'Pat Player']);
+});

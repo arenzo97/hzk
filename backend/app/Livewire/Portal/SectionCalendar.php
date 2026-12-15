@@ -76,6 +76,10 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
     #[Locked]
     public int $month = 0;
 
+    /** The month view's tapped day (Y-m-d) for the narrow-screen mini calendar; null picks a sensible default. */
+    #[Locked]
+    public ?string $selectedDay = null;
+
     #[Locked]
     public ?int $openEntryId = null;
 
@@ -175,6 +179,26 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
         $first = CarbonImmutable::create($this->year, $this->month, 1)->addMonthsNoOverflow($by);
         $this->year = $first->year;
         $this->month = $first->month;
+        $this->selectedDay = null;
+    }
+
+    /** Selects a day of the shown month in the mini calendar; anything else is ignored. */
+    public function selectDay(string $date): void
+    {
+        if ($this->inShownMonth($date)) {
+            $this->selectedDay = $date;
+        }
+    }
+
+    private function inShownMonth(?string $date): bool
+    {
+        if ($date === null || preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) !== 1) {
+            return false;
+        }
+
+        $day = CarbonImmutable::createFromFormat('!Y-m-d', $date);
+
+        return $day !== null && $day->format('Y-m-d') === $date && $day->year === $this->year && $day->month === $this->month;
     }
 
     public function openEntry(int $entryId): void
@@ -576,9 +600,16 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
     }
 
     /**
-     * The month grid, with a one-line summary per entry chip from the same batched module content as the agenda.
+     * The month grid, with a one-line summary per entry chip from the same batched module content as the agenda,
+     * plus the narrow-screen mini calendar's selected day and its entries' agenda blocks.
      *
-     * @return array{weeks: list<list<array{date: CarbonImmutable, inMonth: bool, isToday: bool, isPast: bool, entries: Collection<int, CalendarEntry>}>>, chips: array<int, array{you: ?string, preview: ?string}>}
+     * @return array{
+     *     weeks: list<list<array{date: CarbonImmutable, inMonth: bool, isToday: bool, isPast: bool, entries: Collection<int, CalendarEntry>}>>,
+     *     chips: array<int, array{you: ?string, preview: ?string, mine: bool}>,
+     *     blocks: array<int, list<array{module: CalendarModule, team: PortalSection, own: bool, data: array}>>,
+     *     selected: ?CarbonImmutable,
+     *     selectedEntries: Collection<int, CalendarEntry>,
+     * }
      */
     private function monthGrid(PortalSection $section): array
     {
@@ -590,10 +621,8 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
         $entries = $this->directory()->entriesFor($this->user(), $section, $start, $end);
         $byDay = $entries->groupBy(fn (CalendarEntry $e): string => $e->date->format('Y-m-d'));
         $me = $this->user()->person_id === null ? null : (int) $this->user()->person_id;
-        $chips = array_map(
-            fn (array $blocks): array => self::chip(self::agendaOrder($blocks), $me),
-            $this->directory()->modulesForEntries($this->user(), $section, $entries),
-        );
+        $blocks = array_map(self::agendaOrder(...), $this->directory()->modulesForEntries($this->user(), $section, $entries));
+        $chips = array_map(fn (array $entryBlocks): array => self::chip($entryBlocks, $me), $blocks);
 
         $weeks = [];
         $week = [];
@@ -614,14 +643,26 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
             }
         }
 
-        return ['weeks' => $weeks, 'chips' => $chips];
+        $selected = $this->inShownMonth($this->selectedDay) ? $this->selectedDay : null;
+        if ($selected === null) {
+            $inMonth = $byDay->keys()->filter(fn (string $key): bool => $this->inShownMonth($key))->sort()->values();
+            $selected = $inMonth->contains($today) ? $today : $inMonth->first();
+        }
+
+        return [
+            'weeks' => $weeks,
+            'chips' => $chips,
+            'blocks' => $blocks,
+            'selected' => $selected === null ? null : CarbonImmutable::createFromFormat('!Y-m-d', $selected, PortalTime::timezone()),
+            'selectedEntries' => $selected === null ? collect() : $byDay->get($selected, collect()),
+        ];
     }
 
     /**
      * "Bass, Vocals (harmony)" for the viewer's published roles, and a plain-text line from the first text module.
      *
      * @param  list<array{module: CalendarModule, team: PortalSection, own: bool, data: array}>  $blocks
-     * @return array{you: ?string, preview: ?string}
+     * @return array{you: ?string, preview: ?string, mine: bool}
      */
     private static function chip(array $blocks, ?int $me): array
     {
@@ -636,7 +677,7 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
             }
         }
 
-        return ['you' => $roles === [] ? null : 'You: '.implode(', ', $roles), 'preview' => $preview];
+        return ['you' => $roles === [] ? null : 'You: '.implode(', ', $roles), 'preview' => $preview, 'mine' => $roles !== []];
     }
 
     /** @return array{entry: CalendarEntry, blocks: list<array{module: CalendarModule, team: PortalSection, own: bool, data: ?array, editable: bool}>}|null */

@@ -29,38 +29,10 @@
             <p class="portal-cal__empty">{{ $showPast ? 'No past entries.' : 'Nothing on the calendar yet.' }}</p>
         @else
             @foreach ($agenda['months'] as $monthKey => $entries)
-                <h3 class="portal-cal__month" wire:key="month-{{ $monthKey }}">{{ mb_strtoupper($entries->first()->date->format('F Y')) }}</h3>
+                <h3 class="portal-cal__month" wire:key="month-{{ $monthKey }}">{{ $entries->first()->date->format('F Y') }}</h3>
                 <ul class="portal-cal__list">
                     @foreach ($entries as $entry)
-                        @php($holiday = $entry->type === \App\Enums\CalendarEntryType::Holiday)
-                        @php($blocks = $agenda['blocks'][$entry->id] ?? [])
-                        <li wire:key="entry-{{ $entry->id }}" @class(['portal-cal__card', 'is-holiday' => $holiday, 'is-compact' => $blocks === []])>
-                            <button type="button" class="portal-cal__row" wire:click="openEntry({{ $entry->id }})">
-                                <span class="portal-cal__date">{{ $entry->date->format('D j') }}</span>
-                                <span class="portal-cal__time">{{ \App\Livewire\Portal\SectionCalendar::timeLabel($entry) }}</span>
-                                <span class="portal-cal__title">{{ $entry->title }}@if (filled($entry->venue)) <span class="portal-cal__venue">· {{ $entry->venue }}</span>@endif</span>
-                                @if ($holiday)
-                                    <span class="portal-cal__holiday">(holiday)</span>
-                                @elseif ($blocks === [])
-                                    <span class="portal-cal__nothing">(nothing added yet)</span>
-                                @endif
-                            </button>
-                            @if ($blocks !== [])
-                                <div class="portal-cal__content"
-                                    x-on:click="if (! $event.target.closest('a, button') && ! window.getSelection()?.toString()) $wire.openEntry({{ $entry->id }})">
-                                    @foreach (collect($blocks)->partition(fn ($block) => $block['module']->kind === \App\Enums\CalendarModuleKind::Rota) as $column => $group)
-                                        @continue($group->isEmpty())
-                                        <div @class(['portal-cal__col', 'portal-cal__col--rota' => $column === 0, 'portal-cal__col--info' => $column === 1])>
-                                            @foreach ($group as $block)
-                                                <div class="portal-cal__inline" wire:key="entry-{{ $entry->id }}-module-{{ $block['module']->id }}">
-                                                    @include('portal.calendar.modules.'.$block['module']->kind->value, ['module' => $block['module'], 'inline' => true, 'me' => $me] + $block['data'])
-                                                </div>
-                                            @endforeach
-                                        </div>
-                                    @endforeach
-                                </div>
-                            @endif
-                        </li>
+                        @include('livewire.portal.partials.calendar-agenda-card', ['entry' => $entry, 'blocks' => $agenda['blocks'][$entry->id] ?? []])
                     @endforeach
                 </ul>
             @endforeach
@@ -77,7 +49,7 @@
                 <button type="button" class="portal-month__nav" wire:click="nextMonth" aria-label="Next month">&rsaquo;</button>
             </div>
 
-            <div class="portal-month__grid" role="grid">
+            <div class="portal-month__grid portal-cal__full">
                 @foreach (['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as $name)
                     <div class="portal-month__dow">{{ $name }}</div>
                 @endforeach
@@ -110,6 +82,61 @@
                         </div>
                     @endforeach
                 @endforeach
+            </div>
+
+            <div class="portal-cal__mini">
+                <div class="portal-cal__mini-grid" role="group" aria-label="{{ $monthLabel }}">
+                    @foreach (['M', 'T', 'W', 'T', 'F', 'S', 'S'] as $name)
+                        <div class="portal-cal__mini-dow" aria-hidden="true">{{ $name }}</div>
+                    @endforeach
+                    @foreach ($grid['weeks'] as $week)
+                        @foreach ($week as $day)
+                            @if (! $day['inMonth'])
+                                <div class="portal-cal__mini-day is-out" aria-hidden="true" wire:key="mini-{{ $day['date']->format('Y-m-d') }}"></div>
+                                @continue
+                            @endif
+                            @php($key = $day['date']->format('Y-m-d'))
+                            @php($count = $day['entries']->count())
+                            @php($dots = $day['entries']->sortBy(fn ($e) => ($grid['chips'][$e->id]['mine'] ?? false) ? 0 : 1)->values())
+                            @php($mine = $dots->contains(fn ($e) => $grid['chips'][$e->id]['mine'] ?? false))
+                            @php($label = $day['date']->format('l j F').', '.($count === 0 ? 'no entries' : $count.' '.($count === 1 ? 'entry' : 'entries')).($mine ? ', you\'re on the rota' : ''))
+                            @php($isSelected = $grid['selected']?->format('Y-m-d') === $key)
+                            <button type="button" wire:key="mini-{{ $key }}" wire:click="selectDay('{{ $key }}')"
+                                aria-label="{{ $label }}"
+                                aria-pressed="{{ $isSelected ? 'true' : 'false' }}"
+                                @class(['portal-cal__mini-day', 'is-past' => $day['isPast'], 'is-today' => $day['isToday'], 'is-selected' => $isSelected])>
+                                <span class="portal-cal__mini-number" aria-hidden="true">{{ $day['date']->day }}</span>
+                                <span class="portal-cal__dots" aria-hidden="true">
+                                    @foreach ($dots->take(3) as $entry)
+                                        <span @class([
+                                            'portal-cal__dot',
+                                            'is-me' => $grid['chips'][$entry->id]['mine'] ?? false,
+                                            'is-holiday' => $entry->type === \App\Enums\CalendarEntryType::Holiday,
+                                        ])></span>
+                                    @endforeach
+                                    @if ($count > 3)<span class="portal-cal__more-dots">+{{ $count - 3 }}</span>@endif
+                                </span>
+                            </button>
+                        @endforeach
+                    @endforeach
+                </div>
+
+                <section class="portal-cal__dayview" aria-live="polite">
+                    @if ($grid['selected'] === null)
+                        <p class="portal-cal__empty">Nothing on the calendar this month.</p>
+                    @else
+                        <h3 class="portal-cal__dayview-title">{{ $grid['selected']->format('l j F') }}</h3>
+                        @if ($grid['selectedEntries']->isEmpty())
+                            <p class="portal-cal__empty">Nothing on this day.</p>
+                        @else
+                            <ul class="portal-cal__list">
+                                @foreach ($grid['selectedEntries'] as $entry)
+                                    @include('livewire.portal.partials.calendar-agenda-card', ['entry' => $entry, 'blocks' => $grid['blocks'][$entry->id] ?? [], 'keyPrefix' => 'day-entry'])
+                                @endforeach
+                            </ul>
+                        @endif
+                    @endif
+                </section>
             </div>
         </div>
     @endif
