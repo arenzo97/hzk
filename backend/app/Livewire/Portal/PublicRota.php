@@ -72,7 +72,7 @@ class PublicRota extends Component
     /** @return Builder<Person> the section's people without an account */
     private function pickable(Rota $rota): Builder
     {
-        return $rota->section->members()->getQuery()->whereDoesntHave('user');
+        return $rota->section->members()->getQuery()->select('people.*')->whereDoesntHave('user');
     }
 
     /** The chosen person, still an account-less member of this rota's section, or a 404. */

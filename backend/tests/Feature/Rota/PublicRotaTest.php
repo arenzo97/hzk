@@ -244,3 +244,16 @@ it('the route is throttled', function () {
 
     $this->get(PR_HOST.'/r/nope')->assertStatus(429);
 });
+
+it('saves availability for the right person when membership ids differ from person ids', function () {
+    $other = PortalSection::factory()->create();
+    foreach ([$this->admin->person, $this->holder->person, $this->guest] as $existing) {
+        Members::add($other, $existing);
+    }
+    $guest = prGuest($this->section, 'Late', 'Guest');
+    expect(\DB::table('portal_section_person')->where('person_id', $guest->id)->value('id'))->not->toBe($guest->id);
+
+    prPage()->call('pick', $guest->id)->call('setAvailability', $this->date->id, 'available')->assertSet('notice', null);
+
+    expect(Answer::query()->where('person_id', $guest->id)->where('rota_date_id', $this->date->id)->value('status'))->toBe(AvailabilityStatus::Available);
+});
