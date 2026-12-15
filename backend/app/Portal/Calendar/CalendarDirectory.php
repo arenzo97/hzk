@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Portal\Calendar;
 
 use App\Enums\CalendarEntryType;
+use App\Enums\CalendarModuleKind;
 use App\Models\CalendarEntry;
 use App\Models\CalendarModule;
 use App\Models\PortalSection;
@@ -32,6 +33,95 @@ class CalendarDirectory
             ->with('sections')
             ->orderBy('date')->orderBy('starts_at')->orderBy('id')
             ->get();
+    }
+
+    /**
+     * The viewer's coming entries across the active sections they are a member of (not every section ViewAll or
+     * ManageAllMembers would show), plus holidays, each once, with the viewer's own published rota roles. Visibility
+     * is entriesFor's for each member section; the queries are a fixed number per member section with entries.
+     *
+     * @return list<array{entry: CalendarEntry, sections: list<PortalSection>, you: list<string>}>|null null when the viewer is a member of no active section
+     */
+    public function upcomingForUser(User $viewer, CarbonImmutable $from, CarbonImmutable $to, int $limit): ?array
+    {
+        $sections = $viewer->person_id === null ? new Collection : PortalSection::query()
+            ->active()
+            ->whereHas('members', fn ($q) => $q->whereKey($viewer->person_id))
+            ->ordered()
+            ->get();
+
+        if ($sections->isEmpty()) {
+            return null;
+        }
+
+        $sectionIds = $sections->modelKeys();
+
+        $entries = CalendarEntry::query()
+            ->whereDate('date', '>=', $from->format('Y-m-d'))
+            ->whereDate('date', '<=', $to->format('Y-m-d'))
+            ->where(fn ($q) => $q
+                ->where('type', CalendarEntryType::Holiday->value)
+                ->orWhereHas('sections', fn ($s) => $s->whereIn('portal_sections.id', $sectionIds)))
+            ->with(['sections' => fn ($q) => $q->whereIn('portal_sections.id', $sectionIds)])
+            ->orderBy('date')->orderBy('starts_at')->orderBy('id')
+            ->limit($limit)
+            ->get();
+
+        $me = $viewer->person_id === null ? null : (int) $viewer->person_id;
+        $you = [];
+
+        foreach ($sections as $section) {
+            $linked = $entries->filter(fn (CalendarEntry $e): bool => $e->sections->contains($section));
+
+            if ($linked->isEmpty()) {
+                continue;
+            }
+
+            foreach ($this->modulesForEntries($viewer, $section, $linked) as $entryId => $blocks) {
+                $you[$entryId] = [...($you[$entryId] ?? []), ...self::myRoles($blocks, $me)];
+            }
+        }
+
+        $order = array_flip($sectionIds);
+
+        return $entries->map(fn (CalendarEntry $e): array => [
+            'entry' => $e,
+            'sections' => $e->sections->sortBy(fn (PortalSection $s): int => $order[$s->getKey()])->values()->all(),
+            'you' => array_values(array_unique($you[$e->getKey()] ?? [])),
+        ])->all();
+    }
+
+    /**
+     * The viewer's roles on the published rotas among these visible modules: "Bass", "Vocals (harmony)".
+     *
+     * @param  list<array{module: CalendarModule, team: PortalSection, own: bool, data: array}>  $blocks
+     * @return list<string>
+     */
+    public static function myRoles(array $blocks, ?int $me): array
+    {
+        if ($me === null) {
+            return [];
+        }
+
+        $roles = [];
+
+        foreach ($blocks as $block) {
+            if ($block['module']->kind !== CalendarModuleKind::Rota) {
+                continue;
+            }
+
+            foreach ($block['data']['rotas'] as $rota) {
+                foreach ($rota['roles'] as $role) {
+                    foreach ($role['people'] as $person) {
+                        if (($person['person_id'] ?? null) === $me) {
+                            $roles[] = $role['name'].(filled($person['note'] ?? null) ? ' ('.$person['note'].')' : '');
+                        }
+                    }
+                }
+            }
+        }
+
+        return array_values(array_unique($roles));
     }
 
     public function findEntry(User $viewer, PortalSection $section, int $entryId): CalendarEntry

@@ -42,6 +42,7 @@ use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
 
 /**
@@ -84,7 +85,8 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
     /** @var array<string, mixed>|null */
     public ?array $textData = [];
 
-    public function mount(string $sectionSlug): void
+    /** $entry is a deep link (portal home's Coming up): opened when the viewer may see it from here, else ignored. */
+    public function mount(string $sectionSlug, ?int $entry = null): void
     {
         $this->sectionSlug = $sectionSlug;
         $this->section();
@@ -92,6 +94,14 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
         $today = PortalTime::today();
         $this->year = $today->year;
         $this->month = $today->month;
+
+        if ($entry !== null) {
+            try {
+                $this->openEntry($entry);
+            } catch (NotFoundHttpException) {
+                $this->openEntryId = null;
+            }
+        }
     }
 
     public function section(): PortalSection
@@ -594,30 +604,16 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
      */
     private static function chip(array $blocks, ?int $me): array
     {
-        $roles = [];
+        $roles = CalendarDirectory::myRoles($blocks, $me);
         $preview = null;
 
         foreach ($blocks as $block) {
-            if ($block['module']->kind === CalendarModuleKind::Rota && $me !== null) {
-                foreach ($block['data']['rotas'] as $rota) {
-                    foreach ($rota['roles'] as $role) {
-                        foreach ($role['people'] as $person) {
-                            if (($person['person_id'] ?? null) === $me) {
-                                $roles[] = $role['name'].(filled($person['note'] ?? null) ? ' ('.$person['note'].')' : '');
-                            }
-                        }
-                    }
-                }
-            }
-
             if ($preview === null && $block['module']->kind === CalendarModuleKind::Text) {
                 $text = html_entity_decode(strip_tags((string) preg_replace('/<(br|\/p|\/li)\b[^>]*>/i', ' ', $block['data']['html'])), ENT_QUOTES | ENT_HTML5);
                 $text = trim((string) preg_replace('/\s+/u', ' ', $text));
                 $preview = $text === '' ? null : Str::limit($text, 60);
             }
         }
-
-        $roles = array_values(array_unique($roles));
 
         return ['you' => $roles === [] ? null : 'You: '.implode(', ', $roles), 'preview' => $preview];
     }

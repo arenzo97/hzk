@@ -39,6 +39,10 @@ class SectionPage extends Page
         return '/sections/{slug}';
     }
 
+    /** A calendar entry to open on arrival (?entry=, from the portal home), checked by SectionCalendar. */
+    #[Url(as: 'entry')]
+    public ?string $openEntry = null;
+
     public function mount(string $slug): void
     {
         $this->sectionSlug = $slug;
@@ -77,8 +81,14 @@ class SectionPage extends Page
         return is_string($host) && $host !== '' ? $host : 'Website';
     }
 
+    public function openEntryId(): ?int
+    {
+        return is_string($this->openEntry) && ctype_digit($this->openEntry) ? (int) $this->openEntry : null;
+    }
+
     public function updatedTab(): void
     {
+        $this->openEntry = null;
         $this->resetInvalidTab();
     }
 
@@ -86,6 +96,7 @@ class SectionPage extends Page
     {
         if (array_key_exists($tab, $this->tabs())) {
             $this->tab = $tab;
+            $this->openEntry = null;
         }
     }
 

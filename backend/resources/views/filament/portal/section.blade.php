@@ -14,7 +14,7 @@
     @endif
 
     @if ($tab === 'calendar')
-        @livewire(\App\Livewire\Portal\SectionCalendar::class, ['sectionSlug' => $this->sectionSlug], key('calendar-'.$this->sectionSlug))
+        @livewire(\App\Livewire\Portal\SectionCalendar::class, ['sectionSlug' => $this->sectionSlug, 'entry' => $this->openEntryId()], key('calendar-'.$this->sectionSlug))
     @elseif ($tab === 'calendar-settings')
         @livewire(\App\Livewire\Portal\SectionCalendarSettings::class, ['sectionSlug' => $this->sectionSlug], key('calendar-settings-'.$this->sectionSlug))
     @elseif ($tab === 'website')
