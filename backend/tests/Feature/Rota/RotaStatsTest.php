@@ -90,13 +90,13 @@ it('shows stats to managers only', function () {
     Livewire::actingAs($this->admin)
         ->test(RotaPage::class, ['slug' => $this->section->slug, 'rota' => (string) $this->rota->id])
         ->set('tab', 'publish')
-        ->assertSee('Unfilled roles')->assertSee('Pat Player');
+        ->assertSee('Assignments per person')->assertSee('Pat Player');
 
     app(RotaPublisher::class)->publish($this->rota);
     $component = Livewire::actingAs($this->pat)
         ->test(RotaPage::class, ['slug' => $this->section->slug, 'rota' => (string) $this->rota->id])
         ->set('tab', 'publish');
-    $component->assertDontSee('Unfilled roles')->assertDontSee('Review &amp; publish', false);
+    $component->assertDontSee('Assignments per person')->assertDontSee('Review &amp; publish', false);
 });
 
 it('lists roleless rota dates with nobody as unfilled People, unless filled or complete', function () {

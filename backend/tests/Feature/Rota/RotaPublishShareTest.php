@@ -76,11 +76,11 @@ it('lists the pending changes and publishes them', function () {
     Notification::assertSentTo($other, RotaChangedNotification::class);
 });
 
-it('disables publish changes when nothing changed', function () {
+it('hides publish changes when nothing changed', function () {
     psAssign($this->rota, $this->role, $this->player, $this->future);
     app(RotaPublisher::class)->publish($this->rota);
 
-    psPage()->assertActionDisabled('publishChanges');
+    psPage()->assertActionHidden('publishChanges')->assertActionVisible('unpublish');
 });
 
 it('unpublishes and deletes with withdrawn emails', function () {

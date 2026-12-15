@@ -26,7 +26,8 @@ use Illuminate\Support\Facades\DB;
 /** Publishing a rota's snapshot, telling people about it, and withdrawing it. Past dates are snapshotted but never emailed or diffed. */
 class RotaPublisher
 {
-    public function publish(Rota $rota): void
+    /** $notify false publishes silently: same snapshot and status, no mail, bell or announcement. */
+    public function publish(Rota $rota, bool $notify = true): void
     {
         if ($rota->isPublished()) {
             return;
@@ -36,6 +37,10 @@ class RotaPublisher
             $this->snapshot($rota);
             $rota->update(['status' => RotaStatus::Published, 'published_at' => now(), 'changes_published_at' => null, 'published_announcement' => $this->clean($rota->announcement)]);
         });
+
+        if (! $notify) {
+            return;
+        }
 
         $this->futureSnapshot($rota)->groupBy('person_id')->each(function (Collection $rows) use ($rota): void {
             $this->notifyPerson($rows->first()->person, new RotaPublishedNotification($rota, $rows->map(fn ($r) => $this->line($r->date, $r->label, $r->role_name, $r->note))->all(), $this->shareUrl($rota), $this->clean($rota->published_announcement)));
@@ -97,7 +102,11 @@ class RotaPublisher
         return new RotaChanges($added, $removed, $detailsChanged, $this->clean($rota->announcement) !== $this->clean($rota->published_announcement));
     }
 
-    public function publishChanges(Rota $rota): RotaChanges
+    /**
+     * $notify false publishes silently: the snapshot and published announcement are replaced as normal, so the changes
+     * are absorbed (a later notified publish does not tell anyone about them), but nobody is mailed or notified now.
+     */
+    public function publishChanges(Rota $rota, bool $notify = true): RotaChanges
     {
         $changes = $this->pendingChanges($rota);
 
@@ -105,6 +114,10 @@ class RotaPublisher
             $this->snapshot($rota);
             $rota->update(['changes_published_at' => now(), 'published_announcement' => $this->clean($rota->announcement)]);
         });
+
+        if (! $notify) {
+            return $changes;
+        }
 
         $people = collect([...$changes->added, ...$changes->removed])->pluck('person')->unique('id');
         $announcement = $changes->announcementChanged ? $this->clean($rota->published_announcement) : null;

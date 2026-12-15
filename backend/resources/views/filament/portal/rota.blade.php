@@ -85,66 +85,8 @@
                 <p>This rota is a draft. Only managers can see it until it is published.</p>
             @endif
         </x-filament::section>
-        @php($stats = $this->stats())
-        <x-filament::section heading="Review" description="Draft assignments on upcoming dates.">
-            <div class="portal-rota-stats">
-                <div>
-                    <strong>Availability</strong>
-                    @if ($stats['mode'] === \App\Enums\AvailabilityMode::UnavailableOnly)
-                        <p>Not set counts as available.</p>
-                        <ul>
-                            @foreach ($stats['perMember'] as $row)
-                                <li>{{ $row['person']->name }}: {{ $stats['unavailableByPerson'][$row['person']->id] ?? 0 }} unavailable</li>
-                            @endforeach
-                        </ul>
-                        <ul>
-                            @foreach ($rota->dates()->from(\App\Portal\PortalTime::today()->format('Y-m-d'))->get() as $d)
-                                <li>{{ $d->date->format('D j M Y') }}: {{ $stats['unavailableByDate'][$d->id] ?? 0 }} unavailable</li>
-                            @endforeach
-                        </ul>
-                    @else
-                        <p>{{ $stats['availability']['answered'] }} answered, {{ $stats['availability']['notAnswered'] }} not answered.</p>
-                    @endif
-                </div>
-                <div>
-                    <strong>Assignments per member</strong>
-                    <table class="portal-rota-stats__table">
-                        <tbody>
-                            @foreach ($stats['perMember'] as $row)
-                                <tr>
-                                    <td>{{ $row['person']->name }}</td>
-                                    <td>{{ $row['count'] }}</td>
-                                    <td>@if ($row['doubleRoleDates'] !== []) More than one role on {{ collect($row['doubleRoleDates'])->map(fn ($d) => $d->format('j M'))->implode(', ') }}@endif</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-                <div>
-                    <strong>Unfilled roles</strong>
-                    @if ($stats['unfilled'] === [])
-                        <p>Every upcoming date is covered.</p>
-                    @else
-                        <ul>@foreach ($stats['unfilled'] as $row)<li>{{ $row['date']->format('D j M Y') }}@if ($row['label']) - {{ $row['label'] }}@endif: {{ implode(', ', $row['roles']) }}</li>@endforeach</ul>
-                    @endif
-                </div>
-                <div>
-                    <strong>Assigned but unavailable</strong>
-                    @if ($stats['unavailableAssigned'] === [])
-                        <p>Nobody.</p>
-                    @else
-                        <ul>@foreach ($stats['unavailableAssigned'] as $row)<li>{{ $row['person']->name }} - {{ $row['date']->format('D j M Y') }}@if ($row['role']) ({{ $row['role'] }})@endif</li>@endforeach</ul>
-                    @endif
-                </div>
-                <div>
-                    <strong>Not on the rota</strong>
-                    @if ($stats['unused'] === [])
-                        <p>Everyone has an assignment.</p>
-                    @else
-                        <p>{{ collect($stats['unused'])->map->name->implode(', ') }}</p>
-                    @endif
-                </div>
-            </div>
+        <x-filament::section heading="Review" description="The current draft: what publishing would send. Read only.">
+            @livewire(\App\Livewire\Portal\RotaReview::class, ['rotaId' => $rota->getKey()], key('review-'.$rota->getKey()))
         </x-filament::section>
         <x-filament::section heading="Public share link">
             @if (! $rota->isPublished())
