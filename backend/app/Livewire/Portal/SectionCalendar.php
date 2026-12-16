@@ -6,6 +6,7 @@ namespace App\Livewire\Portal;
 
 use App\Enums\CalendarEntryType;
 use App\Enums\CalendarModuleKind;
+use App\Filament\Support\CalendarDeleteScope;
 use App\Models\CalendarEntry;
 use App\Models\CalendarModule;
 use App\Models\PortalSection;
@@ -434,8 +435,9 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
             ->visible(fn (): bool => $this->manageableTeamEntry() !== null)
             ->requiresConfirmation()
             ->modalHeading('Delete entry')
-            ->modalDescription('Deletes this entry from the calendar. Every team\'s rota dates on it (with availability and assignments) and notes on it are deleted too.')
-            ->action(fn () => $this->deleteTeamEntry());
+            ->modalDescription(CalendarDeleteScope::DESCRIPTION)
+            ->schema([CalendarDeleteScope::field(fn (): ?CalendarEntry => $this->manageableTeamEntry())])
+            ->action(fn (array $data) => $this->deleteTeamEntry($data['scope'] ?? 'this'));
     }
 
     /** @param  array<string, mixed>  $data */
@@ -466,12 +468,12 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
         Notification::make()->success()->title('Entry saved')->send();
     }
 
-    public function deleteTeamEntry(): void
+    public function deleteTeamEntry(string $scope = 'this'): void
     {
         $entry = $this->ownedOpenEntry();
 
         try {
-            app(CalendarEntries::class)->delete($this->user(), $entry);
+            app(CalendarSeriesService::class)->delete($this->user(), $entry, $scope);
         } catch (InvalidArgumentException|AuthorizationException $e) {
             $this->refuse($this->reason($e, 'You cannot delete this entry.'));
 
@@ -479,7 +481,7 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
         }
 
         $this->closeEntry();
-        Notification::make()->success()->title('Entry deleted')->send();
+        Notification::make()->success()->title($scope === 'following' && $entry->calendar_series_id !== null ? 'Entries deleted' : 'Entry deleted')->send();
     }
 
     /** The open entry, re-resolved; a 404 unless it is a team entry of this section. */

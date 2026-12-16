@@ -106,3 +106,56 @@ it('edit page warns about removed teams and removing one deletes its rota dates 
 
     expect(RotaDate::count())->toBe(0);
 });
+
+function resourceSeries(): array
+{
+    $user = staff('Manage:CalendarEntry');
+    test()->actingAs($user);
+    $series = app(\App\Portal\Calendar\CalendarSeriesService::class)->create($user, [
+        'title' => 'Prayer', 'starts_on' => PortalTime::today()->format('Y-m-d'),
+        'rule' => ['freq' => 'weekly', 'interval' => 1, 'weekday' => 3], 'section_ids' => [],
+    ], null);
+
+    return $series->entries()->orderBy('date')->get()->all();
+}
+
+it('deletes just one series entry from the admin list', function () {
+    $entries = resourceSeries();
+    $before = CalendarEntry::count();
+
+    Livewire::test(ListCalendarEntries::class)
+        ->callAction(\Filament\Actions\Testing\TestAction::make('delete')->table($entries[2]), ['scope' => 'this'])
+        ->assertHasNoActionErrors();
+
+    expect(CalendarEntry::count())->toBe($before - 1)
+        ->and(CalendarEntry::find($entries[2]->id))->toBeNull()
+        ->and(CalendarEntry::find($entries[3]->id))->not->toBeNull();
+});
+
+it('deletes this and following series entries from the admin list, keeping earlier ones', function () {
+    $entries = resourceSeries();
+
+    Livewire::test(ListCalendarEntries::class)
+        ->callAction(\Filament\Actions\Testing\TestAction::make('delete')->table($entries[2]), ['scope' => 'following'])
+        ->assertHasNoActionErrors();
+
+    expect(CalendarEntry::pluck('id')->sort()->values()->all())->toBe(collect([$entries[0]->id, $entries[1]->id])->sort()->values()->all());
+});
+
+it('deletes a standalone entry from the admin list', function () {
+    $this->actingAs(staff('Manage:CalendarEntry'));
+    $entry = CalendarEntry::factory()->create();
+
+    Livewire::test(ListCalendarEntries::class)
+        ->callAction(\Filament\Actions\Testing\TestAction::make('delete')->table($entry));
+
+    expect(CalendarEntry::find($entry->id))->toBeNull();
+});
+
+it('refuses to delete from the admin list without Manage:CalendarEntry', function () {
+    $entry = CalendarEntry::factory()->create();
+    $this->actingAs(User::factory()->create()->assignRole(Role::firstOrCreate(['name' => 'editor', 'guard_name' => 'web'])));
+
+    $this->get(CalendarEntryResource::getUrl())->assertForbidden();
+    expect(CalendarEntry::find($entry->id))->not->toBeNull();
+});

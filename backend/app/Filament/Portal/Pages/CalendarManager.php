@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace App\Filament\Portal\Pages;
 
 use App\Filament\Resources\CalendarEntries\Schemas\CalendarEntryForm;
+use App\Filament\Support\CalendarDeleteScope;
 use App\Filament\Resources\CalendarEntries\Tables\CalendarEntriesTable;
 use App\Models\CalendarEntry;
 use App\Models\User;
 use App\Portal\Calendar\CalendarEntries;
 use App\Portal\Calendar\CalendarSeriesService;
-use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\Concerns\InteractsWithActions;
@@ -93,22 +93,11 @@ class CalendarManager extends Page implements HasActions, HasSchemas, HasTable
                 Action::make('delete')->label('Delete')->icon('heroicon-o-trash')->color('danger')
                     ->requiresConfirmation()
                     ->modalHeading('Delete entry')
-                    ->modalDescription('Rota dates and notes on the deleted entries are removed with them.')
-                    ->schema(fn (CalendarEntry $record): array => [
-                        Radio::make('scope')->label('Delete')
-                            ->options(['this' => 'Just this entry', 'following' => 'This and all following'])
-                            ->default('this')->required()
-                            ->visible($record->calendar_series_id !== null),
-                    ])
+                    ->modalDescription(CalendarDeleteScope::DESCRIPTION)
+                    ->schema(fn (CalendarEntry $record): array => [CalendarDeleteScope::field(fn () => $record)])
                     ->action(fn (CalendarEntry $record, array $data) => $this->guard(function () use ($record, $data): void {
-                        if (($data['scope'] ?? 'this') === 'following' && $record->calendar_series_id !== null) {
-                            app(CalendarSeriesService::class)->deleteFuture($this->user(), $record->series, CarbonImmutable::parse($record->date->format('Y-m-d'), 'Europe/London'));
-                            Notification::make()->success()->title('Entries deleted')->send();
-
-                            return;
-                        }
-                        app(CalendarEntries::class)->delete($this->user(), $record);
-                        Notification::make()->success()->title('Entry deleted')->send();
+                        app(CalendarSeriesService::class)->delete($this->user(), $record, $data['scope'] ?? 'this');
+                        Notification::make()->success()->title(($data['scope'] ?? 'this') === 'following' && $record->calendar_series_id !== null ? 'Entries deleted' : 'Entry deleted')->send();
                     })),
             ])->icon('heroicon-m-ellipsis-vertical')]);
     }
