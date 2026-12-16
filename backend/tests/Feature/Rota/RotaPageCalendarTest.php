@@ -162,12 +162,36 @@ it('creates a repeating team entry and adds its entries', function () {
         ->test(RotaMonthGrid::class, ['rotaId' => $this->rota->id, 'mode' => 'dates'])
         ->callAction('newSeries', [
             'title' => 'Practice', 'freq' => 'weekly', 'weekday' => 7, 'interval' => 1,
-            'starts_on' => $start->format('Y-m-d'), 'until' => $start->addDays(27)->format('Y-m-d'),
+            'starts_on' => $start->format('Y-m-d'), 'repeat_for' => 'custom', 'until' => $start->addDays(27)->format('Y-m-d'),
         ])
         ->assertNotified('4 dates added');
 
     expect($this->rota->dates()->count())->toBe(4)
         ->and($this->rota->dates->every(fn ($d) => $d->date->dayOfWeekIso === 7 && $d->label === 'Practice'))->toBeTrue();
+});
+
+it('repeats a new team entry for 4 weeks when nothing is picked', function () {
+    $start = PortalTime::today();
+
+    Livewire::actingAs(pageMember($this->section, PortalRole::Admin))
+        ->test(RotaMonthGrid::class, ['rotaId' => $this->rota->id, 'mode' => 'dates'])
+        ->callAction('newSeries', ['title' => 'Practice', 'freq' => 'weekly', 'weekday' => 7, 'interval' => 1, 'starts_on' => $start->format('Y-m-d')])
+        ->assertNotified();
+
+    expect(CalendarSeries::firstWhere('title', 'Practice')->until->format('Y-m-d'))->toBe($start->addDays(27)->format('Y-m-d'));
+});
+
+it('repeats a new team entry for the chosen period, and needs a date for custom', function () {
+    $start = PortalTime::today();
+    $admin = pageMember($this->section, PortalRole::Admin);
+    $grid = fn () => Livewire::actingAs($admin)->test(RotaMonthGrid::class, ['rotaId' => $this->rota->id, 'mode' => 'dates']);
+    $data = ['title' => 'Practice', 'freq' => 'weekly', 'weekday' => 7, 'interval' => 1, 'starts_on' => $start->format('Y-m-d')];
+
+    $grid()->callAction('newSeries', $data + ['repeat_for' => 'custom']);
+    expect(CalendarSeries::where('title', 'Practice')->exists())->toBeFalse();
+    $grid()->callAction('newSeries', $data + ['repeat_for' => '6m'])->assertNotified();
+
+    expect(CalendarSeries::firstWhere('title', 'Practice')->until->format('Y-m-d'))->toBe($start->addMonthsNoOverflow(6)->subDay()->format('Y-m-d'));
 });
 
 it('shows the section entries as chips with their time, and no date editing', function () {

@@ -61,11 +61,25 @@ it('creates an entry and a series', function () {
         ->fillForm(['type' => 'event', 'repeat' => false, 'date' => $today, 'title' => 'One off'])
         ->call('create')->assertHasNoFormErrors();
     Livewire::test(CreateCalendarEntry::class)
-        ->fillForm(['type' => 'event', 'repeat' => true, 'date' => $today, 'title' => 'Weekly', 'freq' => 'weekly', 'interval' => 2, 'weekday' => 4])
+        ->fillForm(['type' => 'event', 'repeat' => true, 'date' => $today, 'title' => 'Weekly', 'repeat_for' => '1y', 'freq' => 'weekly', 'interval' => 2, 'weekday' => 4])
         ->call('create')->assertHasNoFormErrors();
 
     expect(CalendarEntry::where('title', 'One off')->exists())->toBeTrue()
         ->and(CalendarSeries::firstWhere('title', 'Weekly')->entries()->count())->toBeGreaterThan(10);
+});
+
+it('creates a series ending after 4 weeks by default, or on a custom date', function () {
+    $this->actingAs(staff('Manage:CalendarEntry'));
+    $start = PortalTime::today();
+    $base = ['type' => 'event', 'repeat' => true, 'date' => $start->format('Y-m-d'), 'freq' => 'weekly', 'interval' => 1, 'weekday' => 4];
+
+    Livewire::test(CreateCalendarEntry::class)->fillForm($base + ['title' => 'Default'])->call('create')->assertHasNoFormErrors();
+    Livewire::test(CreateCalendarEntry::class)->fillForm($base + ['title' => 'Custom', 'repeat_for' => 'custom', 'until' => $start->addDays(50)->format('Y-m-d')])->call('create')->assertHasNoFormErrors();
+    Livewire::test(CreateCalendarEntry::class)->fillForm($base + ['title' => 'Missing', 'repeat_for' => 'custom'])->call('create')->assertHasFormErrors(['until' => 'required']);
+
+    expect(CalendarSeries::firstWhere('title', 'Default')->until->format('Y-m-d'))->toBe($start->addDays(27)->format('Y-m-d'))
+        ->and(CalendarSeries::firstWhere('title', 'Custom')->until->format('Y-m-d'))->toBe($start->addDays(50)->format('Y-m-d'))
+        ->and(CalendarSeries::where('title', 'Missing')->exists())->toBeFalse();
 });
 
 it('shows the admin resource to super_admin', function () {

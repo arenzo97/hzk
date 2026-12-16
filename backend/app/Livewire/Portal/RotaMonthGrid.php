@@ -8,6 +8,7 @@ use App\Models\CalendarSeries;
 use App\Models\Person;
 use App\Models\Rota;
 use App\Models\User;
+use App\Portal\Calendar\RepeatFor;
 use App\Portal\PortalTime;
 use App\Portal\Rotas\RotaAvailability;
 use App\Portal\Rotas\RotaCalendar;
@@ -270,7 +271,7 @@ class RotaMonthGrid extends Component implements HasActions, HasSchemas
                     ->options([1 => 'First', 2 => 'Second', 3 => 'Third', 4 => 'Fourth', -1 => 'Last'])
                     ->required(fn (Get $get): bool => $get('freq') === 'monthly')->visible(fn (Get $get): bool => $get('freq') === 'monthly'),
                 DatePicker::make('starts_on')->label('From')->required()->native(false)->default(fn () => PortalTime::today()->format('Y-m-d')),
-                DatePicker::make('until')->label('Until (optional)')->native(false)->afterOrEqual('starts_on'),
+                ...RepeatFor::fields('starts_on'),
             ])
             ->action(function (array $data): void {
                 $rota = $this->requireManager();
@@ -282,7 +283,7 @@ class RotaMonthGrid extends Component implements HasActions, HasSchemas
                     $added = app(RotaCalendar::class)->createTeamSeries($rota, $this->user(), $this->entryData($data) + [
                         'rule' => $rule,
                         'starts_on' => $this->ymd($data['starts_on'] ?? null),
-                        'until' => $this->ymd($data['until'] ?? null),
+                        'until' => RepeatFor::until($data['repeat_for'] ?? null, CarbonImmutable::parse((string) $this->ymd($data['starts_on'] ?? null), PortalTime::timezone()), $data['until'] ?? null),
                     ]);
                     Notification::make()->success()->title($added === 1 ? '1 date added' : $added.' dates added')->send();
                 } catch (InvalidArgumentException|AuthorizationException|ValidationException $e) {

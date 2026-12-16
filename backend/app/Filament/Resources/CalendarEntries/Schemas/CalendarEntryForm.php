@@ -10,6 +10,7 @@ use App\Models\PortalSection;
 use App\Models\User;
 use App\Portal\Calendar\CalendarEntries;
 use App\Portal\Calendar\CalendarSeriesService;
+use App\Portal\Calendar\RepeatFor;
 use App\Portal\PortalTime;
 use Carbon\CarbonImmutable;
 use Filament\Forms\Components\DatePicker;
@@ -64,8 +65,7 @@ class CalendarEntryForm
                 ->options([1 => 'Monday', 2 => 'Tuesday', 3 => 'Wednesday', 4 => 'Thursday', 5 => 'Friday', 6 => 'Saturday', 7 => 'Sunday'])
                 ->required(fn (Get $get): bool => (bool) $get('repeat'))
                 ->visible(fn (Get $get): bool => $creating && (bool) $get('repeat')),
-            DatePicker::make('until')->label('Until (optional)')->native(false)
-                ->visible(fn (Get $get): bool => $creating && (bool) $get('repeat')),
+            ...RepeatFor::fields('date', fn (Get $get): bool => $creating && (bool) $get('repeat')),
             Select::make('section_ids')->label('Teams')->multiple()->native(false)
                 ->options(fn (): array => PortalSection::query()->active()->ordered()->pluck('name', 'id')->all())
                 ->helperText($creating ? null : self::REMOVED_TEAMS_WARNING)
@@ -92,7 +92,7 @@ class CalendarEntryForm
 
             return app(CalendarSeriesService::class)->create($by, $common + [
                 'starts_on' => $date,
-                'until' => self::day($data['until'] ?? null),
+                'until' => RepeatFor::until($data['repeat_for'] ?? null, CarbonImmutable::parse((string) $date, PortalTime::timezone()), $data['until'] ?? null),
                 'rule' => $rule,
             ], null);
         }
