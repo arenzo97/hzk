@@ -164,3 +164,54 @@ it('does not let a non-manager run the rota Settings action', function () {
         ->assertActionHidden('settings');
     expect($this->rota->fresh()->availability_mode)->toBe(AvailabilityMode::UnavailableOnly);
 });
+
+it('lets a manager rename a rota from Settings without notifying anyone', function () {
+    \Illuminate\Support\Facades\Notification::fake();
+    \Illuminate\Support\Facades\Mail::fake();
+
+    $page = Livewire::actingAs($this->admin)->test(RotaPage::class, ['slug' => $this->section->slug, 'rota' => $this->rota->id])
+        ->callAction('settings', ['name' => '  Sunday band ', 'description' => 'Weekly', 'availability_mode' => 'available_unavailable'])
+        ->assertHasNoActionErrors();
+
+    $fresh = $this->rota->fresh();
+    expect($fresh->name)->toBe('Sunday band')->and($fresh->description)->toBe('Weekly')
+        ->and($fresh->availability_mode)->toBe(AvailabilityMode::AvailableUnavailable);
+    $page->assertSee('Sunday band');
+    expect($page->instance()->getTitle())->toBe('Sunday band')
+        ->and(array_values($page->instance()->getBreadcrumbs()))->toContain('Sunday band');
+    \Illuminate\Support\Facades\Notification::assertNothingSent();
+    \Illuminate\Support\Facades\Mail::assertNothingSent();
+});
+
+it('prefills Settings with the rota name and description', function () {
+    $this->rota->update(['description' => 'Weekly']);
+
+    Livewire::actingAs($this->admin)->test(RotaPage::class, ['slug' => $this->section->slug, 'rota' => $this->rota->id])
+        ->mountAction('settings')
+        ->assertSchemaStateSet(['name' => $this->rota->name, 'description' => 'Weekly']);
+});
+
+it('refuses a blank or over-long rota name', function () {
+    $name = $this->rota->name;
+    $page = fn () => Livewire::actingAs($this->admin)->test(RotaPage::class, ['slug' => $this->section->slug, 'rota' => $this->rota->id]);
+
+    $page()->callAction('settings', ['name' => '', 'availability_mode' => 'unavailable_only'])->assertHasActionErrors(['name' => 'required']);
+    $page()->callAction('settings', ['name' => str_repeat('a', 121), 'availability_mode' => 'unavailable_only'])->assertHasActionErrors(['name' => 'max']);
+    $page()->callAction('settings', ['name' => 'Ok', 'description' => str_repeat('a', 1001), 'availability_mode' => 'unavailable_only'])->assertHasActionErrors(['description' => 'max']);
+    expect($this->rota->fresh()->name)->toBe($name);
+});
+
+it('does not let a forced non-manager rename a rota', function () {
+    $member = User::factory()->create();
+    Members::add($this->section, $member);
+    $name = $this->rota->name;
+
+    $page = Livewire::actingAs($member)->test(RotaPage::class, ['slug' => $this->section->slug, 'rota' => $this->rota->id])
+        ->mountAction('settings');
+    expect($page->instance()->mountedActions)->toBe([]);
+    expect($this->rota->fresh()->name)->toBe($name);
+});
+
+it('validates details in the builder', function () {
+    app(RotaBuilder::class)->updateDetails($this->rota, ' ', null);
+})->throws(InvalidArgumentException::class);

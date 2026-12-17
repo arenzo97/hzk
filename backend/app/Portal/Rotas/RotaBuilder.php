@@ -59,6 +59,23 @@ class RotaBuilder
         });
     }
 
+    /** Renames and re-describes a rota. Nobody is notified. */
+    public function updateDetails(Rota $rota, string $name, ?string $description): void
+    {
+        $name = trim($name);
+        $description = filled($description) ? trim((string) $description) : null;
+
+        if ($name === '' || mb_strlen($name) > 120) {
+            throw new InvalidArgumentException('A rota needs a name of up to 120 characters.');
+        }
+
+        if ($description !== null && mb_strlen($description) > 1000) {
+            throw new InvalidArgumentException('The description can be up to 1000 characters.');
+        }
+
+        $rota->update(['name' => $name, 'description' => $description]);
+    }
+
     /** @param  array<int, mixed>  $suggestedTags */
     public function addRole(Rota $rota, string $name, array $suggestedTags): RotaRole
     {

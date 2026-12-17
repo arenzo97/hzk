@@ -82,7 +82,7 @@ it('creates a monthly-first-Sunday series', function () {
     Livewire::test(CalendarManager::class)
         ->callAction('newEntry', [
             'type' => 'event', 'repeat' => true, 'date' => PortalTime::today()->format('Y-m-d'),
-            'title' => 'Communion', 'freq' => 'monthly', 'nth' => 1, 'weekday' => 7,
+            'title' => 'Communion', 'repeat_for' => '1y', 'freq' => 'monthly', 'nth' => 1, 'weekday' => 7,
             'section_ids' => [$this->music->id],
         ])
         ->assertHasNoActionErrors();
@@ -91,6 +91,20 @@ it('creates a monthly-first-Sunday series', function () {
     expect($series->rule)->toBe(['freq' => 'monthly', 'nth' => 1, 'weekday' => 7])
         ->and($series->entries()->count())->toBeGreaterThanOrEqual(11)
         ->and($series->entries->every(fn ($e) => $e->date->dayOfWeekIso === 7 && $e->date->day <= 7))->toBeTrue();
+});
+
+it('repeats a new series for 4 weeks by default, or until a chosen date', function () {
+    $this->actingAs(holder());
+    $start = PortalTime::today();
+    $base = ['type' => 'event', 'repeat' => true, 'date' => $start->format('Y-m-d'), 'freq' => 'weekly', 'interval' => 1, 'weekday' => 7, 'section_ids' => [$this->music->id]];
+
+    Livewire::test(CalendarManager::class)->callAction('newEntry', $base + ['title' => 'Default'])->assertHasNoActionErrors();
+    Livewire::test(CalendarManager::class)->callAction('newEntry', $base + ['title' => 'Custom', 'repeat_for' => 'custom', 'until' => $start->addDays(40)->format('Y-m-d')])->assertHasNoActionErrors();
+    Livewire::test(CalendarManager::class)->callAction('newEntry', $base + ['title' => 'Year', 'repeat_for' => '1y'])->assertHasNoActionErrors();
+
+    expect(CalendarSeries::firstWhere('title', 'Default')->until->format('Y-m-d'))->toBe($start->addDays(27)->format('Y-m-d'))
+        ->and(CalendarSeries::firstWhere('title', 'Custom')->until->format('Y-m-d'))->toBe($start->addDays(40)->format('Y-m-d'))
+        ->and(CalendarSeries::firstWhere('title', 'Year')->until->format('Y-m-d'))->toBe($start->addYearNoOverflow()->subDay()->format('Y-m-d'));
 });
 
 it('edits this one entry of a series and detaches it', function () {

@@ -189,6 +189,23 @@ class CalendarSeriesService
         });
     }
 
+    /**
+     * Deletes one entry ($scope "this") or, for a series entry, it and every later one ("following").
+     * Authorised like editing the entry; "following" also needs the right to manage the series.
+     */
+    public function delete(User $by, CalendarEntry $entry, string $scope = 'this'): void
+    {
+        $this->entries->authorise($by, $entry);
+
+        if ($scope === 'following' && $entry->calendar_series_id !== null) {
+            $this->deleteFuture($by, $entry->series, CarbonImmutable::parse($entry->date->format('Y-m-d'), PortalTime::timezone()));
+
+            return;
+        }
+
+        $this->entries->delete($by, $entry);
+    }
+
     /** Deletes entries from $from (never earlier than today) onward and stops the series; earlier entries stay. */
     public function deleteFuture(User $by, CalendarSeries $series, ?CarbonImmutable $from = null): void
     {

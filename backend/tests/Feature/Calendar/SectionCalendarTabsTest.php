@@ -521,6 +521,90 @@ it('a Portal Admin deletes their team entry from the pop-up, with its rota dates
         ->and(CalendarText::count())->toBe(0);
 });
 
+function teamSeries(User $admin, PortalSection $section): array
+{
+    $series = app(CalendarSeriesService::class)->create($admin, [
+        'title' => 'Practice', 'starts_on' => PortalTime::today()->addDay()->format('Y-m-d'),
+        'rule' => ['freq' => 'weekly', 'interval' => 1, 'weekday' => 3], 'section_ids' => [],
+    ], $section);
+    $past = CalendarEntry::factory()->create([
+        'calendar_series_id' => $series->id, 'owner_section_id' => $section->id,
+        'date' => PortalTime::today()->subDays(7)->format('Y-m-d'),
+    ]);
+
+    return [$series, $past, $series->entries()->where('id', '!=', $past->id)->orderBy('date')->get()];
+}
+
+it('a Portal Admin deletes just one series entry from the pop-up', function () {
+    $admin = person($this->music, PortalRole::Admin);
+    [, , $entries] = teamSeries($admin, $this->music);
+    $before = CalendarEntry::count();
+
+    calendar($admin, $this->music)
+        ->call('openEntry', $entries[1]->id)
+        ->mountAction('deleteTeamEntry')
+        ->assertFormFieldVisible('scope')
+        ->callMountedAction(['scope' => 'this'])
+        ->assertSet('openEntryId', null);
+
+    expect(CalendarEntry::count())->toBe($before - 1)
+        ->and(CalendarEntry::find($entries[1]->id))->toBeNull()
+        ->and(CalendarEntry::find($entries[2]->id))->not->toBeNull();
+});
+
+it('a Portal Admin deletes this and following series entries from the pop-up, keeping earlier and past ones', function () {
+    $admin = person($this->music, PortalRole::Admin);
+    [$series, $past, $entries] = teamSeries($admin, $this->music);
+    $rota = Rota::factory()->create(['portal_section_id' => $this->music->id]);
+    RotaDate::create(['rota_id' => $rota->id, 'calendar_entry_id' => $entries[2]->id]);
+
+    calendar($admin, $this->music)
+        ->call('openEntry', $entries[1]->id)
+        ->callAction('deleteTeamEntry', ['scope' => 'following'])
+        ->assertSet('openEntryId', null);
+
+    expect(CalendarEntry::where('calendar_series_id', $series->id)->pluck('id')->sort()->values()->all())
+        ->toBe(collect([$past->id, $entries[0]->id])->sort()->values()->all())
+        ->and(RotaDate::count())->toBe(0);
+});
+
+it('hides the scope choice for an entry outside a series', function () {
+    $admin = person($this->music, PortalRole::Admin);
+    $entry = entry([$this->music], ['owner_section_id' => $this->music->id, 'date' => $this->today->addDays(3)->format('Y-m-d')]);
+
+    calendar($admin, $this->music)->call('openEntry', $entry->id)
+        ->mountAction('deleteTeamEntry')
+        ->assertFormFieldHidden('scope');
+});
+
+it('refuses deleting following to a plain member and to another team\'s admin', function () {
+    $admin = person($this->music, PortalRole::Admin);
+    [$series, , $entries] = teamSeries($admin, $this->music);
+    $member = person($this->music);
+    $otherAdmin = person($this->media, PortalRole::Admin);
+    $before = CalendarEntry::count();
+
+    calendar($member, $this->music)->call('openEntry', $entries[0]->id)
+        ->assertActionHidden('deleteTeamEntry')
+        ->call('deleteTeamEntry', 'following');
+    calendar($otherAdmin, $this->media)->call('openEntry', $entries[0]->id)->call('deleteTeamEntry', 'following');
+
+    expect(CalendarEntry::count())->toBe($before);
+});
+
+it('cuts a series off at the portal timezone date', function () {
+    config(['portal.timezone' => 'Pacific/Auckland']);
+    $admin = person($this->music, PortalRole::Admin);
+    [$series, , $entries] = teamSeries($admin, $this->music);
+
+    calendar($admin, $this->music)->call('openEntry', $entries[1]->id)
+        ->callAction('deleteTeamEntry', ['scope' => 'following']);
+
+    expect($series->entries()->whereDate('date', '>=', $entries[1]->date->format('Y-m-d'))->exists())->toBeFalse()
+        ->and($series->entries()->whereKey($entries[0]->id)->exists())->toBeTrue()
+        ->and($series->refresh()->until->format('Y-m-d'))->toBe($entries[1]->date->subDay()->format('Y-m-d'));
+});
+
 it('offers no edit or delete on central, other teams\', past entries or to plain members', function () {
     $admin = person($this->music, PortalRole::Admin);
     $member = person($this->music);
