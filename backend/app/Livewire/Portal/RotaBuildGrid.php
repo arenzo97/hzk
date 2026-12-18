@@ -49,6 +49,10 @@ class RotaBuildGrid extends Component
     #[Locked]
     public ?int $editingRoleId = null;
 
+    /** What the status region says after a change, e.g. "Sound moved to position 1 of 3" or "Ana added to Sound, Sun 14 Dec". */
+    #[Locked]
+    public string $announcement = '';
+
     public string $newRoleName = '';
 
     /** @var list<string> */
@@ -146,6 +150,7 @@ class RotaBuildGrid extends Component
 
             app(RotaBuilder::class)->assign($date, $person, $role);
             $this->openCell = null;
+            $this->announcement = $person->name.' added'.($role ? ' to '.$role->name : '').', '.$date->date->format('D j M');
         } catch (InvalidArgumentException $e) {
             $this->refuse($e->getMessage());
         }
@@ -159,7 +164,9 @@ class RotaBuildGrid extends Component
             $date = $rota->dates()->whereKey($dateId)->first() ?? abort(404);
             $role = $roleId ? $this->role($rota, $roleId) : null;
 
-            app(RotaBuilder::class)->unassign($date, Person::query()->find($personId) ?? abort(404), $role);
+            $person = Person::query()->find($personId) ?? abort(404);
+            app(RotaBuilder::class)->unassign($date, $person, $role);
+            $this->announcement = $person->name.' removed'.($role ? ' from '.$role->name : '').', '.$date->date->format('D j M');
         } catch (InvalidArgumentException $e) {
             $this->refuse($e->getMessage());
         }
@@ -187,7 +194,9 @@ class RotaBuildGrid extends Component
 
         try {
             $date = $rota->dates()->whereKey($dateId)->first() ?? abort(404);
-            app(RotaBuilder::class)->setComplete($date, $date->completed_at === null);
+            $complete = $date->completed_at === null;
+            app(RotaBuilder::class)->setComplete($date, $complete);
+            $this->announcement = $date->date->format('D j M').' marked '.($complete ? 'complete' : 'incomplete');
         } catch (InvalidArgumentException $e) {
             $this->refuse($e->getMessage());
         }
@@ -317,6 +326,25 @@ class RotaBuildGrid extends Component
         $this->syncRoles($rota);
     }
 
+    /** The keyboard and single-tap alternative to dragging a column: moves one role up/left (-1) or down/right (1). */
+    public function moveRole(int $roleId, int $by): void
+    {
+        $rota = $this->requireManager();
+        $role = $this->role($rota, $roleId);
+        $ids = $rota->roles()->orderBy('sort')->orderBy('id')->pluck('id')->all();
+        $from = (int) array_search($role->id, $ids, true);
+        $to = $from + ($by < 0 ? -1 : 1);
+
+        if ($to < 0 || $to >= count($ids)) {
+            return;
+        }
+
+        [$ids[$from], $ids[$to]] = [$ids[$to], $ids[$from]];
+        app(RotaBuilder::class)->reorderRoles($rota, $ids);
+        $this->announcement = $role->name.' moved to position '.($to + 1).' of '.count($ids);
+        $this->syncRoles($rota);
+    }
+
     public function removeRole(int $roleId): void
     {
         $rota = $this->requireManager();
@@ -382,6 +410,7 @@ class RotaBuildGrid extends Component
             'rota' => $rota,
             'suggestions' => Tags::suggestionsFor($rota->section),
             'roles' => $roles,
+            'announcement' => $this->announcement,
             'dates' => $dates,
             'columns' => $columns,
             'groups' => $groups,

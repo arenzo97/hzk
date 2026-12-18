@@ -421,15 +421,15 @@ it('settings: sharing is a button that opens a team list', function () {
 
     $page = settings($admin, $this->music)
         ->assertDontSeeHtml('<details')
-        ->assertSeeHtml('aria-label="Sharing for Setlist: shared with Media, Youth"')
-        ->assertSeeHtml('aria-label="Sharing for Rota: private"')
-        ->assertSeeHtml('aria-haspopup="true"')
+        ->assertSeeHtml('aria-label="Shared, sharing for Setlist: shared with Media, Youth"')
+        ->assertSeeHtml('aria-label="Private, sharing for Rota: private"')
+        ->assertDontSeeHtml('aria-haspopup="true"')
         ->assertSeeHtml('x-on:keydown.escape')
         ->assertSeeHtml('wire:key="share-'.$setlist->id.'"');
 
     $page->call('share', $rota->id, [$youth->id]);
     expect($rota->sharedWith()->pluck('portal_sections.id')->all())->toBe([$youth->id]);
-    $page->assertSeeHtml('aria-label="Sharing for Rota: shared with Youth"');
+    $page->assertSeeHtml('aria-label="Shared, sharing for Rota: shared with Youth"');
 });
 
 it('settings: the Rota module has no delete', function () {

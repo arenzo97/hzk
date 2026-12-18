@@ -75,6 +75,20 @@ class Home extends Dashboard
         }
     }
 
+    /** What the status region says after the range changes or "Show more", e.g. "5 entries in the next 4 weeks". */
+    public function rangeSummary(int $count): string
+    {
+        if ($count === 0) {
+            return $this->rangeEmptyText();
+        }
+
+        return $count.' '.($count === 1 ? 'entry' : 'entries').' '.match ($this->range) {
+            'week' => 'this week',
+            '8w' => 'in the next 8 weeks',
+            default => 'in the next 4 weeks',
+        };
+    }
+
     public function rangeEmptyText(): string
     {
         return match ($this->range) {

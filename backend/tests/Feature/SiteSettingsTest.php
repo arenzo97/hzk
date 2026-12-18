@@ -298,3 +298,16 @@ it('returns documents urls for the logo, banner and favicon', function () {
         $response->assertJsonPath("$key.url", 'http://localhost/documents/'.basename($asset->file_path));
     }
 });
+
+it('states the members\' portal text-on-accent contrast for the chosen accent colour', function () {
+    $this->actingAs($this->admin);
+
+    Livewire::test(SiteSettings::class)
+        ->fillForm(['accent_color' => '#4b1d3f'])
+        ->assertSee('White text on this colour in the members\' portal: 6.1:1 (needs 4.5:1).');
+
+    Livewire::test(SiteSettings::class)
+        ->fillForm(['accent_color' => 'purple'])
+        ->assertOk()
+        ->assertDontSee('White text on this colour');
+});

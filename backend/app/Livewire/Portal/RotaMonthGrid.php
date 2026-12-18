@@ -58,6 +58,10 @@ class RotaMonthGrid extends Component implements HasActions, HasSchemas
 
     public int $month = 0;
 
+    /** Availability mode: what the status region says after the last answer, e.g. "Thursday 10 December, Carol service: Available". */
+    #[Locked]
+    public string $announcement = '';
+
     public function mount(int $rotaId, string $mode): void
     {
         abort_unless(in_array($mode, ['dates', 'availability'], true), 404);
@@ -173,8 +177,11 @@ class RotaMonthGrid extends Component implements HasActions, HasSchemas
                 throw new InvalidArgumentException('Only members of the section can give availability.');
             }
 
-            app(RotaAvailability::class)->cycle($rotaDate, $person);
+            $status = app(RotaAvailability::class)->cycle($rotaDate, $person);
+            $this->announcement = app(RotaAvailability::class)->announcement($rotaDate, $status);
         } catch (InvalidArgumentException $e) {
+            // One channel for errors: the Filament notification (its container is a live region), not the status region too.
+            $this->announcement = '';
             $this->refuse($e->getMessage());
         }
     }
@@ -362,6 +369,7 @@ class RotaMonthGrid extends Component implements HasActions, HasSchemas
             'weeks' => app(RotaCalendar::class)->month($rota, $this->year, $this->month),
             'monthLabel' => CarbonImmutable::create($this->year, $this->month, 1)->format('F Y'),
             'answers' => $answers,
+            'announcement' => $this->announcement,
             'manager' => $this->canManage(),
             'canAnswer' => $this->mode === 'availability' && $rota->availability_open
                 && $person instanceof Person && $rota->section->members()->whereKey($person->getKey())->exists(),

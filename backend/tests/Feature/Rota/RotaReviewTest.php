@@ -119,13 +119,13 @@ it('opens the calendar on the month of the first upcoming rota date', function (
 });
 
 it('marks a date with a missing role by a muted warning, not danger', function () {
-    $html = review()->assertSeeHtml('aria-label="No one on Keyboard"')->html();
+    $html = review()->assertSeeHtml('<span class="portal-review__warn-text">No one on Keyboard</span>')->html();
 
-    expect($html)->toMatch('#<span class="portal-review__warn" role="img" aria-label="No one on Keyboard" title="No one on Keyboard"><svg#')
+    expect($html)->toMatch('#<span class="portal-review__warn"><svg.*?</svg>\s*<span class="portal-review__warn-text">No one on Keyboard</span>#s')
         ->and($html)->not->toContain('danger')
-        ->and(substr_count($html, 'aria-label="No one on Keyboard"'))->toBe(1);
+        ->and(substr_count($html, '<span class="portal-review__warn-text">No one on Keyboard</span>'))->toBe(1);
 
-    review()->call('setView', 'agenda')->assertSeeHtml('aria-label="No one on Keyboard"');
+    review()->call('setView', 'agenda')->assertSeeHtml('<span class="portal-review__warn-text">No one on Keyboard</span>');
 });
 
 it('marks a date with nobody on a role-less rota', function () {
@@ -136,7 +136,7 @@ it('marks a date with nobody on a role-less rota', function () {
 
     $html = Livewire::actingAs($this->admin)->test(RotaReview::class, ['rotaId' => $rota->id])->call('setView', 'agenda')->html();
 
-    expect(substr_count($html, 'aria-label="No one on this date"'))->toBe(1);
+    expect(substr_count($html, '<span class="portal-review__warn-text">No one on this date</span>'))->toBe(1);
 });
 
 it('charts assignments per person with zeros and an accessible table', function () {

@@ -242,6 +242,7 @@ it('shows the answers table to a manager and refuses it to a member', function (
 
     Livewire::actingAs(pageMember($this->section, PortalRole::Admin))
         ->test(RotaAvailabilityTable::class, ['rotaId' => $this->rota->id])
+        ->call('setView', 'person')
         ->assertSee('Zed Member')
         ->assertSeeHtml('class="is-no"')
         ->assertSeeHtml('wire:poll.5s.visible');

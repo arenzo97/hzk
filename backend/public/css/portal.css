@@ -1,5 +1,8 @@
 /* Members' portal only: loaded by the portal panel, never by admin. */
 
+/* Visually hidden, still read by screen readers. Filament 4 only ships .fi-sr-only, so the portal defines its own. */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
 .fi-header-heading,
 .fi-section-header-heading,
 .fi-simple-header-heading {
@@ -32,6 +35,10 @@
     }
 }
 
+@media (prefers-reduced-motion: reduce) {
+    .portal-home-card, .portal-home-card:hover, .portal-home-card:focus-visible { transition: none; transform: none; }
+}
+
 .portal-home-card .fi-section-header-heading {
     font-size: 1.25rem;
 }
@@ -45,11 +52,13 @@
 .portal-upcoming__range { display: inline-flex; border: 1px solid rgb(0 0 0 / 0.15); border-radius: 0.5rem; overflow: hidden; }
 .portal-upcoming__range button, .portal-upcoming__more { padding: 0.3rem 0.7rem; font-size: 0.8rem; font-weight: 500; }
 .portal-upcoming__range button + button { border-left: 1px solid rgb(0 0 0 / 0.15); }
-.portal-upcoming__range button.is-on { background: var(--primary-600); color: #fff; }
-.portal-upcoming__range button:focus-visible, .portal-upcoming__more:focus-visible { outline: 2px solid var(--primary-500); outline-offset: -2px; }
-.portal-upcoming__more { margin-top: 0.5rem; color: var(--primary-600); text-decoration: underline; text-underline-offset: 2px; }
+.portal-upcoming__range button.is-on { background: var(--primary-700); color: #fff; }
+/* Focus ring in the button's own text colour, inside it (the group clips overflow): visible on the selected one too. */
+.portal-upcoming__range button:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+.portal-upcoming__more:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 0.25rem; }
+.portal-upcoming__more { margin-top: 0.5rem; color: var(--primary-700); text-decoration: underline; text-underline-offset: 2px; }
 .dark .portal-upcoming__range, .dark .portal-upcoming__range button + button { border-color: rgb(255 255 255 / 0.2); }
-.dark .portal-upcoming__range button.is-on { background: var(--primary-500); }
+.dark .portal-upcoming__range button.is-on { background: var(--primary-400); color: var(--gray-950, #030712); }
 .dark .portal-upcoming__more { color: var(--primary-400); }
 .portal-upcoming__list { display: grid; gap: 0.25rem; }
 .portal-upcoming__item { display: grid; gap: 0.1rem; padding: 0.4rem 0.5rem; border-radius: 0.5rem; }
@@ -62,7 +71,7 @@
 .portal-upcoming__time { font-weight: 400; margin-right: 0.35rem; font-variant-numeric: tabular-nums; }
 .portal-upcoming__muted { font-weight: 400; opacity: 0.7; }
 .portal-upcoming__sections { display: flex; flex-wrap: wrap; gap: 0 0.75rem; padding-left: 6.75rem; font-size: 0.8rem; }
-.portal-upcoming__sections a { color: var(--primary-600); text-decoration: underline; text-underline-offset: 2px; }
+.portal-upcoming__sections a { color: var(--primary-700); text-decoration: underline; text-underline-offset: 2px; }
 .dark .portal-upcoming__sections a { color: var(--primary-400); }
 .portal-upcoming__holiday { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: 0.75rem; padding: 0.2rem 0.5rem; font-size: 0.875rem; opacity: 0.8; }
 @media (max-width: 640px) {
@@ -147,7 +156,7 @@
 }
 
 .portal-page-card a {
-    color: var(--primary-600);
+    color: var(--primary-700);
     font-weight: 500;
 }
 
@@ -296,7 +305,7 @@
 }
 
 .portal-post a {
-    color: var(--primary-600);
+    color: var(--primary-700);
     text-decoration: underline;
 }
 
@@ -333,7 +342,8 @@
 
 .portal-rota-tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .portal-rota-tabs__tab { padding: 0.5rem 1rem; border-radius: 0.5rem; border: 1px solid rgb(0 0 0 / 0.15); background: transparent; cursor: pointer; font-weight: 500; }
-.portal-rota-tabs__tab.is-active { background: var(--primary-600, #333); color: #fff; border-color: transparent; }
+.portal-rota-tabs__tab.is-active { background: var(--primary-700, #333); color: #fff; border-color: transparent; }
+.dark .portal-rota-tabs__tab.is-active { background: var(--primary-400, #ccc); color: var(--gray-950, #030712); }
 
 .portal-month__bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; }
 .portal-month__nav { font-size: 1.5rem; line-height: 1; padding: 0.25rem 0.9rem; border-radius: 0.5rem; border: 1px solid rgb(0 0 0 / 0.15); background: transparent; cursor: pointer; }
@@ -348,28 +358,62 @@
 .portal-month__number { font-weight: 600; }
 .portal-month__label { font-size: 0.75rem; opacity: 0.8; overflow-wrap: anywhere; }
 .portal-month__day.is-out { opacity: 0.4; }
-.portal-month__day.is-past { opacity: 0.45; background: rgb(0 0 0 / 0.04); }
+/* Past days: a muted text colour with at least 4.5:1, not opacity (their chips can still be opened). */
+.portal-month__day.is-past { background: rgb(0 0 0 / 0.04); color: var(--gray-600, #4b5563); }
+.portal-month__day.is-past :is(.portal-month__label, .portal-month__time, .portal-month__venue, .portal-month__preview) { opacity: 1; }
+.dark .portal-month__day.is-past { background: rgb(255 255 255 / 0.04); color: var(--gray-300, #d1d5dc); }
 .portal-month__day.is-today { outline: 2px solid var(--primary-600, #333); outline-offset: -2px; }
-.portal-month__day.is-rota { background: rgb(var(--primary-500, 59 130 246) / 0.18); border-color: var(--primary-600, #333); }
-.portal-month__day.is-rota.is-past { opacity: 0.6; }
+.portal-month__day.is-rota { background: color-mix(in oklab, var(--primary-500, #3b82f6) 18%, transparent); border-color: var(--primary-600, #333); }
 .portal-month__edit { position: absolute; top: 0.15rem; right: 0.15rem; padding: 0 0.3rem; background: transparent; border: 0; cursor: pointer; opacity: 0.7; }
-.portal-month__chip { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem; width: 100%; padding: 0.15rem 0.3rem; border: 1px dashed rgb(0 0 0 / 0.3); border-radius: 0.35rem; background: transparent; cursor: pointer; text-align: left; font-size: 0.75rem; line-height: 1.2; }
+.portal-month__chip { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem; width: 100%; padding: 0.15rem 0.3rem; border: 1px dashed rgb(0 0 0 / 0.45); border-radius: 0.35rem; background: transparent; cursor: pointer; text-align: left; font-size: 0.75rem; line-height: 1.2; }
 .portal-month__chip:disabled { cursor: default; }
-.portal-month__chip.is-on { border-style: solid; border-color: var(--primary-600, #333); background: rgb(var(--primary-500, 59 130 246) / 0.25); font-weight: 600; }
+.portal-month__chip.is-on { border-style: solid; border-color: var(--primary-600, #333); background: color-mix(in oklab, var(--primary-500, #3b82f6) 25%, transparent); font-weight: 600; }
 .portal-month__chip.is-answerable { border-width: 2px; }
 .portal-month__chip.is-locked { opacity: 0.75; border-style: dashed; }
 .portal-month__time { font-variant-numeric: tabular-nums; opacity: 0.8; }
-.dark .portal-month__chip { border-color: rgb(255 255 255 / 0.3); }
-.dark .portal-month__chip.is-on { border-color: var(--primary-400, #aaa); background: rgb(var(--primary-500, 59 130 246) / 0.35); }
+.dark .portal-month__chip { border-color: rgb(255 255 255 / 0.45); }
+.dark .portal-month__chip.is-on { border-color: var(--primary-400, #aaa); background: color-mix(in oklab, var(--primary-500, #3b82f6) 35%, transparent); }
 .portal-month__badge { font-size: 0.75rem; padding: 0.05rem 0.4rem; border-radius: 999px; background: #e5e7eb; }
 .portal-month__badge.is-yes { background: #bbf7d0; color: #14532d; }
 .portal-month__badge.is-no { background: #fecaca; color: #7f1d1d; }
 
-.portal-answers__scroll { overflow-x: auto; }
+/* Contained scroll boxes: many roles or people scroll inside the box, never the page (contain stops the table's width reaching the page layout).
+   Keyboard-focusable scrollers (Safari does not make them focusable), and room so a focused cell is not left under the sticky column or header. */
+.portal-build__scroll, .portal-answers__scroll { overflow: auto; max-height: 70vh; max-width: 100%; contain: inline-size; scroll-padding-inline-start: 8.5rem; scroll-padding-block-start: 3.5rem; }
+.portal-build__table thead th, .portal-answers__table thead th { position: sticky; top: 0; z-index: 2; background: #fff; box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.2); }
+.dark .portal-build__table thead th, .dark .portal-answers__table thead th { background: var(--gray-900, #111827); box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.2); }
+.portal-build__scroll:focus-visible, .portal-answers__scroll:focus-visible, .portal-rota-table-wrap:focus-visible { outline: 2px solid var(--primary-700, #333); outline-offset: 2px; }
+.dark .portal-build__scroll:focus-visible, .dark .portal-answers__scroll:focus-visible, .dark .portal-rota-table-wrap:focus-visible { outline-color: var(--primary-400, #ccc); }
 .portal-answers__table { border-collapse: collapse; width: 100%; font-size: 0.875rem; }
 .portal-answers__table th, .portal-answers__table td { border: 1px solid rgb(0 0 0 / 0.12); padding: 0.4rem 0.6rem; text-align: left; white-space: nowrap; }
+.portal-answers__table td { text-align: center; min-width: 2.75rem; }
 .portal-answers__table td.is-yes { background: #bbf7d0; color: #14532d; }
 .portal-answers__table td.is-no { background: #fecaca; color: #7f1d1d; }
+.portal-answers__table thead small { display: block; max-width: 8rem; overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
+.portal-answers__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; margin-bottom: 1rem; }
+.portal-answers__filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; margin-bottom: 0.75rem; }
+.portal-answers__filter { display: flex; flex-direction: column; gap: 0.25rem; min-width: 10rem; flex: 1 1 10rem; max-width: 16rem; }
+.portal-answers__filter label { font-size: 0.875rem; font-weight: 500; }
+.portal-answers__dates { list-style: none; margin: 0; padding: 0; }
+.portal-answers__row { padding: 0.6rem 0; border-bottom: 1px solid rgb(0 0 0 / 0.12); }
+.portal-answers__head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1rem; }
+.portal-answers__when { margin: 0; font-weight: 600; flex: 1 1 12rem; min-width: 0; }
+.portal-answers__title { font-weight: 400; }
+.portal-answers__counts { margin: 0; font-size: 0.875rem; }
+.portal-answers__count.is-yes { color: #166534; }
+.portal-answers__count.is-no { color: #991b1b; }
+.portal-answers__toggle { min-height: 1.5rem; padding: 0.25rem 0.75rem; border: 1px solid rgb(0 0 0 / 0.45); border-radius: 0.375rem; background: transparent; color: inherit; font-size: 0.875rem; cursor: pointer; }
+.portal-answers__toggle[aria-expanded="true"] { background: color-mix(in oklab, var(--primary-500, #3b82f6) 15%, transparent); }
+.portal-answers__names { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 0.75rem; margin-top: 0.6rem; }
+.portal-answers__group-title { margin: 0 0 0.3rem; font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+.portal-answers__people { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.3rem 0.5rem; }
+.portal-answers__nobody { font-size: 0.875rem; color: rgb(0 0 0 / 0.6); }
+.dark .portal-answers__row { border-bottom-color: rgb(255 255 255 / 0.15); }
+.dark .portal-answers__toggle { border-color: rgb(255 255 255 / 0.45); }
+.dark .portal-answers__count.is-yes { color: #86efac; }
+.dark .portal-answers__count.is-no { color: #fca5a5; }
+.dark .portal-answers__nobody { color: rgb(255 255 255 / 0.6); }
+.dark .portal-answers__table th, .dark .portal-answers__table td { border-color: rgb(255 255 255 / 0.15); }
 
 .portal-build { display: flex; flex-direction: column; gap: 1.5rem; }
 .portal-build__top { display: grid; grid-template-columns: 1fr; gap: 1.5rem; align-items: start; }
@@ -386,10 +430,10 @@
 .dark .portal-roles__row { border-bottom-color: rgb(255 255 255 / 0.1); }
 .dark .portal-roles__add { border-top-color: rgb(255 255 255 / 0.15); }
 .dark .portal-roles__empty, .dark .portal-roles__label { color: rgb(255 255 255 / 0.6); }
-.portal-build__scroll { overflow-x: auto; }
 .portal-build__table { border-collapse: collapse; width: 100%; font-size: 0.875rem; }
 .portal-build__table th, .portal-build__table td { border: 1px solid rgb(0 0 0 / 0.12); padding: 0.4rem 0.6rem; text-align: left; vertical-align: top; min-width: 9rem; }
-.portal-build__table tr.is-past { opacity: 0.55; }
+.portal-build__table tr.is-past { color: var(--gray-600, #4b5563); }
+.dark .portal-build__table tr.is-past { color: var(--gray-400, #9ca3af); }
 .portal-build__people { list-style: none; margin: 0 0 0.3rem; padding: 0; }
 .portal-build__people button { border: 0; background: transparent; cursor: pointer; margin-left: 0.25rem; }
 .portal-build__add { border: 0; background: transparent; cursor: pointer; color: rgb(0 0 0 / 0.6); padding: 0; }
@@ -401,7 +445,8 @@
 .portal-build__panel header { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
 .portal-build__panel h3 { margin: 0; font-size: 1rem; }
 .portal-build__panel h4 { margin: 0.75rem 0 0.25rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: rgb(0 0 0 / 0.6); }
-.portal-build__panel > input { margin: 0.6rem 0; width: 100%; border: 1px solid rgb(0 0 0 / 0.2); border-radius: 0.375rem; padding: 0.4rem 0.6rem; }
+.portal-build__search-label { margin-top: 0.6rem; font-size: 0.8rem; font-weight: 600; }
+.portal-build__panel > input { margin: 0.25rem 0 0.6rem; width: 100%; border: 1px solid rgb(0 0 0 / 0.45); border-radius: 0.375rem; padding: 0.4rem 0.6rem; }
 .portal-build__close { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 2.75rem; min-height: 2.75rem; padding: 0.5rem; margin: -0.5rem -0.5rem -0.5rem 0; border: 0; border-radius: 0.5rem; background: transparent; cursor: pointer; font-size: 1.5rem; line-height: 1; color: inherit; }
 .portal-build__close:hover, .portal-build__close:focus-visible { background: rgb(0 0 0 / 0.06); }
 .portal-build__list { overflow-y: auto; flex: 1; }
@@ -422,14 +467,21 @@
 .portal-minical__day button { display: flex; flex-direction: column; align-items: center; gap: 0.1rem; width: 100%; background: transparent; border: 0; cursor: pointer; color: inherit; font: inherit; padding: 0.1rem 0; border-radius: 0.375rem; }
 .portal-minical__day button:hover { background: rgb(0 0 0 / 0.07); }
 .portal-minical__day.is-out { opacity: 0.35; }
-.portal-minical__day.is-past { opacity: 0.55; }
+.portal-minical__day.is-past { color: var(--gray-600, #4b5563); }
+.dark .portal-minical__day.is-past { color: var(--gray-400, #9ca3af); }
 .portal-minical__day.is-today { outline: 2px solid var(--primary-600, #333); outline-offset: -2px; }
-.portal-dot { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 999px; background: #9ca3af; vertical-align: middle; }
-.portal-dot.is-complete { background: #16a34a; }
-.portal-dot.is-partial { background: #eab308; }
-.portal-dot.is-empty { background: #9ca3af; }
+/* Status dots differ by shape as well as colour: complete is filled, incomplete half filled, not started an empty ring. */
+.portal-dot { display: inline-block; box-sizing: border-box; width: 0.7rem; height: 0.7rem; border-radius: 999px; border: 2px solid #6b7280; background: transparent; vertical-align: middle; }
+.portal-dot.is-complete { border-color: #15803d; background: #15803d; }
+.portal-dot.is-partial { border-color: #a16207; background: linear-gradient(90deg, #a16207 50%, transparent 50%); }
+.portal-dot.is-empty { border-color: #6b7280; background: transparent; }
+.dark .portal-dot.is-complete { border-color: #4ade80; background: #4ade80; }
+.dark .portal-dot.is-partial { border-color: #facc15; background: linear-gradient(90deg, #facc15 50%, transparent 50%); }
+.dark .portal-dot.is-empty { border-color: #9ca3af; }
 .portal-build__complete { display: block; margin-top: 0.25rem; border: 1px solid rgb(0 0 0 / 0.2); border-radius: 0.375rem; padding: 0.1rem 0.5rem; font-size: 0.75rem; font-weight: 400; cursor: pointer; background: transparent; color: inherit; }
 .portal-build__table tr.is-highlighted th, .portal-build__table tr.is-highlighted td { background: rgb(250 204 21 / 0.3); transition: background 0.3s; }
+/* Pointer targets of at least 24 x 24px at every size (WCAG 2.5.8); touch and narrow screens get 40px further down. */
+.portal-build__people button.portal-build__remove, .portal-build__add, .portal-build__complete, .portal-tag-input__badge button, .calendar-module__toggle, .portal-month__add, .portal-month__edit, .portal-upcoming__more { min-width: 1.5rem; min-height: 1.5rem; }
 
 .dark .portal-minical__day button:hover { background: rgb(255 255 255 / 0.1); }
 .dark .portal-build__complete { border-color: rgb(255 255 255 / 0.2); }
@@ -438,7 +490,7 @@
 .dark .portal-build__add { color: rgb(255 255 255 / 0.7); }
 .dark .portal-build__panel { background: #1f2937; color: #f3f4f6; }
 .dark .portal-build__panel h4 { color: rgb(255 255 255 / 0.65); }
-.dark .portal-build__panel > input { background: #111827; color: #f3f4f6; border-color: rgb(255 255 255 / 0.2); }
+.dark .portal-build__panel > input { background: #111827; color: #f3f4f6; border-color: rgb(255 255 255 / 0.45); }
 .dark .portal-build__list li button:hover { background: rgb(255 255 255 / 0.08); }
 .dark .portal-build__chip { background: rgb(255 255 255 / 0.12); }
 .dark .portal-build__badge { color: rgb(255 255 255 / 0.65); }
@@ -454,27 +506,28 @@
 .portal-rota-past summary { cursor: pointer; margin: 0.5rem 0; }
 .portal-rota-mine { padding-left: 1rem; list-style: disc; }
 .portal-share-link { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-.portal-share-link input { flex: 1 1 18rem; padding: 0.5rem; border: 1px solid rgb(0 0 0 / 0.2); border-radius: 0.5rem; }
+.portal-share-link input { flex: 1 1 18rem; padding: 0.5rem; border: 1px solid rgb(0 0 0 / 0.45); border-radius: 0.5rem; }
+.dark .portal-share-link input, .dark .portal-announcement-input { border-color: rgb(255 255 255 / 0.45); }
+.portal-share-availability { display: flex; justify-content: flex-end; margin-bottom: 1rem; }
+.portal-public-link { display: grid; gap: 0.75rem; }
 .portal-share__main { max-width: 56rem; margin: 0 auto; padding: 1.5rem 1rem; font-family: system-ui, sans-serif; }
 
 .portal-month__cell--static { cursor: default; }
 .portal-month__day.is-inert { background: rgb(0 0 0 / 0.04); border-color: rgb(0 0 0 / 0.08); opacity: 0.55; }
 .portal-month__day.is-inert.is-out { opacity: 0.3; }
 .portal-month__day.is-inert.is-today { outline-color: rgb(0 0 0 / 0.3); }
-.portal-month__day.is-answerable { opacity: 1; background: rgb(var(--primary-500, 59 130 246) / 0.28); border: 2px solid var(--primary-600, #333); }
+.portal-month__day.is-answerable { opacity: 1; background: color-mix(in oklab, var(--primary-500, #3b82f6) 28%, transparent); border: 2px solid var(--primary-600, #333); }
 .portal-month__day.is-answerable .portal-month__cell { cursor: pointer; font-weight: 600; }
 .portal-month__day.is-locked { opacity: 0.75; background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.05) 0 6px, rgb(0 0 0 / 0.1) 6px 12px); border-style: dashed; border-color: rgb(0 0 0 / 0.3); }
 .portal-month__lock { display: inline-flex; align-items: center; gap: 0.2rem; font-size: 0.75rem; opacity: 0.85; }
 .portal-month__lock-icon { width: 0.8rem; height: 0.8rem; flex: none; }
 .dark .portal-month__day.is-inert { background: rgb(255 255 255 / 0.04); border-color: rgb(255 255 255 / 0.1); }
 .dark .portal-month__day.is-inert.is-today { outline-color: rgb(255 255 255 / 0.35); }
-.dark .portal-month__day.is-answerable { background: rgb(var(--primary-500, 59 130 246) / 0.35); border-color: var(--primary-400, #aaa); }
+.dark .portal-month__day.is-answerable { background: color-mix(in oklab, var(--primary-500, #3b82f6) 35%, transparent); border-color: var(--primary-400, #aaa); }
 .dark .portal-month__day.is-locked { background: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.04) 0 6px, rgb(255 255 255 / 0.09) 6px 12px); border-color: rgb(255 255 255 / 0.3); }
 
-.portal-build .sr-only, .portal-minical .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-
 .portal-tag-input { position: relative; }
-.portal-tag-input__box { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; padding: 0.35rem 0.5rem; border-radius: 0.5rem; background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.15); cursor: text; }
+.portal-tag-input__box { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; padding: 0.35rem 0.5rem; border-radius: 0.5rem; background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.45); cursor: text; }
 .portal-tag-input__box:focus-within { box-shadow: 0 0 0 2px #d97706; }
 .portal-tag-input__box input { flex: 1 1 6rem; min-width: 6rem; border: 0; outline: 0; background: transparent; padding: 0.15rem 0; font-size: 0.875rem; box-shadow: none; }
 .portal-tag-input__box input:focus { box-shadow: none; outline: 0; }
@@ -484,7 +537,7 @@
 .portal-tag-input__menu { position: absolute; z-index: 20; left: 0; right: 0; top: 100%; margin: 0.25rem 0 0; padding: 0.25rem; list-style: none; max-height: 12rem; overflow-y: auto; background: #fff; border-radius: 0.5rem; box-shadow: 0 4px 16px rgb(0 0 0 / 0.15), 0 0 0 1px rgb(0 0 0 / 0.08); }
 .portal-tag-input__menu li { padding: 0.35rem 0.5rem; border-radius: 0.375rem; font-size: 0.875rem; cursor: pointer; }
 .portal-tag-input__menu li:hover, .portal-tag-input__menu li.is-active { background: rgb(0 0 0 / 0.07); }
-.dark .portal-tag-input__box { background: rgb(255 255 255 / 0.05); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.2); color: #fff; }
+.dark .portal-tag-input__box { background: rgb(255 255 255 / 0.05); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.45); color: #fff; }
 .dark .portal-tag-input__box:focus-within { box-shadow: 0 0 0 2px #f59e0b; }
 .dark .portal-tag-input__badge { background: rgb(255 255 255 / 0.1); color: rgb(255 255 255 / 0.85); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.15); }
 .dark .portal-tag-input__menu { background: #1f2937; box-shadow: 0 4px 16px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.1); color: #fff; }
@@ -500,7 +553,7 @@
 
 .portal-rota-announcement { white-space: normal; overflow-wrap: anywhere; }
 .portal-announcement-form { display: grid; gap: 0.5rem; justify-items: start; }
-.portal-announcement-input { width: 100%; padding: 0.5rem; border: 1px solid rgb(0 0 0 / 0.2); border-radius: 0.5rem; background: transparent; color: inherit; font: inherit; }
+.portal-announcement-input { width: 100%; padding: 0.5rem; border: 1px solid rgb(0 0 0 / 0.45); border-radius: 0.5rem; background: transparent; color: inherit; font: inherit; }
 .portal-announcement-error { color: #b91c1c; font-size: 0.875rem; }
 .portal-announcement-hint { font-size: 0.875rem; opacity: 0.75; margin: 0; }
 /* Publish split button: the main action and its ▾ menu read as one control. */
@@ -512,7 +565,8 @@
 .portal-cal__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
 .portal-cal__switch { display: inline-flex; border: 1px solid rgb(0 0 0 / 0.15); border-radius: 0.5rem; overflow: hidden; }
 .portal-cal__switch button { padding: 0.35rem 0.9rem; background: transparent; border: 0; cursor: pointer; font-weight: 500; color: inherit; }
-.portal-cal__switch button.is-active { background: var(--primary-600, #333); color: #fff; }
+.portal-cal__switch button.is-active { background: var(--primary-700, #333); color: #fff; }
+.dark .portal-cal__switch button.is-active { background: var(--primary-400, #ccc); color: var(--gray-950, #030712); }
 .portal-cal__past { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.875rem; }
 .portal-cal__tools { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-left: auto; }
 .portal-cal__empty { opacity: 0.75; }
@@ -548,7 +602,6 @@
 .portal-cal__inline .calendar-module > :not(h4) { grid-column: 2; margin: 0; }
 .portal-cal__inline .calendar-module-rota ul { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; list-style: none; margin: 0; padding: 0; }
 .calendar-module__role { font-weight: 400; opacity: 0.7; }
-.portal-person .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 .portal-cal__inline .calendar-module__role { margin-right: 0.25rem; }
 .portal-cal__inline .calendar-module__clamp { max-height: 6em; line-height: 1.5; overflow: hidden; }
 .portal-cal__inline .calendar-module__clamp.is-open { max-height: none; }
@@ -562,7 +615,10 @@
 .portal-person__avatar.is-initials { display: inline-flex; align-items: center; justify-content: center; background: hsl(var(--hue) 55% 28%); color: #fff; font-size: 0.7rem; font-weight: 700; }
 .portal-person__name { font-weight: 600; }
 .portal-person__note { font-size: 0.75rem; opacity: 0.7; }
-.portal-person.is-me { box-shadow: 0 0 0 2px rgb(var(--primary-500, 59 130 246)); }
+.portal-person.is-me { box-shadow: 0 0 0 2px var(--primary-700, #1d4ed8); }
+.portal-person__you { margin-left: 0.15rem; padding: 0 0.35rem; border-radius: 999px; background: var(--primary-700, #1d4ed8); color: #fff; font-size: 0.7rem; font-weight: 700; line-height: 1.4; text-transform: uppercase; letter-spacing: 0.03em; }
+.dark .portal-person.is-me { box-shadow: 0 0 0 2px var(--primary-400, #60a5fa); }
+.dark .portal-person__you { background: var(--gray-950, #030712); color: #fff; }
 .portal-person.is-me, .portal-month__you.is-me { background: var(--warning-100, #fef3c7); color: var(--warning-950, #451a03); }
 .portal-person.is-me .portal-person__note { opacity: 0.85; }
 .dark .portal-person { background: rgb(255 255 255 / 0.12); }
@@ -626,16 +682,23 @@
 .portal-cal__mini-dow { text-align: center; font-size: 0.75rem; font-weight: 600; opacity: 0.6; }
 .portal-cal__mini-day { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0.2rem; min-height: 2.9rem; padding: 0.3rem 0 0.25rem; border: 1px solid transparent; border-radius: 0.5rem; background: transparent; color: inherit; cursor: pointer; font: inherit; }
 .portal-cal__mini-day.is-out { cursor: default; }
-.portal-cal__mini-day.is-past { opacity: 0.55; }
-.portal-cal__mini-day.is-today .portal-cal__mini-number { color: var(--primary-600, #333); font-weight: 700; }
-.portal-cal__mini-day.is-selected { background: var(--primary-600, #333); color: #fff; opacity: 1; }
+.portal-cal__mini-day.is-past { color: var(--gray-600, #4b5563); }
+.dark .portal-cal__mini-day.is-past:not(.is-selected) { color: var(--gray-400, #9ca3af); }
+.portal-cal__mini-day.is-today .portal-cal__mini-number { color: var(--primary-700, #333); font-weight: 700; }
+.dark .portal-cal__mini-day.is-today .portal-cal__mini-number { color: var(--primary-400, #ccc); }
+.portal-cal__mini-day.is-selected { background: var(--primary-700, #333); color: #fff; opacity: 1; }
 .portal-cal__mini-day.is-selected .portal-cal__mini-number { color: #fff; }
+.dark .portal-cal__mini-day.is-selected { background: var(--primary-400, #ccc); color: var(--gray-950, #030712); }
+.dark .portal-cal__mini-day.is-selected .portal-cal__mini-number { color: var(--gray-950, #030712); }
 .portal-cal__mini-day:focus-visible { outline: 2px solid var(--primary-600, #333); outline-offset: 1px; }
 .portal-cal__mini-number { font-size: 0.9rem; font-weight: 500; line-height: 1; }
 .portal-cal__dots { display: inline-flex; align-items: center; gap: 0.15rem; min-height: 0.45rem; }
 .portal-cal__dot { width: 0.4rem; height: 0.4rem; border-radius: 999px; background: currentColor; opacity: 0.55; }
 .portal-cal__dot.is-holiday { background: transparent; box-shadow: inset 0 0 0 1px currentColor; }
-.portal-cal__dot.is-me { background: var(--warning-400, #fbbf24); opacity: 1; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.25); }
+/* "You're on it": a diamond, not just a different colour. */
+.portal-cal__dot.is-me { width: 0.45rem; height: 0.45rem; border-radius: 0.05rem; transform: rotate(45deg); background: var(--warning-700, #b45309); opacity: 1; }
+.dark .portal-cal__dot.is-me { background: var(--warning-400, #fbbf24); }
+.portal-cal__mini-day.is-selected .portal-cal__dot.is-me { background: currentColor; }
 .portal-cal__more-dots { font-size: 0.7rem; line-height: 1; opacity: 0.8; }
 .portal-cal__dayview { margin-top: 0.75rem; }
 .portal-cal__dayview-title { margin: 0 0 0.35rem; font-weight: 700; }
@@ -644,13 +707,24 @@
     .portal-cal__mini { display: block; }
 }
 
+/* Move up / Move down: the non-drag way to reorder calendar modules and rota roles (columns). */
+.portal-move { display: inline-flex; gap: 0.15rem; flex: none; }
+.portal-move__button { display: inline-flex; align-items: center; justify-content: center; min-width: 1.75rem; min-height: 1.75rem; border: 1px solid rgb(0 0 0 / 0.45); border-radius: 0.375rem; background: transparent; color: inherit; cursor: pointer; }
+.portal-move__button:disabled { opacity: 0.4; cursor: default; }
+.portal-move__button:hover:not(:disabled) { background: rgb(0 0 0 / 0.06); }
+.portal-move__button:focus-visible { outline: 2px solid var(--primary-700, #333); outline-offset: 1px; }
+.portal-move__icon { width: 1rem; height: 1rem; }
+.dark .portal-move__button { border-color: rgb(255 255 255 / 0.45); }
+.dark .portal-move__button:hover:not(:disabled) { background: rgb(255 255 255 / 0.08); }
+.dark .portal-move__button:focus-visible { outline-color: var(--primary-400, #ccc); }
+
 /* Calendar settings tab */
 .portal-cal-settings { margin-top: 1rem; }
 .portal-cal-settings__list { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 0.5rem; }
 .portal-cal-settings__row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; padding: 0.5rem 0.6rem 1.2rem; border: 1px solid rgb(0 0 0 / 0.12); border-radius: 0.5rem; background: inherit; }
 .portal-cal-settings__handle { cursor: grab; opacity: 0.6; user-select: none; touch-action: none; }
 .portal-cal-settings__name { position: relative; flex: 1 1 12rem; }
-.portal-cal-settings__name input, .portal-cal-settings__add input { width: 100%; padding: 0.35rem 0.5rem; border: 1px solid rgb(0 0 0 / 0.2); border-radius: 0.375rem; background: transparent; color: inherit; font: inherit; }
+.portal-cal-settings__name input, .portal-cal-settings__add input { width: 100%; padding: 0.35rem 0.5rem; border: 1px solid rgb(0 0 0 / 0.45); border-radius: 0.375rem; background: transparent; color: inherit; font: inherit; }
 .portal-cal-settings__name small { position: absolute; top: 100%; left: 0; font-size: 0.75rem; opacity: 0.65; white-space: nowrap; }
 .portal-cal-settings__share { position: relative; flex: none; }
 .portal-cal-settings__delete-slot { flex: none; min-width: 5.5rem; display: flex; justify-content: flex-end; }
@@ -659,8 +733,11 @@
 .portal-cal-settings__options label { display: flex; align-items: center; gap: 0.4rem; cursor: pointer; }
 .portal-cal-settings__add { display: flex; gap: 0.5rem; align-items: center; max-width: 28rem; }
 .portal-cal-settings__error { color: #b91c1c; font-size: 0.875rem; margin-top: 0.35rem; }
+.portal-cal-settings__row > .portal-cal-settings__error { flex-basis: 100%; margin: 0; }
+.dark .portal-cal-settings__error { color: #fca5a5; }
+.portal-cal-settings__add-label { display: block; margin: 0 0 0.35rem; font-size: 0.875rem; font-weight: 600; }
 .dark .portal-cal-settings__row { border-color: rgb(255 255 255 / 0.15); }
-.dark .portal-cal-settings__name input, .dark .portal-cal-settings__add input { border-color: rgb(255 255 255 / 0.2); }
+.dark .portal-cal-settings__name input, .dark .portal-cal-settings__add input { border-color: rgb(255 255 255 / 0.45); }
 .dark .portal-cal-settings__options { background: #1f2937; color: #f3f4f6; box-shadow: 0 4px 16px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.1); }
 
 /* Public rota link: availability marker in the builder, and the public page. */
@@ -668,17 +745,21 @@
 .portal-build__public-icon { width: 0.9rem; height: 0.9rem; }
 .dark .portal-build__public { color: #60a5fa; }
 .portal-public__people { list-style: none; padding: 0; display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); }
-.portal-public__people button { width: 100%; text-align: left; padding: 0.6rem 0.8rem; border: 1px solid #d1d5db; border-radius: 0.5rem; background: #fff; cursor: pointer; }
-.portal-public__people button:hover { border-color: #6b7280; }
+.portal-public__people button { width: 100%; text-align: left; padding: 0.6rem 0.8rem; border: 1px solid #6b7280; border-radius: 0.5rem; background: #fff; cursor: pointer; }
+.portal-public__people button:hover { border-color: #374151; }
 .portal-public__bar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between; }
 .portal-public__back { background: none; border: 0; color: #2563eb; cursor: pointer; padding: 0.5rem 0; min-height: 2.5rem; }
 .portal-public__hint { color: #4b5563; }
+.portal-public__notice:empty { margin: 0; }
 .portal-share .fi-section { border: 1px solid #e5e7eb; border-radius: 0.75rem; padding: 1rem; margin: 1rem 0; background: #fff; }
 .portal-share .fi-section-header-heading { font-size: 1rem; font-weight: 600; margin: 0 0 0.5rem; }
 
 .portal-month__cell--static { position: relative; }
 .portal-month__fill { position: absolute; inset: 0; z-index: 0; background: transparent; border: 0; cursor: pointer; }
 .portal-month__fill:hover, .portal-month__fill:focus-visible { background: rgb(0 0 0 / 0.05); }
+/* Inset so the day's overflow: hidden does not clip it. */
+.portal-month__fill:focus-visible { outline: 2px solid var(--primary-700, #333); outline-offset: -3px; }
+.dark .portal-month__fill:focus-visible { outline-color: var(--primary-400, #ccc); }
 .portal-month__cell--static > .portal-month__number, .portal-month__cell--static > .portal-month__chip { position: relative; z-index: 1; }
 .portal-month__add { position: absolute; top: 0.2rem; right: 0.2rem; z-index: 2; width: 1.4rem; height: 1.4rem; line-height: 1; border-radius: 0.35rem; border: 1px solid rgb(0 0 0 / 0.25); background: rgb(255 255 255 / 0.9); cursor: pointer; opacity: 0; font-weight: 700; }
 .portal-month__day:hover .portal-month__add, .portal-month__add:focus-visible { opacity: 1; }
@@ -686,19 +767,20 @@
 .dark .portal-month__add { background: rgb(0 0 0 / 0.6); border-color: rgb(255 255 255 / 0.3); color: inherit; }
 /* Rota review (Review & publish): read-only calendar/agenda of the draft, quiet warnings, simple bar charts. */
 .portal-review { display: grid; gap: 1rem; }
-.portal-review .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .portal-review__panel { min-width: 0; }
-.portal-review__daytop { display: flex; align-items: center; gap: 0.25rem; }
+.portal-review__daytop { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
 .portal-review__item { display: grid; gap: 0.15rem; width: 100%; font-size: 0.75rem; line-height: 1.2; }
 .portal-review__title { opacity: 0.8; overflow-wrap: anywhere; }
 .portal-review__group { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem; }
 .portal-review__group .portal-review__role { font-size: 0.75rem; opacity: 0.7; margin-right: 0.1rem; }
 .portal-person.is-compact { padding: 0; background: transparent; gap: 0; }
 .portal-person.is-compact .portal-person__avatar { width: 1.25rem; height: 1.25rem; font-size: 0.55rem; }
-.portal-person.is-compact.is-me { background: transparent; box-shadow: 0 0 0 2px var(--warning-400, #fbbf24); border-radius: 50%; }
+.portal-person.is-compact.is-me { background: transparent; box-shadow: 0 0 0 2px var(--warning-700, #b45309); border-radius: 50%; }
+.dark .portal-person.is-compact.is-me { box-shadow: 0 0 0 2px var(--warning-400, #fbbf24); }
 .dark .portal-person.is-compact, .dark .portal-person.is-compact.is-me { background: transparent; }
-.portal-review__none { opacity: 0.5; }
-.portal-review__warn { display: inline-flex; align-items: center; color: var(--warning-600, #d97706); opacity: 0.8; vertical-align: middle; }
+.portal-review__none { opacity: 0.75; }
+.portal-review__warn { display: inline-flex; align-items: center; color: var(--warning-800, #92400e); vertical-align: middle; }
+.portal-review__warn-text { margin-left: 0.25rem; font-size: 0.75rem; overflow-wrap: anywhere; }
 .dark .portal-review__warn { color: var(--warning-400, #fbbf24); }
 .portal-review__warn-icon { width: 0.9rem; height: 0.9rem; flex: none; }
 .portal-review__past { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.875rem; margin-bottom: 0.5rem; }
@@ -723,11 +805,11 @@
 .dark .portal-chart__track { background: rgb(255 255 255 / 0.1); }
 .portal-chart__fill { display: block; height: 100%; border-radius: 999px; background: var(--primary-500, #3b82f6); }
 .portal-chart__value { display: inline-flex; align-items: center; gap: 0.25rem; font-variant-numeric: tabular-nums; min-width: 2rem; justify-content: flex-end; }
-.portal-chart__row.is-zero { opacity: 0.55; }
+.portal-chart__row.is-zero { opacity: 0.75; }
 
 .portal-cal-drawer { position: fixed; inset: 0; z-index: 35; background: rgb(0 0 0 / 0.5); display: flex; justify-content: flex-end; }
 .portal-cal-drawer__panel { width: min(100%, 36rem); height: 100%; max-height: 100dvh; overflow-y: auto; background: var(--portal-surface, #fff); padding: 1rem; }
-.dark .portal-cal-drawer__panel { background: rgb(var(--gray-900)); }
+.dark .portal-cal-drawer__panel { background: var(--gray-900, #111827); }
 .portal-cal-drawer__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; }
 
 @media (max-width: 40rem) {
@@ -747,8 +829,10 @@
 .portal-steps__step:hover { background: rgb(0 0 0 / 0.05); }
 .portal-steps__step:focus-visible { outline: 2px solid var(--primary-600, #333); outline-offset: 2px; }
 .portal-steps__number { display: inline-flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; flex: none; border-radius: 9999px; border: 2px solid rgb(0 0 0 / 0.2); font-weight: 600; }
-.portal-steps__item.is-done .portal-steps__number { border-color: var(--primary-600, #333); color: var(--primary-600, #333); }
-.portal-steps__item.is-current .portal-steps__number { background: var(--primary-600, #333); border-color: var(--primary-600, #333); color: #fff; }
+.portal-steps__item.is-done .portal-steps__number { border-color: var(--primary-700, #333); color: var(--primary-700, #333); }
+.portal-steps__item.is-current .portal-steps__number { background: var(--primary-700, #333); border-color: var(--primary-700, #333); color: #fff; }
+.dark .portal-steps__item.is-done .portal-steps__number { border-color: var(--primary-400, #ccc); color: var(--primary-400, #ccc); }
+.dark .portal-steps__item.is-current .portal-steps__number { background: var(--primary-400, #ccc); border-color: var(--primary-400, #ccc); color: var(--gray-950, #030712); }
 .portal-steps__text { display: flex; flex-direction: column; line-height: 1.2; }
 .portal-steps__label { font-weight: 500; }
 .portal-steps__item.is-current .portal-steps__label { font-weight: 700; }
@@ -761,15 +845,15 @@
 .dark .portal-steps__step:hover { background: rgb(255 255 255 / 0.06); }
 
 /* Mobile pass: touch targets, stacked month lists, sticky first columns and spelled-out markers. */
-.portal-month__none, .portal-month__wday, .portal-review__warn-text, .portal-build__public-text, .portal-answers__short { display: none; }
+.portal-month__none, .portal-month__wday, .portal-build__public-text { display: none; }
 .portal-build__table .portal-build__date, .portal-answers__table tr > :first-child { position: sticky; left: 0; z-index: 1; background: #fff; }
 .dark .portal-build__table .portal-build__date, .dark .portal-answers__table tr > :first-child { background: var(--gray-900, #111827); }
+.portal-build__table thead th:first-child, .portal-answers__table thead th:first-child { top: 0; left: 0; z-index: 3; }
 .portal-build__table tr.is-highlighted th.portal-build__date { background: rgb(253 240 186); }
 .dark .portal-build__table tr.is-highlighted th.portal-build__date { background: rgb(80 70 30); }
 
 /* Information that is otherwise only in a tooltip is written out where there is no hover. */
 @media (hover: none), (max-width: 640px) {
-    .portal-review__warn-text { display: inline; margin-left: 0.25rem; font-size: 0.8rem; }
     .portal-build__public-text { display: inline; margin-left: 0.2rem; font-size: 0.75rem; }
     .portal-month__add { width: 2.25rem; height: 2.25rem; }
 }
@@ -783,9 +867,10 @@
     .portal-build__complete { min-height: 2.5rem; padding: 0.5rem 0.6rem; }
     .portal-minical__day, .portal-minical__day button { min-height: 2.5rem; }
     .portal-minical__day button { justify-content: center; }
-    .portal-cal__switch button, .portal-rota-tabs__tab, .portal-month__nav { min-height: 2.5rem; }
+    .portal-cal__switch button, .portal-rota-tabs__tab, .portal-month__nav, .portal-answers__toggle { min-height: 2.5rem; }
     .portal-cal__past, .portal-review__past { min-height: 2.5rem; font-size: 0.95rem; }
     .portal-cal__past input, .portal-review__past input { width: 1.25rem; height: 1.25rem; }
+    .portal-move__button { min-width: 2.5rem; min-height: 2.5rem; }
     .portal-cal-settings__handle { display: inline-flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; font-size: 1.25rem; }
     .portal-upcoming__range button { min-height: 2.5rem; padding: 0.5rem 0.9rem; }
     .portal-upcoming__more { min-height: 2.5rem; }
@@ -801,7 +886,6 @@
     .portal-month__grid--list .portal-month__day.is-out,
     .portal-month__grid--list .portal-month__fill { display: none; }
     .portal-month__grid--list .portal-month__day, .portal-month__grid--list .portal-month__cell { min-height: 0; }
-    .portal-month__grid--list .portal-month__day.is-past { opacity: 0.6; }
     .portal-month__grid--list .portal-month__cell { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr); grid-auto-flow: dense; gap: 0.4rem 0.6rem; align-items: start; padding: 0.5rem; }
     .portal-month__grid--list .portal-month__number { grid-column: 1; grid-row: 1; font-size: 1.25rem; line-height: 1.2; text-align: center; }
     .portal-month__grid--list .portal-month__wday { display: block; grid-column: 1; grid-row: 2; text-align: center; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; opacity: 0.7; }
@@ -816,10 +900,6 @@
     /* Build grid: narrower columns beside the sticky date. */
     .portal-build__table th, .portal-build__table td { min-width: 8rem; }
     .portal-build__table .portal-build__date { min-width: 7rem; max-width: 8.5rem; }
-
-    /* Answers table: short summary. */
-    .portal-answers__long { display: none; }
-    .portal-answers__short { display: inline; }
 
     /* Wizard: current step labelled, others as numbers; footer buttons stack with Next first. */
     .portal-steps__item:not(.is-current) .portal-steps__text { display: none; }

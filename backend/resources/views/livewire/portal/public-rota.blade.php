@@ -1,13 +1,14 @@
-<div class="portal-public">
+{{-- After a pick or "Not you?" the clicked button is gone: the component asks for focus on the new view's heading. --}}
+<div class="portal-public" x-on:portal-focus.window="setTimeout(() => document.getElementById($event.detail.id)?.focus(), 0)">
     <h1>{{ $rota->name }}</h1>
     @if ($rota->description)<p>{{ $rota->description }}</p>@endif
 
-    @if ($notice)
-        <p class="portal-public__hint" role="status">{{ $notice }}</p>
-    @endif
+    {{-- Both status regions stay in the page so their text changes are announced. --}}
+    <p class="portal-public__hint portal-public__notice" role="status">{{ $notice }}</p>
+    <p class="sr-only" role="status" aria-live="polite">{{ $announcement }}</p>
 
     @if ($person === null)
-        <h2>Who are you?</h2>
+        <h2 id="public-rota-who" tabindex="-1">Who are you?</h2>
         @if ($people->isEmpty())
             <p class="portal-public__hint">There is nobody to choose here.</p>
         @else
@@ -22,7 +23,7 @@
         <p class="portal-public__hint"><a href="{{ $signInUrl }}">Have an account? Sign in</a></p>
     @else
         <div class="portal-public__bar">
-            <h2>{{ $person->name }}</h2>
+            <h2 id="public-rota-person" tabindex="-1">{{ $person->name }}</h2>
             <button type="button" class="portal-public__back" wire:click="back">Not you? Choose again</button>
         </div>
 

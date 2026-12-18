@@ -43,6 +43,10 @@ class PublicRota extends Component
     #[Locked]
     public ?string $notice = null;
 
+    /** What the screen-reader status region says after the last pick, "Not you?" or answer. */
+    #[Locked]
+    public string $announcement = '';
+
     public int $year = 0;
 
     public int $month = 0;
@@ -94,6 +98,8 @@ class PublicRota extends Component
 
         $this->personId = $personId;
         $this->notice = null;
+        $this->announcement = 'Showing availability for '.$this->person($rota)->name;
+        $this->dispatch('portal-focus', id: 'public-rota-person');
     }
 
     public function back(): void
@@ -101,6 +107,8 @@ class PublicRota extends Component
         $this->rota();
         $this->personId = null;
         $this->notice = null;
+        $this->announcement = 'Choose who you are';
+        $this->dispatch('portal-focus', id: 'public-rota-who');
     }
 
     /** Cycles the chosen person's answer for one of this rota's dates, like the member calendar; past dates and closed collection are refused. */
@@ -114,15 +122,18 @@ class PublicRota extends Component
 
         if ($date === null) {
             $this->notice = 'That date is not on this rota.';
+            $this->announcement = '';
 
             return;
         }
 
         try {
-            app(RotaAvailability::class)->cycle($date, $person, RotaAvailability::SOURCE_PUBLIC_LINK);
+            $status = app(RotaAvailability::class)->cycle($date, $person, RotaAvailability::SOURCE_PUBLIC_LINK);
             $this->notice = null;
+            $this->announcement = app(RotaAvailability::class)->announcement($date, $status);
         } catch (InvalidArgumentException $e) {
             $this->notice = $e->getMessage();
+            $this->announcement = '';
         }
     }
 
@@ -182,6 +193,7 @@ class PublicRota extends Component
             'signInUrl' => RotaPage::urlFor($rota->section, $rota),
             'weeks' => $person ? app(RotaCalendar::class)->month($rota, $month->year, $month->month) : [],
             'monthLabel' => $month->format('F Y'),
+            'announcement' => $this->announcement,
             'answers' => $person ? app(RotaAvailability::class)->forMember($rota, $person) : [],
             'canAnswer' => $person !== null && $rota->availability_open,
             'table' => $person && $rota->isPublished() ? PublishedRotaTable::for($rota) : null,

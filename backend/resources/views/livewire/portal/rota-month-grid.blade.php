@@ -1,10 +1,12 @@
 <div class="portal-month">
     @if ($mode === 'availability')
+        {{-- Always in the page so screen readers announce the new answer after each tap. --}}
+        <p class="sr-only" role="status" aria-live="polite">{{ $announcement }}</p>
         @include('livewire.portal.partials.availability-month', ['cycleAction' => 'answer'])
     @else
         <div class="portal-month__bar">
             <button type="button" class="portal-month__nav" wire:click="previousMonth" aria-label="Previous month">&lsaquo;</button>
-            <strong class="portal-month__title">{{ $monthLabel }}</strong>
+            <strong class="portal-month__title" aria-live="polite" aria-atomic="true">{{ $monthLabel }}</strong>
             <button type="button" class="portal-month__nav" wire:click="nextMonth" aria-label="Next month">&rsaquo;</button>
         </div>
 
@@ -20,9 +22,11 @@
             <p class="portal-month__hint">These are the team's calendar entries. Click one to add it to the rota or take it off. Past entries cannot be changed.</p>
         @endif
 
-        <div class="portal-month__grid portal-month__grid--list" role="grid">
+        @php($availability = app(\App\Portal\Rotas\RotaAvailability::class))
+        {{-- No grid role: each chip's name carries its full date, so the weekday headings are visual only. --}}
+        <div class="portal-month__grid portal-month__grid--list">
             @foreach (['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as $name)
-                <div class="portal-month__dow">{{ $name }}</div>
+                <div class="portal-month__dow" aria-hidden="true">{{ $name }}</div>
             @endforeach
 
             @foreach ($weeks as $week)
@@ -53,7 +57,7 @@
                                 @php($time = $entry->starts_at ? substr((string) $entry->starts_at, 0, 5) : null)
                                 <button type="button" wire:key="entry-{{ $entry->id }}" @if ($manager && ! $day['isPast']) wire:click="toggleEntry({{ $entry->id }})" @endif
                                     @class(['portal-month__chip', 'is-on' => $rotaDate !== null]) @disabled($day['isPast'] || ! $manager)
-                                    aria-pressed="{{ $rotaDate !== null ? 'true' : 'false' }}">
+                                    aria-label="{{ $availability->entryName($entry) }}" aria-pressed="{{ $rotaDate !== null ? 'true' : 'false' }}">
                                     @if ($time)<span class="portal-month__time">{{ $time }}</span>@endif
                                     <span class="portal-month__label">{{ $entry->title }}</span>
                                 </button>

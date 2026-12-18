@@ -133,6 +133,8 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
     public function closeSettings(): void
     {
         $this->settingsOpen = false;
+        // The drawer was opened from a dropdown item that is hidden by now: send focus back to the visible ⋯ button.
+        $this->dispatch('portal-focus', id: 'calendar-options-trigger');
     }
 
     private function user(): User
@@ -282,11 +284,20 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
         return $schema
             ->components([
                 RichEditor::make('body')
+                    ->label(fn (): string => $this->editingModuleName())
                     ->hiddenLabel()
                     ->toolbarButtons([['bold', 'italic', 'link'], ['bulletList', 'orderedList']])
                     ->fileAttachments(false),
             ])
             ->statePath('textData');
+    }
+
+    /** The editor's (visually hidden) label: the name of the text module being edited. */
+    private function editingModuleName(): string
+    {
+        return $this->editingModuleId === null
+            ? 'Text'
+            : (string) ($this->section()->modules()->whereKey($this->editingModuleId)->value('name') ?? 'Text');
     }
 
     private function ownTextModule(PortalSection $section, int $moduleId): CalendarModule
@@ -482,6 +493,8 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
 
         $this->closeEntry();
         Notification::make()->success()->title($scope === 'following' && $entry->calendar_series_id !== null ? 'Entries deleted' : 'Entry deleted')->send();
+        // The chip that opened the pop-up is gone: focus the current view button so keyboard users are not left on <body>.
+        $this->dispatch('portal-focus', id: 'calendar-view-current');
     }
 
     /** The open entry, re-resolved; a 404 unless it is a team entry of this section. */

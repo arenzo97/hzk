@@ -6,9 +6,9 @@
     @php($tabs = $this->tabs())
 
     @if (count($tabs) > 1)
-        <nav class="portal-rota-tabs" role="tablist">
+        <nav class="portal-rota-tabs" aria-label="Section views">
             @foreach ($tabs as $key => $label)
-                <button type="button" role="tab" aria-selected="{{ $tab === $key ? 'true' : 'false' }}" wire:click="selectTab('{{ $key }}')" @class(['portal-rota-tabs__tab', 'is-active' => $tab === $key])>{{ $label }}</button>
+                <button type="button" @if ($tab === $key) aria-current="page" @endif wire:click="selectTab('{{ $key }}')" @class(['portal-rota-tabs__tab', 'is-active' => $tab === $key])>{{ $label }}</button>
             @endforeach
         </nav>
     @endif
