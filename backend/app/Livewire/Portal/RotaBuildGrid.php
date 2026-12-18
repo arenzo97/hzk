@@ -49,7 +49,7 @@ class RotaBuildGrid extends Component
     #[Locked]
     public ?int $editingRoleId = null;
 
-    /** What the status region says after a Move up / Move down, e.g. "Sound moved to position 1 of 3". */
+    /** What the status region says after a change, e.g. "Sound moved to position 1 of 3" or "Ana added to Sound, Sun 14 Dec". */
     #[Locked]
     public string $announcement = '';
 
@@ -150,6 +150,7 @@ class RotaBuildGrid extends Component
 
             app(RotaBuilder::class)->assign($date, $person, $role);
             $this->openCell = null;
+            $this->announcement = $person->name.' added'.($role ? ' to '.$role->name : '').', '.$date->date->format('D j M');
         } catch (InvalidArgumentException $e) {
             $this->refuse($e->getMessage());
         }
@@ -163,7 +164,9 @@ class RotaBuildGrid extends Component
             $date = $rota->dates()->whereKey($dateId)->first() ?? abort(404);
             $role = $roleId ? $this->role($rota, $roleId) : null;
 
-            app(RotaBuilder::class)->unassign($date, Person::query()->find($personId) ?? abort(404), $role);
+            $person = Person::query()->find($personId) ?? abort(404);
+            app(RotaBuilder::class)->unassign($date, $person, $role);
+            $this->announcement = $person->name.' removed'.($role ? ' from '.$role->name : '').', '.$date->date->format('D j M');
         } catch (InvalidArgumentException $e) {
             $this->refuse($e->getMessage());
         }
@@ -191,7 +194,9 @@ class RotaBuildGrid extends Component
 
         try {
             $date = $rota->dates()->whereKey($dateId)->first() ?? abort(404);
-            app(RotaBuilder::class)->setComplete($date, $date->completed_at === null);
+            $complete = $date->completed_at === null;
+            app(RotaBuilder::class)->setComplete($date, $complete);
+            $this->announcement = $date->date->format('D j M').' marked '.($complete ? 'complete' : 'incomplete');
         } catch (InvalidArgumentException $e) {
             $this->refuse($e->getMessage());
         }

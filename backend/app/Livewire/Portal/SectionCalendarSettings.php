@@ -11,6 +11,7 @@ use App\Portal\Calendar\CalendarModules;
 use App\Portal\Sections\SectionDirectory;
 use Filament\Notifications\Notification;
 use Illuminate\Contracts\View\View;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -21,7 +22,7 @@ class SectionCalendarSettings extends Component
     #[Locked]
     public string $sectionSlug = '';
 
-    /** What the status region says after a Move up / Move down, e.g. "Setlist moved to position 1 of 3". */
+    /** What the status region says after an auto-saved change, e.g. "Setlist moved to position 1 of 3" or "Saved: Setlist renamed to Songs". */
     #[Locked]
     public string $announcement = '';
 
@@ -64,13 +65,25 @@ class SectionCalendarSettings extends Component
 
     public function addModule(string $name): void
     {
-        $this->modules()->addText($this->user(), $this->section(), $name);
+        $module = $this->modules()->addText($this->user(), $this->section(), $name);
+        $this->announcement = $module->name.' added';
     }
 
+    /** Errors are keyed by the module ("names.{id}") so they show next to the row they belong to. */
     public function rename(int $id, string $name): void
     {
         $section = $this->section();
-        $this->modules()->rename($this->user(), $this->module($section, $id), $name);
+        $module = $this->module($section, $id);
+        $old = $module->name;
+
+        try {
+            $this->modules()->rename($this->user(), $module, $name);
+        } catch (ValidationException $e) {
+            throw ValidationException::withMessages(['names.'.$id => $e->errors()['name'] ?? $e->getMessage()]);
+        }
+
+        $new = (string) $section->modules()->whereKey($id)->value('name');
+        $this->announcement = $old === $new ? 'Saved: '.$new : 'Saved: '.$old.' renamed to '.$new;
     }
 
     /** @param  array<int, int|string>  $ids */
@@ -111,7 +124,11 @@ class SectionCalendarSettings extends Component
     public function share(int $id, array $sectionIds): void
     {
         $section = $this->section();
-        $this->modules()->shareWith($this->user(), $this->module($section, $id), array_values(array_map('intval', $sectionIds)));
+        $module = $this->module($section, $id);
+        $this->modules()->shareWith($this->user(), $module, array_values(array_map('intval', $sectionIds)));
+
+        $names = $module->sharedWith()->orderBy('sort')->pluck('name');
+        $this->announcement = 'Saved: '.$module->name.($names->isEmpty() ? ' is private' : ' shared with '.$names->join(', '));
     }
 
     public function render(): View

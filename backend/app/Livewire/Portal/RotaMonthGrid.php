@@ -180,7 +180,8 @@ class RotaMonthGrid extends Component implements HasActions, HasSchemas
             $status = app(RotaAvailability::class)->cycle($rotaDate, $person);
             $this->announcement = app(RotaAvailability::class)->announcement($rotaDate, $status);
         } catch (InvalidArgumentException $e) {
-            $this->announcement = $e->getMessage();
+            // One channel for errors: the Filament notification (its container is a live region), not the status region too.
+            $this->announcement = '';
             $this->refuse($e->getMessage());
         }
     }

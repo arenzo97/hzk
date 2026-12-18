@@ -7,7 +7,7 @@
 --}}
 <div class="portal-month__bar">
     <button type="button" class="portal-month__nav" wire:click="previousMonth" aria-label="Previous month">&lsaquo;</button>
-    <strong class="portal-month__title">{{ $monthLabel }}</strong>
+    <strong class="portal-month__title" aria-live="polite" aria-atomic="true">{{ $monthLabel }}</strong>
     <button type="button" class="portal-month__nav" wire:click="nextMonth" aria-label="Next month">&rsaquo;</button>
 </div>
 

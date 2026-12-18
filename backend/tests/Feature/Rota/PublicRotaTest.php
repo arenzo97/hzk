@@ -233,33 +233,13 @@ it('the view share and the public rota link are revoked independently', function
     $this->get(PR_HOST.'/r/'.$this->token)->assertNotFound();
 });
 
-it('the Availability step shows managers the public link card with steps and turns the link on and off', function () {
-    app(PublicShares::class)->revoke($this->share);
-    $page = fn () => Livewire::actingAs($this->admin)->test(RotaPage::class, ['slug' => $this->section->slug, 'rota' => (string) $this->rota->id])->set('tab', 'availability');
+// The public link now lives in the "Share availability link" modal: see ShareAvailabilityTest.
+it('the Availability step has no inline public link card, only the share button for managers', function () {
+    $page = fn (User $user) => Livewire::actingAs($user)->test(RotaPage::class, ['slug' => $this->section->slug, 'rota' => (string) $this->rota->id])->set('tab', 'availability');
 
-    $page()->assertSee('Share with people without an account')->assertSee('Turn on the public link.')
-        ->assertSee('Anyone with the link can answer for anyone on the list')
-        ->assertActionVisible('turnOnPublicLink')->assertActionHidden('turnOffPublicLink')->callAction('turnOnPublicLink');
-    $share = app(PublicShares::class)->activeFor($this->rota, 'public_rota');
-    expect($share)->not->toBeNull()->and(app(PublicShares::class)->activeFor($this->rota))->toBeNull();
-
-    $page()->assertActionHidden('turnOnPublicLink')->assertActionVisible('turnOffPublicLink')
-        ->assertSeeHtml('/r/'.$share->token)->assertSee('Copy link')
-        ->callAction('turnOffPublicLink');
-    expect(app(PublicShares::class)->activeFor($this->rota, 'public_rota'))->toBeNull();
-});
-
-it('hides the public link card from members and refuses the actions', function () {
-    app(PublicShares::class)->revoke($this->share);
-    $page = Livewire::actingAs($this->holder)->test(RotaPage::class, ['slug' => $this->section->slug, 'rota' => (string) $this->rota->id])->set('tab', 'availability');
-
-    $page->assertDontSee('Share with people without an account')->assertDontSee('Turn on the public link.')
-        ->assertActionHidden('turnOnPublicLink');
-    try {
-        $page->callAction('turnOnPublicLink');
-    } catch (\Throwable) {
-    }
-    expect(app(PublicShares::class)->activeFor($this->rota, 'public_rota'))->toBeNull();
+    $page($this->admin)->assertDontSee('Share with people without an account')->assertDontSee('Turn on the public link.')
+        ->assertActionVisible('shareAvailability');
+    $page($this->holder)->assertDontSee('Turn on the public link.')->assertActionHidden('shareAvailability');
 });
 
 it('the More menu no longer carries the public link items', function () {

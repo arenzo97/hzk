@@ -5,7 +5,8 @@
     @php($wizard = $this->isWizard())
     @php($steps = $this->steps())
 
-    <div class="portal-rota-page">
+    {{-- After Next, Back or a step change the content above is replaced: the page asks for focus on the current step. --}}
+    <div class="portal-rota-page" x-data x-on:portal-focus.window="setTimeout(() => document.getElementById($event.detail.id)?.focus(), 0)">
     <div>
         <x-filament::link :href="$this->backUrl()" icon="heroicon-o-arrow-left">
             Back to {{ $this->section()->name }} rotas
@@ -20,7 +21,7 @@
                 <ol class="portal-steps__list">
                     @foreach ($steps as $key => $label)
                         <li @class(['portal-steps__item', 'is-current' => $tab === $key, 'is-done' => $progress[$key]['done'] ?? false])>
-                            <button type="button" class="portal-steps__step" wire:click="selectTab('{{ $key }}')" title="{{ $label }}{{ filled($progress[$key]['status'] ?? null) ? ' · '.$progress[$key]['status'] : '' }}" @if ($tab === $key) aria-current="step" @endif>
+                            <button type="button" class="portal-steps__step" wire:click="selectTab('{{ $key }}')" title="{{ $label }}{{ filled($progress[$key]['status'] ?? null) ? ' · '.$progress[$key]['status'] : '' }}" @if ($tab === $key) id="rota-current-step" aria-current="step" @endif>
                                 <span class="portal-steps__number" aria-hidden="true">{{ $loop->iteration }}</span>
                                 <span class="portal-steps__text">
                                     <span class="portal-steps__label"><span class="sr-only">Step {{ $loop->iteration }} of {{ count($steps) }}: </span>{{ $label }}</span>
@@ -36,9 +37,9 @@
             @endif
         </div>
     @elseif (count($tabs) > 1)
-        <nav class="portal-rota-tabs" role="tablist">
+        <nav class="portal-rota-tabs" aria-label="Rota views">
             @foreach ($tabs as $key => $label)
-                <button type="button" role="tab" aria-selected="{{ $tab === $key ? 'true' : 'false' }}" wire:click="selectTab('{{ $key }}')" @class(['portal-rota-tabs__tab', 'is-active' => $tab === $key])>{{ $label }}</button>
+                <button type="button" @if ($tab === $key) aria-current="page" @endif wire:click="selectTab('{{ $key }}')" @class(['portal-rota-tabs__tab', 'is-active' => $tab === $key])>{{ $label }}</button>
             @endforeach
         </nav>
     @endif
@@ -65,8 +66,8 @@
         @php($shareUrl = $this->shareUrl())
         <x-filament::section heading="Announcement" description="Plain text, up to 1000 characters. Sent straight away to everyone with an account on an upcoming date; publishing never sends it.">
             <div class="portal-announcement-form">
-                <textarea wire:model.live.debounce.400ms="announcementDraft" rows="4" maxlength="1000" class="portal-announcement-input" aria-label="Announcement"></textarea>
-                @error('announcementDraft')<p class="portal-announcement-error">{{ $message }}</p>@enderror
+                <textarea id="announcement-input" wire:model.live.debounce.400ms="announcementDraft" rows="4" maxlength="1000" class="portal-announcement-input" aria-label="Announcement" @error('announcementDraft') aria-invalid="true" aria-describedby="announcement-error" @enderror></textarea>
+                @error('announcementDraft')<p id="announcement-error" class="portal-announcement-error" role="alert">{{ $message }}</p>@enderror
                 {{ $this->sendAnnouncementAction }}
                 @if (! $rota->isPublished())
                     <p class="portal-announcement-hint">Publish the rota before sending an announcement.</p>
@@ -104,10 +105,11 @@
                 <p>Publish the rota to create a share link.</p>
             @elseif ($shareUrl)
                 <div x-data="{ copied: false }" class="portal-share-link">
-                    <input type="text" readonly value="{{ $shareUrl }}" x-ref="url" onfocus="this.select()">
+                    <input type="text" readonly value="{{ $shareUrl }}" x-ref="url" aria-label="Share link" onfocus="this.select()">
                     <button type="button" class="portal-rota-tabs__tab" x-on:click="navigator.clipboard.writeText($refs.url.value); copied = true; setTimeout(() => copied = false, 2000)">
                         <span x-show="!copied">Copy</span><span x-show="copied" x-cloak>Copied</span>
                     </button>
+                    <span class="sr-only" role="status" aria-live="polite" x-text="copied ? 'Link copied' : ''"></span>
                 </div>
                 <p>Anyone with this link can see the published rota, without logging in.</p>
             @else
@@ -118,30 +120,9 @@
         @livewire(\App\Livewire\Portal\RotaBuildGrid::class, ['rotaId' => $rota->getKey()], key('build-'.$rota->getKey()))
     @else
         @if ($manager)
-            @php($publicUrl = $this->publicRotaUrl())
-            <x-filament::section heading="Share with people without an account" compact>
-                <ol class="portal-share-steps">
-                    <li>Turn on the public link.</li>
-                    <li>Copy it and post it in your team's group chat.</li>
-                    <li>They open it, pick their name and give availability, and see the rota once it's published.</li>
-                </ol>
-                @if ($publicUrl)
-                    <div x-data="{ copied: false }" class="portal-share-link">
-                        <input type="text" readonly value="{{ $publicUrl }}" x-ref="url" aria-label="Public link" onfocus="this.select()">
-                        <button type="button" class="portal-rota-tabs__tab" x-on:click="
-                            if (navigator.clipboard && window.isSecureContext) {
-                                navigator.clipboard.writeText($refs.url.value).then(() => { copied = true; setTimeout(() => copied = false, 2000) })
-                            } else { $refs.url.focus(); $refs.url.select() }
-                        ">
-                            <span x-show="!copied">Copy link</span><span x-show="copied" x-cloak>Copied</span>
-                        </button>
-                        {{ $this->turnOffPublicLinkAction }}
-                    </div>
-                @else
-                    {{ $this->turnOnPublicLinkAction }}
-                @endif
-                <p class="portal-announcement-hint">Anyone with the link can answer for anyone on the list, so only share it with your team.</p>
-            </x-filament::section>
+            <div class="portal-share-availability">
+                {{ $this->shareAvailabilityAction }}
+            </div>
             <x-filament::section heading="Answers">
                 @livewire(\App\Livewire\Portal\RotaAvailabilityTable::class, ['rotaId' => $rota->getKey()], key('table-'.$rota->getKey()))
             </x-filament::section>
@@ -160,10 +141,10 @@
         @php($at = array_search($tab, $stepKeys, true))
         <div class="portal-steps__footer">
             @if ($at > 0)
-                <x-filament::button color="gray" icon="heroicon-m-arrow-left" wire:click="previousStep" :aria-label="'Back to step '.$at.': '.$steps[$stepKeys[$at - 1]]">Back: {{ $steps[$stepKeys[$at - 1]] }}</x-filament::button>
+                <x-filament::button color="gray" icon="heroicon-m-arrow-left" wire:click="previousStep" :aria-label="'Back: '.$steps[$stepKeys[$at - 1]].' (step '.$at.' of '.count($steps).')'">Back: {{ $steps[$stepKeys[$at - 1]] }}</x-filament::button>
             @endif
             @if (isset($stepKeys[$at + 1]))
-                <x-filament::button icon="heroicon-m-arrow-right" icon-position="after" wire:click="nextStep" class="portal-steps__next" :aria-label="'Next, step '.($at + 2).': '.$steps[$stepKeys[$at + 1]]">Next: {{ $steps[$stepKeys[$at + 1]] }}</x-filament::button>
+                <x-filament::button icon="heroicon-m-arrow-right" icon-position="after" wire:click="nextStep" class="portal-steps__next" :aria-label="'Next: '.$steps[$stepKeys[$at + 1]].' (step '.($at + 2).' of '.count($steps).')'">Next: {{ $steps[$stepKeys[$at + 1]] }}</x-filament::button>
             @endif
         </div>
     @endif

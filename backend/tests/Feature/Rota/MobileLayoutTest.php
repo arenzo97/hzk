@@ -79,11 +79,11 @@ it('opens the review on Agenda on narrow screens and hides its Calendar tab ther
         ->and($html)->toContain('portal-rota-tabs__tab--calendar');
 });
 
-it('shows warning text next to the icon for touch screens', function () {
+it('writes the warning text out next to the icon on every screen', function () {
     $html = Livewire::actingAs($this->admin)->test(RotaReview::class, ['rotaId' => $this->rota->id])
         ->call('setView', 'agenda')->html();
 
-    expect($html)->toContain('<span class="portal-review__warn-text" aria-hidden="true">No one on Lead</span>');
+    expect($html)->toContain('<span class="portal-review__warn-text">No one on Lead</span>');
 });
 
 it('gives build grid controls their own tap-target classes and a grip-only drag handle', function () {
@@ -116,13 +116,14 @@ it('labels the public-link marker in text for touch screens', function () {
     expect($html)->toContain('<span class="portal-build__public-text" aria-hidden="true">Public link</span>');
 });
 
-it('gives the answers table a short summary for narrow screens', function () {
+it('lists answers by date as stacked rows with the counts in words', function () {
     mobileMember($this->section);
 
     $html = Livewire::actingAs($this->admin)->test(RotaAvailabilityTable::class, ['rotaId' => $this->rota->id])->html();
 
-    expect($html)->toContain('class="portal-answers__long"')
-        ->and($html)->toMatch('/class="portal-answers__short" aria-hidden="true">0Y 0N 2\?</');
+    expect($html)->toContain('<ul class="portal-answers__dates">')
+        ->and($html)->toContain('<p class="portal-answers__counts">')
+        ->and($html)->toContain('2 no answer');
 });
 
 it('re-keys the step bar per step so the current step scrolls into view', function () {

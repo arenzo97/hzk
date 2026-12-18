@@ -324,7 +324,7 @@ it('agenda groups entries under one month heading per month, in order, across lo
     }
     $months = collect(range(1, 55))->map(fn ($i) => $this->today->addDays($i)->format('F Y'))->unique()->values()->all();
     $shownMonths = collect(range(1, 50))->map(fn ($i) => $this->today->addDays($i)->format('F Y'))->unique()->values()->all();
-    $headings = fn (string $html): array => preg_match_all('/<h3 class="portal-cal__month"[^>]*>\s*([^<]+?)\s*<\/h3>/', $html, $m) ? $m[1] : [];
+    $headings = fn (string $html): array => preg_match_all('/<h2 class="portal-cal__month"[^>]*>\s*([^<]+?)\s*<\/h2>/', $html, $m) ? $m[1] : [];
 
     $component = agenda($member, $this->music);
     expect($headings($component->html()))->toBe($shownMonths);

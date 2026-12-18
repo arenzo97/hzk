@@ -1,8 +1,9 @@
-<div class="portal-cal">
+{{-- Focus requests after the settings drawer closes or an entry is deleted (the trigger is gone or hidden by then). --}}
+<div class="portal-cal" x-data x-on:portal-focus.window="setTimeout(() => document.getElementById($event.detail.id)?.focus(), 0)">
     <div class="portal-cal__bar">
         <div class="portal-cal__switch" role="group" aria-label="Calendar view">
-            <button type="button" wire:click="$set('view', 'agenda')" aria-pressed="{{ $view === 'agenda' ? 'true' : 'false' }}" @class(['is-active' => $view === 'agenda'])>Agenda</button>
-            <button type="button" wire:click="$set('view', 'month')" aria-pressed="{{ $view === 'month' ? 'true' : 'false' }}" @class(['is-active' => $view === 'month'])>Month</button>
+            <button type="button" wire:click="$set('view', 'agenda')" aria-pressed="{{ $view === 'agenda' ? 'true' : 'false' }}" @if ($view === 'agenda') id="calendar-view-current" @endif @class(['is-active' => $view === 'agenda'])>Agenda</button>
+            <button type="button" wire:click="$set('view', 'month')" aria-pressed="{{ $view === 'month' ? 'true' : 'false' }}" @if ($view === 'month') id="calendar-view-current" @endif @class(['is-active' => $view === 'month'])>Month</button>
         </div>
         @if ($view === 'agenda')
             <label class="portal-cal__past"><input type="checkbox" wire:model.live="showPast"> Show past</label>
@@ -14,7 +15,7 @@
             @if ($this->canManageSettings())
                 <x-filament::dropdown placement="bottom-end">
                     <x-slot name="trigger">
-                        <x-filament::icon-button icon="heroicon-m-ellipsis-vertical" color="gray" label="More calendar options" />
+                        <x-filament::icon-button id="calendar-options-trigger" icon="heroicon-m-ellipsis-vertical" color="gray" label="More calendar options" />
                     </x-slot>
                     <x-filament::dropdown.list>
                         <x-filament::dropdown.list.item icon="heroicon-o-cog-6-tooth" wire:click="openSettings">Calendar settings</x-filament::dropdown.list.item>
@@ -29,7 +30,7 @@
             <p class="portal-cal__empty">{{ $showPast ? 'No past entries.' : 'Nothing on the calendar yet.' }}</p>
         @else
             @foreach ($agenda['months'] as $monthKey => $entries)
-                <h3 class="portal-cal__month" wire:key="month-{{ $monthKey }}">{{ $entries->first()->date->format('F Y') }}</h3>
+                <h2 class="portal-cal__month" wire:key="month-{{ $monthKey }}">{{ $entries->first()->date->format('F Y') }}</h2>
                 <ul class="portal-cal__list">
                     @foreach ($entries as $entry)
                         @include('livewire.portal.partials.calendar-agenda-card', ['entry' => $entry, 'blocks' => $agenda['blocks'][$entry->id] ?? []])
@@ -45,7 +46,7 @@
         <div class="portal-month">
             <div class="portal-month__bar">
                 <button type="button" class="portal-month__nav" wire:click="previousMonth" aria-label="Previous month">&lsaquo;</button>
-                <strong class="portal-month__title">{{ $monthLabel }}</strong>
+                <strong class="portal-month__title" aria-live="polite" aria-atomic="true">{{ $monthLabel }}</strong>
                 <button type="button" class="portal-month__nav" wire:click="nextMonth" aria-label="Next month">&rsaquo;</button>
             </div>
 
@@ -100,7 +101,8 @@
                             @php($count = $day['entries']->count())
                             @php($dots = $day['entries']->sortBy(fn ($e) => ($grid['chips'][$e->id]['mine'] ?? false) ? 0 : 1)->values())
                             @php($mine = $dots->contains(fn ($e) => $grid['chips'][$e->id]['mine'] ?? false))
-                            @php($label = $day['date']->format('l j F').', '.($count === 0 ? 'no entries' : $count.' '.($count === 1 ? 'entry' : 'entries')).($mine ? ', you\'re on the rota' : ''))
+                            @php($holidays = $day['entries']->filter(fn ($e) => $e->type === \App\Enums\CalendarEntryType::Holiday)->pluck('title'))
+                            @php($label = $day['date']->format('l j F').', '.($count === 0 ? 'no entries' : $count.' '.($count === 1 ? 'entry' : 'entries')).($mine ? ', you\'re on the rota' : '').($holidays->isNotEmpty() ? ', holiday: '.$holidays->implode(', ') : ''))
                             @php($isSelected = $grid['selected']?->format('Y-m-d') === $key)
                             <button type="button" wire:key="mini-{{ $key }}" wire:click="selectDay('{{ $key }}')"
                                 aria-label="{{ $label }}"
@@ -122,7 +124,10 @@
                     @endforeach
                 </div>
 
-                <section class="portal-cal__dayview" aria-live="polite">
+                {{-- A short summary is announced when a day is chosen, not every card of the day view. --}}
+                @php($selectedCount = $grid['selected'] === null ? 0 : $grid['selectedEntries']->count())
+                <p class="sr-only" role="status" aria-live="polite">{{ $grid['selected'] === null ? '' : $grid['selected']->format('l j F').', '.($selectedCount === 0 ? 'nothing on this day' : $selectedCount.' '.($selectedCount === 1 ? 'entry' : 'entries')) }}</p>
+                <section class="portal-cal__dayview">
                     @if ($grid['selected'] === null)
                         <p class="portal-cal__empty">Nothing on the calendar this month.</p>
                     @else

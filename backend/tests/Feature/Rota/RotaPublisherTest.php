@@ -244,7 +244,7 @@ it('sends nothing when deleting a draft', function () {
     expect(Rota::query()->find($rota->id))->toBeNull();
 });
 
-it('requests availability once, emailing members with an email', function () {
+it('requests availability once: email and bell for members with an email, bell only without', function () {
     [$section, $rota] = pfixture();
     $ann = pmember($section, 'Ann');
     $nomail = pmember($section, 'Nomail', '');
@@ -254,7 +254,8 @@ it('requests availability once, emailing members with an email', function () {
 
     expect($rota->fresh()->availability_open)->toBeTrue()->and($rota->fresh()->availability_requested_at)->not->toBeNull();
     Notification::assertSentToTimes($ann, RotaAvailabilityRequestNotification::class, 1);
-    Notification::assertNotSentTo($nomail, RotaAvailabilityRequestNotification::class);
+    Notification::assertSentTo($ann, RotaAvailabilityRequestNotification::class, fn ($n) => $n->via($ann) === ['mail', 'database']);
+    Notification::assertSentTo($nomail, RotaAvailabilityRequestNotification::class, fn ($n) => $n->via($nomail) === ['database']);
 
     $publisher->closeAvailability($rota->fresh());
     expect($rota->fresh()->availability_open)->toBeFalse();

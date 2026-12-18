@@ -10,6 +10,7 @@
                     @endforeach
                 </div>
             </x-slot>
+            <p class="sr-only" role="status" aria-live="polite">{{ $this->rangeSummary(count($upcoming)) }}</p>
             @if ($upcoming === [])
                 <p class="portal-upcoming__empty">{{ $this->rangeEmptyText() }}</p>
             @else

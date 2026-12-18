@@ -10,6 +10,8 @@ use App\Models\Person;
 use App\Models\PublicShare;
 use App\Models\Rota;
 use App\Models\RotaAssignment;
+use App\Models\RotaAvailability as RotaAvailabilityAnswer;
+use App\Models\RotaDate;
 use App\Models\RotaPublishedAssignment;
 use App\Models\User;
 use App\Notifications\RotaAnnouncementNotification;
@@ -192,22 +194,56 @@ class RotaPublisher
         });
     }
 
-    public function requestAvailability(Rota $rota): void
+    /**
+     * Without $again: opens collection and, the first time only, asks every account holder in the section (the automatic
+     * request when collection opens). With $again: a manager's resend while collecting; it never opens collection.
+     * $onlyUnanswered skips people who have answered any date. Account holders only: people without an account are never
+     * notified; they answer on the public rota link.
+     *
+     * @return int how many people were asked
+     */
+    public function requestAvailability(Rota $rota, bool $onlyUnanswered = false, bool $again = false): int
     {
-        $rota->update(['availability_open' => true]);
+        if ($again) {
+            if (! $rota->fresh()?->availability_open) {
+                return 0;
+            }
+        } else {
+            $rota->update(['availability_open' => true]);
 
-        $first = Rota::query()->whereKey($rota->getKey())->whereNull('availability_requested_at')->update(['availability_requested_at' => now()]) === 1;
+            $first = Rota::query()->whereKey($rota->getKey())->whereNull('availability_requested_at')->update(['availability_requested_at' => now()]) === 1;
 
-        if (! $first) {
-            return;
+            if (! $first) {
+                return 0;
+            }
+
+            $rota->refresh();
         }
 
-        $rota->refresh();
+        $recipients = $this->availabilityRequestRecipients($rota, $onlyUnanswered);
+        $recipients->each(fn (User $user) => $user->notify(new RotaAvailabilityRequestNotification($rota)));
 
-        // Account holders only: people without an account are never emailed; they answer on the public rota link.
-        foreach ($rota->section->members()->has('user')->with('user')->get() as $member) {
-            $this->notifyPerson($member, new RotaAvailabilityRequestNotification($rota));
-        }
+        return $recipients->count();
+    }
+
+    /**
+     * Account holders in the section, optionally only those with no answer on any of the rota's dates.
+     *
+     * @return Collection<int, User>
+     */
+    public function availabilityRequestRecipients(Rota $rota, bool $onlyUnanswered = false): Collection
+    {
+        return $rota->section->members()
+            ->has('user')
+            ->when($onlyUnanswered, fn ($q) => $q->whereNotIn((new Person)->getQualifiedKeyName(), RotaAvailabilityAnswer::query()
+                ->whereIn('rota_date_id', RotaDate::query()->where('rota_id', $rota->getKey())->select('id'))
+                ->select('person_id')))
+            ->with('user')
+            ->get()
+            ->pluck('user')
+            ->filter()
+            ->unique('id')
+            ->values();
     }
 
     public function closeAvailability(Rota $rota): void

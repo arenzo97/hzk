@@ -12,13 +12,13 @@
         @if ($block['past'])
             <details class="portal-rota-past"><summary>Past dates ({{ $block['rows']->count() }})</summary>
         @endif
-        <div class="portal-rota-table-wrap">
+        <div class="portal-rota-table-wrap" tabindex="0" role="region" aria-label="Rota, {{ $block['past'] ? 'past' : 'upcoming' }} dates">
             <table class="portal-rota-table">
                 <thead>
                     <tr>
-                        <th>Date</th>
+                        <th scope="col">Date</th>
                         @foreach ($table->roles as $role)
-                            <th>{{ $role !== '' ? $role : 'Team' }}</th>
+                            <th scope="col">{{ $role !== '' ? $role : 'Team' }}</th>
                         @endforeach
                     </tr>
                 </thead>

@@ -9,6 +9,7 @@ use App\Models\PortalSection;
 use App\Models\Rota;
 use App\Models\User;
 use App\Portal\PortalHosts;
+use App\Portal\PortalTime;
 use App\Portal\Rotas\RotaBuilder;
 use App\Portal\Rotas\RotaChanges;
 use App\Portal\Rotas\RotaDirectory;
@@ -21,11 +22,18 @@ use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Panel;
+use Filament\Schemas\Components\Actions;
+use Filament\Schemas\Components\Component;
+use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\Text;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\View;
 use Illuminate\Contracts\Support\Htmlable;
-use Illuminate\Support\Js;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 
@@ -213,6 +221,11 @@ class RotaPage extends Page
         if (array_key_exists($tab, $this->tabs())) {
             $this->publishState = null;
             $this->tab = $tab;
+
+            // The step content is replaced above the clicked button: focus the current step so the change is heard.
+            if (array_key_exists($tab, $this->steps())) {
+                $this->dispatch('portal-focus', id: 'rota-current-step');
+            }
         }
     }
 
@@ -241,8 +254,100 @@ class RotaPage extends Page
             });
     }
 
-    /** Turns the trust-based public rota link on; managers only. */
-    public function turnOnPublicLinkAction(): Action
+    /**
+     * The Availability step's one share button: a modal with "Share to users" (email + bell to account holders) and
+     * "Share public link" (the trust-based /r/ link for people without an account). Managers only, on every action.
+     */
+    public function shareAvailabilityAction(): Action
+    {
+        return Action::make('shareAvailability')
+            ->label('Share availability link')
+            ->icon('heroicon-o-share')
+            ->color('gray')
+            ->visible(fn (): bool => $this->canManageRotas() && $this->tab === 'availability')
+            ->authorize(fn (): bool => $this->canManageRotas())
+            ->modalHeading('Share availability')
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Close')
+            ->fillForm(['onlyUnanswered' => true])
+            ->schema(fn (): array => [
+                Tabs::make('Share availability')->tabs([
+                    Tab::make('Share to users')->schema($this->shareToUsersSchema()),
+                    Tab::make('Share public link')->schema([
+                        View::make('filament.portal.partials.public-rota-link')
+                            ->viewData(fn (): array => ['publicUrl' => $this->publicRotaUrl()]),
+                        Actions::make([$this->turnOnPublicLinkAction(), $this->turnOffPublicLinkAction()])->key('publicLinkActions'),
+                        Text::make('Anyone with the link can answer for anyone on the list, so only share it with your team.')
+                            ->extraAttributes(['class' => 'portal-announcement-hint']),
+                    ]),
+                ]),
+            ]);
+    }
+
+    /** @return array<int, Component> */
+    private function shareToUsersSchema(): array
+    {
+        $rota = $this->rota();
+
+        if (! $rota->availability_open) {
+            return [
+                Text::make('This rota is not collecting availability, so there is nothing to send. Turn on Collect availability in the Dates step first.'),
+            ];
+        }
+
+        return [
+            Text::make('Emails section members who have an account, and notifies them in the portal bell, asking them to give their availability. People without an account are never notified: share the public link with them instead.'),
+            Text::make(fn (): string => 'An availability request was sent automatically to everyone with an account when collection opened ('.$this->rota()->availability_requested_at?->timezone(PortalTime::timezone())->format('j M Y').').')
+                ->visible(fn (): bool => $this->rota()->availability_requested_at !== null),
+            Toggle::make('onlyUnanswered')
+                ->label('Only people who haven\'t answered yet')
+                ->default(true)
+                ->live(),
+            Text::make(fn (Get $get): string => $this->recipientMessage((bool) $get('onlyUnanswered')))
+                ->extraAttributes(['role' => 'status']),
+            Actions::make([
+                Action::make('sendAvailabilityRequest')
+                    ->label('Send request')
+                    ->icon('heroicon-o-paper-airplane')
+                    ->authorize(fn (): bool => $this->canManageRotas())
+                    ->disabled(fn (Get $get): bool => $this->availabilityRecipientCount((bool) $get('onlyUnanswered')) === 0)
+                    ->action(function (Get $get): void {
+                        $rota = $this->guard();
+
+                        if (! $rota->availability_open) {
+                            Notification::make()->title('This rota is not collecting availability')->danger()->send();
+
+                            return;
+                        }
+
+                        $sent = app(RotaPublisher::class)->requestAvailability($rota, onlyUnanswered: (bool) $get('onlyUnanswered'), again: true);
+
+                        $sent > 0
+                            ? Notification::make()->title('Availability request sent to '.$sent.' '.str('person')->plural($sent))->success()->send()
+                            : Notification::make()->title('Nobody to send the request to')->warning()->send();
+                    }),
+            ])->key('sendRequestActions'),
+        ];
+    }
+
+    public function availabilityRecipientCount(bool $onlyUnanswered): int
+    {
+        return $this->canManageRotas() ? app(RotaPublisher::class)->availabilityRequestRecipients($this->rota(), $onlyUnanswered)->count() : 0;
+    }
+
+    private function recipientMessage(bool $onlyUnanswered): string
+    {
+        $count = $this->availabilityRecipientCount($onlyUnanswered);
+
+        return match (true) {
+            $count > 0 => 'Send to '.$count.' '.str('person')->plural($count).'.',
+            $onlyUnanswered => 'Everyone with an account has answered. Turn off the switch above to ask everyone again.',
+            default => 'Nobody in this section has an account to send to.',
+        };
+    }
+
+    /** Turns the trust-based public rota link on; managers only. Lives in the share modal. */
+    private function turnOnPublicLinkAction(): Action
     {
         return Action::make('turnOnPublicLink')
             ->label('Turn on public link')
@@ -255,8 +360,8 @@ class RotaPage extends Page
             });
     }
 
-    /** Revokes the public rota link; managers only. */
-    public function turnOffPublicLinkAction(): Action
+    /** Revokes the public rota link; managers only. Lives in the share modal. */
+    private function turnOffPublicLinkAction(): Action
     {
         return Action::make('turnOffPublicLink')
             ->label('Turn off')
