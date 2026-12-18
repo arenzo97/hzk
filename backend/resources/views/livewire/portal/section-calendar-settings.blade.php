@@ -1,11 +1,13 @@
 <div class="portal-cal-settings">
-    <x-filament::section heading="Calendar modules" description="What this team adds to its calendar entries. Drag to reorder.">
+    <x-filament::section heading="Calendar modules" description="What this team adds to its calendar entries. Drag or use the arrows to reorder.">
+        <p class="sr-only" role="status" aria-live="polite">{{ $announcement }}</p>
         <ul class="portal-cal-settings__list" x-sortable x-on:end="$wire.reorder($event.target.sortable.toArray())" data-sortable-animation-duration="150">
             @foreach ($modules as $module)
                 @php($isRota = $module->kind === \App\Enums\CalendarModuleKind::Rota)
                 @php($shared = $module->sharedWith->sortBy('sort'))
                 <li class="portal-cal-settings__row" wire:key="module-{{ $module->id }}" x-sortable-item="{{ $module->id }}">
                     <span class="portal-cal-settings__handle" x-sortable-handle title="Drag to reorder" aria-hidden="true">⠿</span>
+                    @include('livewire.portal.partials.move-buttons', ['idPrefix' => 'module-'.$module->id, 'name' => $module->name, 'call' => 'move('.$module->id, 'first' => $loop->first, 'last' => $loop->last])
                     @php($sharing = $shared->isEmpty() ? 'private' : 'shared with '.$shared->pluck('name')->join(', '))
                     <div class="portal-cal-settings__name">
                         <input type="text" value="{{ $module->name }}" maxlength="60" aria-label="Name of {{ $module->name }}"

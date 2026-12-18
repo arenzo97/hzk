@@ -21,6 +21,10 @@ class SectionCalendarSettings extends Component
     #[Locked]
     public string $sectionSlug = '';
 
+    /** What the status region says after a Move up / Move down, e.g. "Setlist moved to position 1 of 3". */
+    #[Locked]
+    public string $announcement = '';
+
     public function mount(string $sectionSlug): void
     {
         $this->sectionSlug = $sectionSlug;
@@ -75,6 +79,23 @@ class SectionCalendarSettings extends Component
         $this->modules()->reorder($this->user(), $this->section(), array_values(array_map('intval', $ids)));
     }
 
+    /** The keyboard and single-tap alternative to dragging: moves one module up (-1) or down (1); the ends stay put. */
+    public function move(int $id, int $by): void
+    {
+        $section = $this->section();
+        $ids = $section->modules()->pluck('id')->all();
+        $from = array_search($id, $ids, true);
+        $to = $from === false ? false : $from + ($by < 0 ? -1 : 1);
+
+        if ($from === false || $to < 0 || $to >= count($ids)) {
+            return;
+        }
+
+        [$ids[$from], $ids[$to]] = [$ids[$to], $ids[$from]];
+        $this->modules()->reorder($this->user(), $section, $ids);
+        $this->announcement = $this->module($section, $id)->name.' moved to position '.($to + 1).' of '.count($ids);
+    }
+
     public function delete(int $id): void
     {
         $section = $this->section();
@@ -99,6 +120,7 @@ class SectionCalendarSettings extends Component
 
         return view('livewire.portal.section-calendar-settings', [
             'modules' => $section->modules()->with('sharedWith:id,name,sort')->get(),
+            'announcement' => $this->announcement,
             'others' => PortalSection::query()->active()->ordered()->whereKeyNot($section->getKey())->get(['id', 'name']),
         ]);
     }

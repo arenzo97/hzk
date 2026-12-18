@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Filament\Resources\Assets\Schemas\AssetForm;
 use App\Models\SiteSetting;
+use App\Portal\PortalBranding;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Actions\Action;
@@ -90,6 +91,9 @@ class SiteSettings extends Page
                             ->regex(SiteSetting::HEX_COLOR_PATTERN)
                             ->validationMessages(['regex' => 'Use a hex colour like #4b1d3f.'])
                             ->placeholder(SiteSetting::DEFAULT_ACCENT_COLOR)
+                            // The portal derives a fixed-lightness palette from this colour and puts white text on its
+                            // dark shade, so any colour passes; the ratio is shown so admins can see that it does.
+                            ->helperText(fn (Get $get): ?string => static::portalContrastHint($get('accent_color')))
                             ->live(onBlur: true)
                             ->afterStateUpdated(function (Get $get, Set $set, ?string $state): void {
                                 if ($get('accent_colors_match')) {
@@ -175,6 +179,21 @@ class SiteSettings extends Page
                             ->helperText('The small icon in the browser tab. Use a square PNG or ICO image, at least 32×32 pixels.'),
                     ]),
             ]);
+    }
+
+    /** "White text on this colour in the members' portal: 6.1:1 (needs 4.5:1)." for a valid hex (or the default), else null. */
+    public static function portalContrastHint(?string $accent): ?string
+    {
+        $accent = filled($accent) ? $accent : SiteSetting::DEFAULT_ACCENT_COLOR;
+
+        if (preg_match(SiteSetting::HEX_COLOR_PATTERN, $accent) !== 1) {
+            return null;
+        }
+
+        $ratio = PortalBranding::textOnAccentContrast($accent);
+
+        return 'White text on this colour in the members\' portal: '.number_format(floor($ratio * 10) / 10, 1).':1 (needs 4.5:1).'
+            .($ratio < 4.5 ? ' Pick a darker colour.' : '');
     }
 
     /**

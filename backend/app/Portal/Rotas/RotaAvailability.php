@@ -6,6 +6,7 @@ namespace App\Portal\Rotas;
 
 use App\Enums\AvailabilityMode;
 use App\Enums\AvailabilityStatus;
+use App\Models\CalendarEntry;
 use App\Models\Person;
 use App\Models\Rota;
 use App\Models\RotaAvailability as Answer;
@@ -83,6 +84,30 @@ class RotaAvailability
         $this->set($date, $person, $next, $source);
 
         return $next;
+    }
+
+    /** The answer as words: Available, Unavailable, or what no answer means on this rota. */
+    public function answerLabel(Rota $rota, ?AvailabilityStatus $status): string
+    {
+        return match ($status) {
+            AvailabilityStatus::Available => 'Available',
+            AvailabilityStatus::Unavailable => 'Unavailable',
+            null => $rota->availability_mode === AvailabilityMode::UnavailableOnly ? 'Not set' : 'No answer',
+        };
+    }
+
+    /** An entry as screen readers hear it in a month grid: "Thursday 10 December, 10:30 Carol service". */
+    public function entryName(CalendarEntry $entry): string
+    {
+        $time = $entry->starts_at ? substr((string) $entry->starts_at, 0, 5).' ' : '';
+
+        return $entry->date->format('l j F').', '.$time.$entry->title;
+    }
+
+    /** What a status region says after an answer changes: "Thursday 10 December, 10:30 Carol service: Available". */
+    public function announcement(RotaDate $date, ?AvailabilityStatus $status): string
+    {
+        return $this->entryName($date->entry).': '.$this->answerLabel($date->rota, $status);
     }
 
     /** @return array<int, AvailabilityStatus> keyed by rota date id */

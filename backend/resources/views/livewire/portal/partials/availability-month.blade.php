@@ -2,6 +2,8 @@
     The availability month grid, shared by members (RotaMonthGrid, availability mode) and the public rota link.
     Expects: $rota, $weeks, $monthLabel, $answers (rota date id => AvailabilityStatus), $canAnswer, $cycleAction (the
     component method that cycles one rota date's answer). Each tap cycles the answer through RotaAvailability::cycle.
+    Each chip's accessible name is "<date>, <time> <title>, <answer>[, <lock reason>]"; the including component keeps a
+    persistent polite status region that says the new answer after each tap.
 --}}
 <div class="portal-month__bar">
     <button type="button" class="portal-month__nav" wire:click="previousMonth" aria-label="Previous month">&lsaquo;</button>
@@ -19,9 +21,11 @@
     @endif
 </p>
 
-<div class="portal-month__grid portal-month__grid--list" role="grid">
+@php($availability = app(\App\Portal\Rotas\RotaAvailability::class))
+{{-- No grid role: each chip's name carries its full date, so the weekday headings are visual only. --}}
+<div class="portal-month__grid portal-month__grid--list">
     @foreach (['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as $name)
-        <div class="portal-month__dow">{{ $name }}</div>
+        <div class="portal-month__dow" aria-hidden="true">{{ $name }}</div>
     @endforeach
 
     @foreach ($weeks as $week)
@@ -45,9 +49,10 @@
                         @php($answer = $answers[$rotaDate->id] ?? null)
                         @php($answerable = $canAnswer && ! $day['isPast'])
                         @php($lockedReason = $answerable ? null : ($day['isPast'] ? 'Past date' : ($rota->availability_open ? 'Only section members can answer' : 'Collection closed')))
+                        @php($chipName = $availability->entryName($entry).', '.$availability->answerLabel($rota, $answer).($lockedReason ? ', '.$lockedReason : ''))
                         <button type="button" wire:key="rd-{{ $rotaDate->id }}" @if ($answerable) wire:click="{{ $cycleAction }}({{ $rotaDate->id }})" @endif
                             @class(['portal-month__chip', 'is-on', 'is-answerable' => $answerable, 'is-locked' => ! $answerable]) @disabled(! $answerable)
-                            @if ($lockedReason) title="{{ $lockedReason }}" @endif>
+                            aria-label="{{ $chipName }}" @if ($lockedReason) title="{{ $lockedReason }}" @endif>
                             @if ($time)<span class="portal-month__time">{{ $time }}</span>@endif
                             <span class="portal-month__label">{{ $entry->title }}</span>
                             @if ($answer)

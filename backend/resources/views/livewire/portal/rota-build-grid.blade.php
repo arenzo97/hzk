@@ -1,6 +1,7 @@
 <div class="portal-build" x-data="{ dragging: false, t: null, init() { this.t = setInterval(() => { if (! this.dragging && ! document.hidden && ! $wire.openCell) $wire.$refresh() }, 5000) }, destroy() { clearInterval(this.t) } }">
     <div class="portal-build__top">
-    <x-filament::section heading="Roles" class="portal-build__roles">
+    <x-filament::section heading="Roles" description="The order here is the column order in the rota. Use the arrows, or drag a column heading." class="portal-build__roles">
+        <p class="sr-only" role="status" aria-live="polite">{{ $announcement }}</p>
         <ul class="portal-roles">
             @forelse ($roles as $role)
                 <li class="portal-roles__row" wire:key="role-{{ $role->id }}">
@@ -23,6 +24,7 @@
                             @endforeach
                         </div>
                         <div class="portal-roles__actions">
+                            @include('livewire.portal.partials.move-buttons', ['idPrefix' => 'role-'.$role->id, 'name' => $role->name, 'call' => 'moveRole('.$role->id, 'first' => $loop->first, 'last' => $loop->last])
                             <x-filament::icon-button icon="heroicon-m-pencil-square" label="Edit {{ $role->name }}" wire:click="editRole({{ $role->id }})" />
                             <x-filament::icon-button icon="heroicon-m-trash" color="danger" label="Remove {{ $role->name }}" wire:click="removeRole({{ $role->id }})" wire:confirm="Remove this role? Its assignments will be removed too." />
                         </div>

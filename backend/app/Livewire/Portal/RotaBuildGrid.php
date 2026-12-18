@@ -49,6 +49,10 @@ class RotaBuildGrid extends Component
     #[Locked]
     public ?int $editingRoleId = null;
 
+    /** What the status region says after a Move up / Move down, e.g. "Sound moved to position 1 of 3". */
+    #[Locked]
+    public string $announcement = '';
+
     public string $newRoleName = '';
 
     /** @var list<string> */
@@ -317,6 +321,25 @@ class RotaBuildGrid extends Component
         $this->syncRoles($rota);
     }
 
+    /** The keyboard and single-tap alternative to dragging a column: moves one role up/left (-1) or down/right (1). */
+    public function moveRole(int $roleId, int $by): void
+    {
+        $rota = $this->requireManager();
+        $role = $this->role($rota, $roleId);
+        $ids = $rota->roles()->orderBy('sort')->orderBy('id')->pluck('id')->all();
+        $from = (int) array_search($role->id, $ids, true);
+        $to = $from + ($by < 0 ? -1 : 1);
+
+        if ($to < 0 || $to >= count($ids)) {
+            return;
+        }
+
+        [$ids[$from], $ids[$to]] = [$ids[$to], $ids[$from]];
+        app(RotaBuilder::class)->reorderRoles($rota, $ids);
+        $this->announcement = $role->name.' moved to position '.($to + 1).' of '.count($ids);
+        $this->syncRoles($rota);
+    }
+
     public function removeRole(int $roleId): void
     {
         $rota = $this->requireManager();
@@ -382,6 +405,7 @@ class RotaBuildGrid extends Component
             'rota' => $rota,
             'suggestions' => Tags::suggestionsFor($rota->section),
             'roles' => $roles,
+            'announcement' => $this->announcement,
             'dates' => $dates,
             'columns' => $columns,
             'groups' => $groups,

@@ -108,7 +108,7 @@ it('reorders role columns by id and ignores foreign ids', function () {
         ->and($foreign->fresh()->sort)->toBe(1);
 });
 
-it('refuses column reordering from non-managers and has no up/down buttons', function () {
+it('refuses column reordering from non-managers and keeps drag reordering working', function () {
     $second = RotaRole::factory()->for($this->rota)->create(['name' => 'Second', 'sort' => 2]);
     $this->rota->update(['status' => 'published']);
     $member = buildMember($this->section);
@@ -116,8 +116,7 @@ it('refuses column reordering from non-managers and has no up/down buttons', fun
     Livewire::actingAs($member)->test(RotaBuildGrid::class, ['rotaId' => $this->rota->id])->assertForbidden();
     expect($this->rota->roles()->orderBy('sort')->pluck('id')->all())->toBe([$this->role->id, $second->id]);
 
-    ($this->grid)()->assertDontSeeHtml('wire:click="moveRole')->assertDontSeeHtml('Move up')
-        ->call('reorderRoleColumns', [$second->id, $this->role->id]);
+    ($this->grid)()->call('reorderRoleColumns', [$second->id, $this->role->id]);
     expect($this->rota->roles()->orderBy('sort')->pluck('id')->all())->toBe([$second->id, $this->role->id]);
 });
 

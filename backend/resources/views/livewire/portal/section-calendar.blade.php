@@ -51,7 +51,7 @@
 
             <div class="portal-month__grid portal-cal__full">
                 @foreach (['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as $name)
-                    <div class="portal-month__dow">{{ $name }}</div>
+                    <div class="portal-month__dow" aria-hidden="true">{{ $name }}</div>
                 @endforeach
 
                 @foreach ($grid['weeks'] as $week)
@@ -69,6 +69,7 @@
                                     @php($chip = $grid['chips'][$entry->id] ?? ['you' => null, 'preview' => null])
                                     <button type="button" wire:key="chip-{{ $entry->id }}" wire:click="openEntry({{ $entry->id }})"
                                         @class(['portal-month__chip', 'portal-month__chip--detail', 'is-on' => $entry->type !== \App\Enums\CalendarEntryType::Holiday])>
+                                        <span class="sr-only">{{ $day['date']->format('l j F') }}, </span>
                                         <span class="portal-month__head">
                                             @if ($time)<span class="portal-month__time">{{ $time }}</span>@endif
                                             <span class="portal-month__label">{{ $entry->title }}</span>
