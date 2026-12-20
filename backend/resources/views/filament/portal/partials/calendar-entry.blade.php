@@ -25,10 +25,15 @@
     </div>
 </dl>
 
-@if ($this->editTeamEntryAction->isVisible())
+@if ($this->editTeamEntryAction->isVisible() || $this->canShareAgenda())
     <div class="portal-cal__entry-actions">
-        {{ $this->editTeamEntryAction }}
-        {{ $this->deleteTeamEntryAction }}
+        @if ($this->editTeamEntryAction->isVisible())
+            {{ $this->editTeamEntryAction }}
+            {{ $this->deleteTeamEntryAction }}
+        @endif
+        @if ($this->canShareAgenda())
+            <x-filament::button size="sm" color="gray" icon="heroicon-o-share" wire:click="mountAction('shareDay', { entry: {{ $entry->id }} })">Share this day</x-filament::button>
+        @endif
     </div>
 @endif
 
