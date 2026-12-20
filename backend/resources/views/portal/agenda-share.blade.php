@@ -3,7 +3,7 @@
     <p class="portal-cal__range">{{ $range }}</p>
 
     <div x-data="{ copied: false }" class="portal-share-link">
-        <textarea x-ref="text" readonly hidden aria-hidden="true" tabindex="-1">{{ $text }}</textarea>
+        <textarea x-ref="text" readonly hidden>{{ $text }}</textarea>
         <button type="button" class="portal-rota-tabs__tab" x-on:click="
             if (navigator.clipboard && window.isSecureContext) {
                 navigator.clipboard.writeText($refs.text.value).then(() => { copied = true; setTimeout(() => copied = false, 2000) })

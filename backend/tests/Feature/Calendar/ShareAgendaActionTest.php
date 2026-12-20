@@ -8,8 +8,11 @@ use App\Models\CalendarEntry;
 use App\Models\PortalSection;
 use App\Models\PublicShare;
 use App\Models\User;
+use App\Portal\Calendar\AgendaShares;
+use App\Portal\Shares\PublicShares;
 use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
@@ -139,4 +142,20 @@ it('does not let a view-all user share a day', function () {
     shareCalendar($viewer->refresh(), $this->music)->call('mountAction', 'shareDay', ['entry' => $entry->id]);
 
     expect(PublicShare::query()->count())->toBe(0);
+});
+
+it('only opens the link pop-up for the member\'s own agenda links', function () {
+    $ann = shareMember($this->music);
+    $bob = shareMember($this->music);
+    $bobShare = app(AgendaShares::class)->create($bob, $this->music, CarbonImmutable::parse('2027-01-05'), CarbonImmutable::parse('2027-01-10'));
+    $rota = PublicShare::query()->create([
+        'shareable_type' => $this->music->getMorphClass(),
+        'shareable_id' => $this->music->getKey(),
+        'kind' => PublicShares::PUBLIC_ROTA,
+        'token' => str_repeat('r', 64),
+        'created_by' => $ann->getKey(),
+    ]);
+
+    expect(fn () => shareCalendar($ann, $this->music)->call('mountAction', 'agendaLink', ['share' => $bobShare->id]))->toThrow(ModelNotFoundException::class)
+        ->and(fn () => shareCalendar($ann, $this->music)->call('mountAction', 'agendaLink', ['share' => $rota->id]))->toThrow(ModelNotFoundException::class);
 });

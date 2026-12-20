@@ -9,7 +9,6 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('public_shares', function (Blueprint $table) {
-            $table->string('kind')->default('view')->comment('view | public_rota | agenda')->change();
             $table->date('starts_on')->nullable()->after('kind');
             $table->date('ends_on')->nullable()->after('starts_on');
         });
@@ -19,7 +18,6 @@ return new class extends Migration
     {
         Schema::table('public_shares', function (Blueprint $table) {
             $table->dropColumn(['starts_on', 'ends_on']);
-            $table->string('kind')->default('view')->comment('view | public_rota')->change();
         });
     }
 };

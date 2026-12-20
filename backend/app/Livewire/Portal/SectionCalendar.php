@@ -171,10 +171,6 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
     public function shareDayAction(): Action
     {
         return Action::make('shareDay')
-            ->label('Share this day')
-            ->icon('heroicon-o-share')
-            ->color('gray')
-            ->size('sm')
             ->visible(fn (): bool => $this->canShareAgenda())
             ->action(function (array $arguments): void {
                 $entry = $this->directory()->findEntry($this->user(), $this->section(), (int) ($arguments['entry'] ?? 0));
@@ -239,9 +235,10 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
         $section = $this->section();
         abort_unless($this->canShareAgenda(), 403);
 
-        $share = PublicShare::query()->whereMorphedTo('shareable', $section)->findOrFail($shareId);
+        $share = PublicShare::query()->whereMorphedTo('shareable', $section)
+            ->where('kind', PublicShares::AGENDA)->where('created_by', $this->user()->getKey())->findOrFail($shareId);
         $url = route('filament.portal.public-agenda', ['token' => $share->token]);
-        $agenda = app(SharedAgenda::class)->for($section, CarbonImmutable::instance($share->starts_on), CarbonImmutable::instance($share->ends_on));
+        $agenda = SharedAgenda::for($section, CarbonImmutable::instance($share->starts_on), CarbonImmutable::instance($share->ends_on));
 
         return ['url' => $url, 'text' => AgendaText::render($agenda, $url)];
     }

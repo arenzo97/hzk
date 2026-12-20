@@ -32,6 +32,6 @@ class AgendaShareController extends Controller
             'range' => $agenda['from']->format('d/m/y').' – '.$agenda['to']->format('d/m/y'),
             'text' => AgendaText::render($agenda, route('filament.portal.'.self::ROUTE, ['token' => $token])),
             'portalUrl' => SectionPage::getUrl(['slug' => $section->slug], panel: 'portal'),
-        ])->with('noindex', true);
+        ]);
     }
 }
