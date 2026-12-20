@@ -4,7 +4,15 @@
     <button type="button" class="portal-build__close" wire:click="closeEntry" aria-label="Close">×</button>
 </header>
 <dl class="portal-cal__details">
-    <div><dt>Date</dt><dd>{{ $entry->date->format('l j F Y') }}</dd></div>
+    <div>
+        <dt>Date</dt>
+        <dd class="portal-cal__date-row">
+            {{ $entry->date->format('l j F Y') }}
+            @if ($this->canShareAgenda())
+                <x-filament::icon-button icon="heroicon-o-share" size="sm" color="gray" label="Share this day" wire:click="mountAction('shareDay', { entry: {{ $entry->id }} })" />
+            @endif
+        </dd>
+    </div>
     @if (filled($time = \App\Livewire\Portal\SectionCalendar::timeLabel($entry)))
         <div><dt>Time</dt><dd>{{ $time }}</dd></div>
     @endif

@@ -114,7 +114,7 @@ it('the toolbar has a more-options menu with Calendar settings, for managers onl
     }
 
     calendar($member, $this->music)
-        ->assertDontSeeHtml('More calendar options')
+        ->assertSeeHtml('More calendar options')
         ->assertDontSee('Calendar settings')
         ->call('openSettings')
         ->assertForbidden();

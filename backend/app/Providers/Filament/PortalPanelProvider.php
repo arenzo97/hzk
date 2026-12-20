@@ -7,6 +7,7 @@ use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\Auth\PasswordLogin;
 use App\Filament\Portal\Pages\Auth\AcceptInvite;
 use App\Filament\Portal\Pages\Home;
+use App\Http\Controllers\Portal\AgendaShareController;
 use App\Http\Controllers\Portal\ShareController;
 use App\Http\Middleware\ApplyIntegrationConfig;
 use App\Http\Middleware\AuthenticatePortal;
@@ -88,6 +89,9 @@ class PortalPanelProvider extends PanelProvider
                     ->name(AcceptInvite::ROUTE);
                 Route::get('share/{token}', ShareController::class)
                     ->name(ShareController::ROUTE);
+                Route::get('agenda/{token}', AgendaShareController::class)
+                    ->middleware('throttle:60,1')
+                    ->name(AgendaShareController::ROUTE);
                 Route::get('r/{token}', PublicRota::class)
                     ->middleware('throttle:60,1')
                     ->name('public-rota');

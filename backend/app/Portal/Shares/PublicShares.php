@@ -20,6 +20,8 @@ class PublicShares
 
     public const PUBLIC_ROTA = 'public_rota';
 
+    public const AGENDA = 'agenda';
+
     public function activeFor(Model $model, string $kind = self::VIEW): ?PublicShare
     {
         return PublicShare::query()
@@ -68,7 +70,7 @@ class PublicShares
 
     private function kind(string $kind): string
     {
-        if (! in_array($kind, [self::VIEW, self::PUBLIC_ROTA], true)) {
+        if (! in_array($kind, [self::VIEW, self::PUBLIC_ROTA, self::AGENDA], true)) {
             throw new InvalidArgumentException('Unknown share kind.');
         }
 

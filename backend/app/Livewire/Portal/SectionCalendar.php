@@ -10,13 +10,18 @@ use App\Filament\Support\CalendarDeleteScope;
 use App\Models\CalendarEntry;
 use App\Models\CalendarModule;
 use App\Models\PortalSection;
+use App\Models\PublicShare;
 use App\Models\User;
+use App\Portal\Calendar\AgendaShares;
+use App\Portal\Calendar\AgendaText;
 use App\Portal\Calendar\CalendarDirectory;
 use App\Portal\Calendar\CalendarEntries;
 use App\Portal\Calendar\CalendarModules;
 use App\Portal\Calendar\CalendarSeriesService;
+use App\Portal\Calendar\SharedAgenda;
 use App\Portal\PortalTime;
 use App\Portal\Sections\SectionDirectory;
+use App\Portal\Shares\PublicShares;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Filament\Actions\Action;
@@ -122,6 +127,120 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
     public function canManageSettings(): bool
     {
         return app(CalendarModules::class)->canManage($this->user(), $this->section());
+    }
+
+    public function canShareAgenda(): bool
+    {
+        return app(AgendaShares::class)->canShare($this->user(), $this->section());
+    }
+
+    public function shareAgendaAction(): Action
+    {
+        return Action::make('shareAgenda')
+            ->label('Share agenda')
+            ->icon('heroicon-o-share')
+            ->visible(fn (): bool => $this->canShareAgenda())
+            ->modalHeading('Share agenda')
+            ->modalDescription('Anyone with the link can see the dates you choose, without signing in.')
+            ->modalSubmitActionLabel('Create link')
+            ->fillForm(['range' => '4w'])
+            ->schema([
+                Radio::make('range')->label('Dates')->required()->live()
+                    ->options(['week' => 'This week', '4w' => 'Next 4 weeks', 'custom' => 'Custom']),
+                DatePicker::make('from')->required()->native(false)
+                    ->visible(fn (Get $get): bool => $get('range') === 'custom'),
+                DatePicker::make('to')->required()->native(false)
+                    ->visible(fn (Get $get): bool => $get('range') === 'custom'),
+            ])
+            ->action(function (array $data): void {
+                $today = PortalTime::today();
+
+                [$from, $to] = match ($data['range'] ?? '4w') {
+                    'week' => [$today, $today->endOfWeek(CarbonInterface::SUNDAY)->startOfDay()],
+                    'custom' => [
+                        CarbonImmutable::parse((string) $data['from'], PortalTime::timezone())->startOfDay(),
+                        CarbonImmutable::parse((string) $data['to'], PortalTime::timezone())->startOfDay(),
+                    ],
+                    default => [$today, $today->addDays(27)],
+                };
+
+                $this->shareRange($from, $to);
+            });
+    }
+
+    public function shareDayAction(): Action
+    {
+        return Action::make('shareDay')
+            ->visible(fn (): bool => $this->canShareAgenda())
+            ->action(function (array $arguments): void {
+                $entry = $this->directory()->findEntry($this->user(), $this->section(), (int) ($arguments['entry'] ?? 0));
+                $day = CarbonImmutable::parse($entry->date->format('Y-m-d'), PortalTime::timezone())->startOfDay();
+
+                $this->shareRange($day, $day);
+            });
+    }
+
+    public function agendaLinkAction(): Action
+    {
+        return Action::make('agendaLink')
+            ->modalHeading('Agenda link')
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Close')
+            ->modalContent(fn (array $arguments) => view('filament.portal.partials.agenda-link', $this->linkFor((int) ($arguments['share'] ?? 0))));
+    }
+
+    public function agendaLinksAction(): Action
+    {
+        return Action::make('agendaLinks')
+            ->modalHeading('Shared agenda links')
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Close')
+            ->visible(fn (): bool => $this->canShareAgenda())
+            ->modalContent(fn () => view('filament.portal.partials.agenda-links', [
+                'shares' => app(AgendaShares::class)->listFor($this->user(), $this->section()),
+                'canRevoke' => fn (PublicShare $share): bool => app(AgendaShares::class)->canRevoke($this->user(), $share),
+            ]));
+    }
+
+    public function revokeAgendaLink(int $shareId): void
+    {
+        $share = PublicShare::query()->whereMorphedTo('shareable', $this->section())
+            ->where('kind', PublicShares::AGENDA)->findOrFail($shareId);
+
+        try {
+            app(AgendaShares::class)->revoke($this->user(), $share);
+        } catch (AuthorizationException) {
+            $this->refuse('You cannot revoke this link.');
+        }
+    }
+
+    private function shareRange(CarbonImmutable $from, CarbonImmutable $to): void
+    {
+        try {
+            $share = app(AgendaShares::class)->create($this->user(), $this->section(), $from, $to);
+        } catch (AuthorizationException) {
+            $this->refuse('You cannot share this agenda.');
+
+            return;
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['mountedActions.0.data.to' => $e->getMessage()]);
+        }
+
+        $this->replaceMountedAction('agendaLink', ['share' => $share->getKey()]);
+    }
+
+    /** @return array{url: string, text: string} */
+    private function linkFor(int $shareId): array
+    {
+        $section = $this->section();
+        abort_unless($this->canShareAgenda(), 403);
+
+        $share = PublicShare::query()->whereMorphedTo('shareable', $section)
+            ->where('kind', PublicShares::AGENDA)->where('created_by', $this->user()->getKey())->findOrFail($shareId);
+        $url = route('filament.portal.public-agenda', ['token' => $share->token]);
+        $agenda = SharedAgenda::for($section, CarbonImmutable::instance($share->starts_on), CarbonImmutable::instance($share->ends_on));
+
+        return ['url' => $url, 'text' => AgendaText::render($agenda, $url)];
     }
 
     public function openSettings(): void
@@ -593,25 +712,8 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
         return [
             'months' => $shown->groupBy(fn (CalendarEntry $e): string => $e->date->format('Y-m')),
             'hasMore' => $entries->count() > $this->limit,
-            'blocks' => array_map(self::agendaOrder(...), $this->directory()->modulesForEntries($this->user(), $section, $shown)),
+            'blocks' => array_map(CalendarDirectory::agendaOrder(...), $this->directory()->modulesForEntries($this->user(), $section, $shown)),
         ];
-    }
-
-    /**
-     * Agenda cards lead with the team's own Rota, then its other modules in settings order, then shared ones.
-     *
-     * @param  list<array{module: CalendarModule, team: PortalSection, own: bool, data: array}>  $blocks
-     * @return list<array{module: CalendarModule, team: PortalSection, own: bool, data: array}>
-     */
-    private static function agendaOrder(array $blocks): array
-    {
-        return collect($blocks)
-            ->sortBy(fn (array $b, int $i): array => [
-                $b['own'] ? 0 : 1,
-                $b['own'] && $b['module']->kind === CalendarModuleKind::Rota ? 0 : 1,
-                $i,
-            ])
-            ->values()->all();
     }
 
     /**
@@ -636,7 +738,7 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
         $entries = $this->directory()->entriesFor($this->user(), $section, $start, $end);
         $byDay = $entries->groupBy(fn (CalendarEntry $e): string => $e->date->format('Y-m-d'));
         $me = $this->user()->person_id === null ? null : (int) $this->user()->person_id;
-        $blocks = array_map(self::agendaOrder(...), $this->directory()->modulesForEntries($this->user(), $section, $entries));
+        $blocks = array_map(CalendarDirectory::agendaOrder(...), $this->directory()->modulesForEntries($this->user(), $section, $entries));
         $chips = array_map(fn (array $entryBlocks): array => self::chip($entryBlocks, $me), $blocks);
 
         $weeks = [];

@@ -25,6 +25,16 @@ class CalendarDirectory
     {
         $this->assertCanView($viewer, $section);
 
+        return $this->entriesForSection($section, $from, $to);
+    }
+
+    /**
+     * entriesFor without a viewer: what the team itself has on, for reads made as the team.
+     *
+     * @return Collection<int, CalendarEntry>
+     */
+    public function entriesForSection(PortalSection $section, CarbonImmutable $from, CarbonImmutable $to): Collection
+    {
         return CalendarEntry::query()
             ->whereBetween('date', [$from->format('Y-m-d'), $to->format('Y-m-d')])
             ->where(fn ($q) => $q
@@ -155,12 +165,27 @@ class CalendarDirectory
     {
         $this->assertCanView($viewer, $section);
 
+        if (! $this->seesModules($viewer, $section)) {
+            return [];
+        }
+
+        return $this->modulesForSection($section, $entries);
+    }
+
+    /**
+     * modulesForEntries without a viewer: the section's own modules and those shared with it, for reads made as the team.
+     *
+     * @param  BaseCollection<int, CalendarEntry>  $entries
+     * @return array<int, list<array{module: CalendarModule, team: PortalSection, own: bool, data: array}>>
+     */
+    public function modulesForSection(PortalSection $section, BaseCollection $entries): array
+    {
         $entryIds = $entries
             ->reject(fn (CalendarEntry $e): bool => $e->type === CalendarEntryType::Holiday)
             ->map(fn (CalendarEntry $e): int => (int) $e->getKey())
             ->values()->all();
 
-        if ($entryIds === [] || ! $this->seesModules($viewer, $section)) {
+        if ($entryIds === []) {
             return [];
         }
 
@@ -210,6 +235,23 @@ class CalendarDirectory
         }
 
         return $result;
+    }
+
+    /**
+     * Agenda cards lead with the team's own Rota, then its other modules in settings order, then shared ones.
+     *
+     * @param  list<array{module: CalendarModule, team: PortalSection, own: bool, data: array}>  $blocks
+     * @return list<array{module: CalendarModule, team: PortalSection, own: bool, data: array}>
+     */
+    public static function agendaOrder(array $blocks): array
+    {
+        return collect($blocks)
+            ->sortBy(fn (array $b, int $i): array => [
+                $b['own'] ? 0 : 1,
+                $b['own'] && $b['module']->kind === CalendarModuleKind::Rota ? 0 : 1,
+                $i,
+            ])
+            ->values()->all();
     }
 
     /**
