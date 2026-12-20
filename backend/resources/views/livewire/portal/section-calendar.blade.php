@@ -20,6 +20,7 @@
                     <x-filament::dropdown.list>
                         @if ($this->canShareAgenda())
                             <x-filament::dropdown.list.item icon="heroicon-o-share" wire:click="mountAction('shareAgenda')">Share agenda</x-filament::dropdown.list.item>
+                            <x-filament::dropdown.list.item icon="heroicon-o-link" wire:click="mountAction('agendaLinks')">Shared agenda links</x-filament::dropdown.list.item>
                         @endif
                         @if ($this->canManageSettings())
                             <x-filament::dropdown.list.item icon="heroicon-o-cog-6-tooth" wire:click="openSettings">Calendar settings</x-filament::dropdown.list.item>

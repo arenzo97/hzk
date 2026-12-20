@@ -122,7 +122,7 @@
 
 - [ ] **Step 4: Run** `--filter=SharedAgendaTest`, then `docker compose exec -T backend php artisan test tests/Feature/Calendar`. Expected: all PASS.
 
-- [ ] **Step 5: Commit** (if authorised): `refactor: read the calendar as a team; SharedAgenda data`.
+- [ ] **Step 5: Commit** (if authorised): `rf: read the calendar as a team; SharedAgenda data`.
 
 ---
 

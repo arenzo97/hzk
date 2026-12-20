@@ -21,6 +21,7 @@ use App\Portal\Calendar\CalendarSeriesService;
 use App\Portal\Calendar\SharedAgenda;
 use App\Portal\PortalTime;
 use App\Portal\Sections\SectionDirectory;
+use App\Portal\Shares\PublicShares;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Filament\Actions\Action;
@@ -192,11 +193,36 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
             ->modalContent(fn (array $arguments) => view('filament.portal.partials.agenda-link', $this->linkFor((int) ($arguments['share'] ?? 0))));
     }
 
+    public function agendaLinksAction(): Action
+    {
+        return Action::make('agendaLinks')
+            ->modalHeading('Shared agenda links')
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Close')
+            ->visible(fn (): bool => $this->canShareAgenda())
+            ->modalContent(fn () => view('filament.portal.partials.agenda-links', [
+                'shares' => app(AgendaShares::class)->listFor($this->user(), $this->section()),
+                'canRevoke' => fn (PublicShare $share): bool => app(AgendaShares::class)->canRevoke($this->user(), $share),
+            ]));
+    }
+
+    public function revokeAgendaLink(int $shareId): void
+    {
+        $share = PublicShare::query()->whereMorphedTo('shareable', $this->section())
+            ->where('kind', PublicShares::AGENDA)->findOrFail($shareId);
+
+        try {
+            app(AgendaShares::class)->revoke($this->user(), $share);
+        } catch (AuthorizationException) {
+            $this->refuse('You cannot revoke this link.');
+        }
+    }
+
     private function shareRange(CarbonImmutable $from, CarbonImmutable $to): void
     {
         try {
             $share = app(AgendaShares::class)->create($this->user(), $this->section(), $from, $to);
-        } catch (AuthorizationException $e) {
+        } catch (AuthorizationException) {
             $this->refuse('You cannot share this agenda.');
 
             return;

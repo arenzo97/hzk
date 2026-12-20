@@ -117,3 +117,26 @@ it('shows copy text in the link modal', function () {
 
     $calendar->assertMountedActionModalSeeHtml(['See it live:', route('filament.portal.public-agenda', ['token' => $share->token])]);
 });
+
+it('refuses to share a day for an entry that is not on this calendar', function () {
+    $media = PortalSection::factory()->create(['name' => 'Media']);
+    $entry = CalendarEntry::factory()->create(['date' => '2027-01-17']);
+    $entry->sections()->attach($media->id);
+
+    shareCalendar(shareMember($this->music), $this->music)
+        ->call('mountAction', 'shareDay', ['entry' => $entry->id])
+        ->call('callMountedAction')
+        ->assertNotFound();
+    expect(PublicShare::query()->count())->toBe(0);
+});
+
+it('does not let a view-all user share a day', function () {
+    $entry = CalendarEntry::factory()->create(['date' => '2027-01-17']);
+    $entry->sections()->attach($this->music->id);
+    $viewer = User::factory()->create();
+    $viewer->givePermissionTo(Permission::findOrCreate('ViewAll:PortalSection', 'web'));
+
+    shareCalendar($viewer->refresh(), $this->music)->call('mountAction', 'shareDay', ['entry' => $entry->id]);
+
+    expect(PublicShare::query()->count())->toBe(0);
+});
