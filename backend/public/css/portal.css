@@ -577,6 +577,8 @@
 .portal-cal__list li { border-bottom: 1px solid rgb(0 0 0 / 0.08); }
 .portal-cal__row { display: grid; grid-template-columns: 4rem 6.5rem minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; width: 100%; padding: 0.55rem 0.4rem; background: transparent; border: 0; cursor: pointer; text-align: left; color: inherit; }
 .portal-cal__row:hover { background: rgb(0 0 0 / 0.04); }
+div.portal-cal__row { cursor: default; }
+div.portal-cal__row:hover { background: transparent; }
 .portal-cal__date { font-weight: 600; white-space: nowrap; }
 .portal-cal__time { font-variant-numeric: tabular-nums; font-size: 0.875rem; opacity: 0.8; white-space: nowrap; }
 .portal-cal__title { font-weight: 500; overflow-wrap: anywhere; }
@@ -586,6 +588,7 @@
 .portal-cal__card.is-holiday .portal-cal__title { font-style: italic; }
 .portal-cal__row .portal-cal__nothing { font-style: italic; white-space: nowrap; }
 .portal-cal__content { display: grid; gap: 0.35rem; padding: 0 0.4rem 0.65rem calc(4rem + 6.5rem + 1.9rem); cursor: pointer; font-size: 0.875rem; }
+.portal-cal__card.is-readonly .portal-cal__content { cursor: default; }
 .portal-cal__col { display: grid; gap: 0.35rem; align-content: start; min-width: 0; }
 .portal-cal__col--rota + .portal-cal__col--info { padding-top: 0.5rem; border-top: 1px solid rgb(0 0 0 / 0.08); }
 @media (min-width: 768px) {

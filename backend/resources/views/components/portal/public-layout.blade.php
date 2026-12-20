@@ -12,5 +12,6 @@
     <main class="portal-share__main">
         {{ $slot }}
     </main>
+    {{ $scripts ?? "" }}
 </body>
 </html>

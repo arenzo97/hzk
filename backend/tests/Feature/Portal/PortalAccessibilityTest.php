@@ -110,6 +110,15 @@ it('puts the date into the section calendar month chips', function () {
     expect($html)->toContain('<span class="sr-only">Thursday 10 December, </span>');
 });
 
+it('gives the shared agenda page one h1, a named copy button and a polite status', function () {
+    $share = app(\App\Portal\Calendar\AgendaShares::class)->create($this->admin, $this->section, \Carbon\CarbonImmutable::parse('2026-12-01'), \Carbon\CarbonImmutable::parse('2026-12-31'));
+    $html = $this->get('http://portal.hzk.test/agenda/'.$share->token)->assertOk()->getContent();
+
+    expect(substr_count($html, '<h1'))->toBe(1)
+        ->and($html)->toContain('Copy as text')
+        ->toMatch('#<span class="sr-only" role="status" aria-live="polite"#');
+});
+
 describe('public rota page', function () {
     beforeEach(function () {
         $this->guest = Members::add($this->section, Person::factory()->create(['first_name' => 'Gina', 'last_name' => 'Guest']));
