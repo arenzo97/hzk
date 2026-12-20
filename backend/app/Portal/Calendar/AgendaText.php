@@ -15,26 +15,26 @@ use DOMDocument;
 use DOMNode;
 use Illuminate\Support\Collection;
 
-/** A shared agenda as a plain-text message, ready to paste into Messenger. */
+/** A shared agenda as Markdown, ready to paste into Messenger or anywhere else. */
 final class AgendaText
 {
     /** @param array{section: PortalSection, from: CarbonImmutable, to: CarbonImmutable, months: Collection, blocks: array<int, list<array{module: CalendarModule, team: PortalSection, own: bool, data: array}>>} $agenda */
     public static function render(array $agenda, string $url): string
     {
-        $parts = [self::one((string) $agenda['section']->name).' agenda · '.$agenda['from']->format('d/m/y').' – '.$agenda['to']->format('d/m/y')];
+        $parts = ['# '.self::md($agenda['section']->name).' agenda · '.$agenda['from']->format('d/m/y').' – '.$agenda['to']->format('d/m/y')];
 
         if ($agenda['months']->isEmpty()) {
             $parts[] = 'Nothing on the calendar for these dates.';
         }
 
         foreach ($agenda['months'] as $month => $entries) {
-            $parts[] = CarbonImmutable::createFromFormat('Y-m-d', $month.'-01')->format('F Y');
+            $parts[] = '## '.CarbonImmutable::createFromFormat('Y-m-d', $month.'-01')->format('F Y');
             foreach ($entries as $entry) {
                 $parts[] = self::entry($entry, $agenda['blocks'][$entry->id] ?? []);
             }
         }
 
-        $parts[] = 'See it live: '.$url;
+        $parts[] = '[See it live]('.$url.')';
 
         return implode("\n\n", $parts);
     }
@@ -42,22 +42,20 @@ final class AgendaText
     private static function entry(CalendarEntry $entry, array $blocks): string
     {
         $holiday = $entry->type === CalendarEntryType::Holiday;
-        $time = SectionCalendar::timeLabel($entry);
-        $head = implode(' · ', array_filter([
-            $entry->date->format('D d/m/y'),
-            self::one((string) $entry->title).($holiday ? ' (holiday)' : ''),
-            $time,
-            self::one((string) $entry->venue),
-        ], fn ($part) => $part !== null && $part !== ''));
-
-        $lines = [$head];
-        foreach ($holiday ? [] : $blocks as $block) {
-            array_push($lines, ...($block['module']->kind === CalendarModuleKind::Rota
-                ? self::rotaLines($block['data'])
-                : self::textLines($block)));
+        $parts = ['### '.$entry->date->format('D d/m/y').' · '.self::md($entry->title).($holiday ? ' (holiday)' : '')];
+        $details = implode(' · ', array_filter([SectionCalendar::timeLabel($entry), self::md($entry->venue)], fn (string $p): bool => $p !== ''));
+        if ($details !== '') {
+            $parts[0] .= "\n".$details;
         }
 
-        return implode("\n", $lines);
+        foreach ($holiday ? [] : $blocks as $block) {
+            $lines = $block['module']->kind === CalendarModuleKind::Rota ? self::rotaLines($block['data']) : self::textLines($block);
+            if ($lines !== []) {
+                $parts[] = implode("\n", $lines);
+            }
+        }
+
+        return implode("\n\n", $parts);
     }
 
     /** @return list<string> */
@@ -65,14 +63,14 @@ final class AgendaText
     {
         $lines = [];
         foreach ($data['rotas'] ?? [] as $rota) {
-            $lines[] = self::one((string) $rota['name']);
+            $lines[] = '**'.self::md($rota['name']).'**';
             foreach ($rota['roles'] ?? [] as $role) {
                 $people = array_map(
-                    fn (array $p): string => self::one((string) $p['name']).(self::one((string) ($p['note'] ?? '')) !== '' ? ' ('.self::one((string) $p['note']).')' : ''),
+                    fn (array $p): string => self::md($p['name']).(self::md($p['note'] ?? null) !== '' ? ' ('.self::md($p['note']).')' : ''),
                     $role['people'] ?? [],
                 );
                 if ($people !== []) {
-                    $lines[] = self::one((string) $role['name']).': '.implode(', ', $people);
+                    $lines[] = '- '.self::md($role['name']).': '.implode(', ', $people);
                 }
             }
         }
@@ -87,15 +85,20 @@ final class AgendaText
         if ($body === []) {
             return [];
         }
-        $label = self::one((string) $block['module']->name).($block['own'] ? '' : ' ('.self::one((string) $block['team']->name).')').':';
+        $label = '**'.self::md($block['module']->name).'**'.($block['own'] ? '' : ' ('.self::md($block['team']->name).')');
 
         return [$label, ...$body];
     }
 
-    /** Collapses newlines and runs of spaces so one value stays on one line. */
-    private static function one(string $value): string
+    /** One line of user text, with Markdown characters escaped. */
+    private static function md(?string $value): string
     {
-        return trim(preg_replace('/\s+/u', ' ', $value) ?? $value);
+        return self::escape(trim(preg_replace('/\s+/u', ' ', (string) $value) ?? ''));
+    }
+
+    private static function escape(string $text): string
+    {
+        return addcslashes($text, '\\`*_[]');
     }
 
     /** @return list<string> */
@@ -129,7 +132,7 @@ final class AgendaText
     {
         foreach ($node->childNodes as $child) {
             if ($child->nodeType === XML_TEXT_NODE) {
-                $out .= str_replace("\n", ' ', $child->textContent);
+                $out .= self::escape(str_replace("\n", ' ', $child->textContent));
 
                 continue;
             }
@@ -146,12 +149,12 @@ final class AgendaText
             if ($tag === 'a') {
                 $label = trim($child->textContent);
                 $href = trim((string) $child->attributes?->getNamedItem('href')?->nodeValue);
-                if ($href === '' || $label === $href) {
-                    $out .= $label;
-                } elseif ($label === '') {
+                if ($href === '') {
+                    $out .= self::escape($label);
+                } elseif ($label === '' || $label === $href) {
                     $out .= $href;
                 } else {
-                    $out .= $label.' ('.$href.')';
+                    $out .= '['.self::escape($label).']('.$href.')';
                 }
 
                 continue;
@@ -159,7 +162,7 @@ final class AgendaText
 
             $block = in_array($tag, ['p', 'li', 'div', 'ul', 'ol', 'h1', 'h2', 'h3', 'h4', 'blockquote'], true);
             if ($block) {
-                $out .= "\n";
+                $out .= $tag === 'li' ? "\n- " : "\n";
             }
             self::walk($child, $out);
             if ($block) {

@@ -77,7 +77,8 @@ it('shares a single day from an entry', function () {
 
     shareCalendar(shareMember($this->music), $this->music)
         ->call('openEntry', $entry->id)
-        ->assertSee('Share this day')
+        ->assertSeeHtml('aria-label="Share this day"')
+        ->assertDontSeeHtml('>Share this day<')
         ->callAction('shareDay', arguments: ['entry' => $entry->id])
         ->assertActionMounted('agendaLink');
 
@@ -118,7 +119,10 @@ it('shows copy text in the link modal', function () {
     $calendar = shareCalendar(shareMember($this->music), $this->music)->callAction('shareAgenda');
     $share = PublicShare::query()->sole();
 
-    $calendar->assertMountedActionModalSeeHtml(['See it live:', route('filament.portal.public-agenda', ['token' => $share->token])]);
+    $url = route('filament.portal.public-agenda', ['token' => $share->token]);
+
+    $calendar->assertMountedActionModalSeeHtml(['[See it live]('.$url.')', 'aria-label="Copy link"', 'aria-label="Edit text"', 'aria-label="Copy text"', 'Preview'])
+        ->assertMountedActionModalDontSeeHtml(['>Open<', 'Copy as text']);
 });
 
 it('refuses to share a day for an entry that is not on this calendar', function () {

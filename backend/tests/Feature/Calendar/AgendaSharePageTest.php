@@ -61,7 +61,8 @@ it('shows the shared agenda without signing in', function () {
         ->assertSee('Sunday Service')
         ->assertSee('Published Pat')
         ->assertSee('Shared setup text')
-        ->assertSee('Open in the portal')
+        ->assertSee('View in portal')
+        ->assertSee('Copy text')
         ->assertSee('/sections/'.$this->music->slug)
         ->assertDontSee('Unshared text')
         ->assertDontSee('Draft Dan')
@@ -119,4 +120,17 @@ it('is read-only', function () {
 
 it('is throttled', function () {
     expect(Route::getRoutes()->getByName('filament.portal.public-agenda')->gatherMiddleware())->toContain('throttle:60,1');
+});
+
+it('uses the portal favicon on public pages', function () {
+    $share = ($this->share)();
+    $this->get(AS_HOST.'/agenda/'.$share->token)->assertOk()->assertDontSee('rel="icon"', false);
+
+    $favicon = \App\Models\Asset::create([
+        'title' => 'Icon',
+        'file_path' => \Illuminate\Http\UploadedFile::fake()->image('icon.png', 20, 20)->store('assets', 'public'),
+    ]);
+    \App\Models\SiteSetting::current()->update(['favicon_asset_id' => $favicon->id]);
+
+    $this->get(AS_HOST.'/agenda/'.$share->token)->assertSee('<link rel="icon" href="'.\App\Portal\PortalBranding::faviconUrl().'">', false);
 });

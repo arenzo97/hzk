@@ -115,7 +115,7 @@ it('gives the shared agenda page one h1, a named copy button and a polite status
     $html = $this->get('http://portal.hzk.test/agenda/'.$share->token)->assertOk()->getContent();
 
     expect(substr_count($html, '<h1'))->toBe(1)
-        ->and($html)->toContain('Copy as text')
+        ->and($html)->toMatch('#</svg>\s*Copy text\s*</button>#')
         ->toMatch('#<span class="sr-only" role="status" aria-live="polite"#');
 });
 

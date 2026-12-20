@@ -37,7 +37,7 @@ function textAgenda(array $entries, array $blocks = []): array
     ];
 }
 
-it('renders the agenda as plain text', function () {
+it('renders the agenda as markdown', function () {
     $music = new PortalSection(['name' => 'Music']);
     $service = textEntry(1, ['date' => '2027-01-03', 'title' => 'Sunday service', 'starts_at' => '10:30:00', 'ends_at' => '12:00:00', 'venue' => 'Main hall']);
     $holiday = textEntry(2, ['date' => '2027-01-18', 'title' => 'Bank holiday', 'type' => CalendarEntryType::Holiday]);
@@ -56,32 +56,35 @@ it('renders the agenda as plain text', function () {
     ]), 'https://portal.hzk.test/agenda/TOKEN');
 
     expect($text)->toBe(<<<'TXT'
-Music agenda · 03/01/27 – 24/01/27
+# Music agenda · 03/01/27 – 24/01/27
 
-January 2027
+## January 2027
 
-Sun 03/01/27 · Sunday service · 10:30–12:00 · Main hall
-Sunday rota
-Bass: Alex Smith (bring DI), Sam Lee
-Vocals: Jo Bloggs
-Setlist:
-Way Maker (https://example.test/way-maker)
+### Sun 03/01/27 · Sunday service
+10:30–12:00 · Main hall
+
+**Sunday rota**
+- Bass: Alex Smith (bring DI), Sam Lee
+- Vocals: Jo Bloggs
+
+**Setlist**
+[Way Maker](https://example.test/way-maker)
 Build My Life
 
-Mon 18/01/27 · Bank holiday (holiday)
+### Mon 18/01/27 · Bank holiday (holiday)
 
-See it live: https://portal.hzk.test/agenda/TOKEN
+[See it live](https://portal.hzk.test/agenda/TOKEN)
 TXT);
 });
 
-it('turns rich text into plain lines with links', function () {
+it('turns rich text into markdown lines with links', function () {
     $music = new PortalSection(['name' => 'Music']);
     $entry = textEntry(1, ['date' => '2027-01-03', 'title' => 'Service']);
     $html = '<p>Tom &amp; Jerry</p><ul><li><a href="https://x.test/a">A</a></li><li><a href="https://x.test/b">https://x.test/b</a></li></ul>';
 
     $text = AgendaText::render(textAgenda([$entry], [1 => [textBlock('text', 'Notes', $music, true, ['html' => $html])]]), 'https://l.test/x');
 
-    expect($text)->toContain("Notes:\nTom & Jerry\nA (https://x.test/a)\nhttps://x.test/b\n")
+    expect($text)->toContain("**Notes**\nTom & Jerry\n- [A](https://x.test/a)\n- https://x.test/b\n")
         ->not->toContain('<');
 });
 
@@ -91,12 +94,19 @@ it('labels shared modules with their team', function () {
 
     $text = AgendaText::render(textAgenda([$entry], [1 => [textBlock('text', 'Setup', $media, false, ['html' => '<p>Cables</p>'])]]), 'https://l.test/x');
 
-    expect($text)->toContain("Setup (Media):\nCables");
+    expect($text)->toContain("**Setup** (Media)\nCables");
 });
 
 it('handles an empty range', function () {
     expect(AgendaText::render(textAgenda([]), 'https://l.test/x'))
-        ->toBe("Music agenda · 03/01/27 – 24/01/27\n\nNothing on the calendar for these dates.\n\nSee it live: https://l.test/x");
+        ->toBe("# Music agenda · 03/01/27 – 24/01/27\n\nNothing on the calendar for these dates.\n\n[See it live](https://l.test/x)");
+});
+
+it('escapes markdown in names and titles', function () {
+    $entry = textEntry(1, ['date' => '2027-01-03', 'title' => 'Kids_club *special* [new]']);
+
+    expect(AgendaText::render(textAgenda([$entry]), 'https://l.test/x'))
+        ->toContain('### Sun 03/01/27 · Kids\_club \*special\* \[new\]');
 });
 
 function textFor(string $html): string
@@ -107,20 +117,24 @@ function textFor(string $html): string
     return AgendaText::render(textAgenda([$entry], [1 => [textBlock('text', 'N', $team, true, ['html' => $html])]]), 'https://l.test/x');
 }
 
+it('leaves bare urls unescaped', function () {
+    expect(textFor('<p><a href="https://x.test/a_b">https://x.test/a_b</a></p>'))->toContain("**N**\nhttps://x.test/a_b\n");
+});
+
 it('keeps non-ASCII text', function () {
-    expect(textFor('<p>Café – ½ time</p>'))->toContain("N:\nCafé – ½ time\n");
+    expect(textFor('<p>Café – ½ time</p>'))->toContain("**N**\nCafé – ½ time\n");
 });
 
 it('flattens nested lists', function () {
-    expect(textFor('<ul><li>One<ul><li>Two</li></ul></li></ul>'))->toContain("N:\nOne\nTwo\n");
+    expect(textFor('<ul><li>One<ul><li>Two</li></ul></li></ul>'))->toContain("**N**\n- One\n- Two\n");
 });
 
 it('decodes nbsp and escaped tags as text', function () {
-    expect(textFor('<p>A&nbsp;B &lt;b&gt;</p>'))->toContain("N:\nA B <b>\n");
+    expect(textFor('<p>A&nbsp;B &lt;b&gt;</p>'))->toContain("**N**\nA B <b>\n");
 });
 
 it('keeps embedded newlines from breaking the layout', function () {
     $entry = textEntry(1, ['date' => '2027-01-03', 'title' => "Line\n\nbreak", 'venue' => "Hall\nA"]);
 
-    expect(AgendaText::render(textAgenda([$entry]), 'https://l.test/x'))->toContain('Sun 03/01/27 · Line break · Hall A');
+    expect(AgendaText::render(textAgenda([$entry]), 'https://l.test/x'))->toContain("### Sun 03/01/27 · Line break\nHall A");
 });

@@ -2,18 +2,23 @@
     <h1>{{ $section->name }} agenda</h1>
     <p class="portal-cal__range">{{ $range }}</p>
 
-    <div x-data="{ copied: false }" class="portal-share-link">
+    <div x-data="{ copied: false }" class="portal-share-actions">
         <textarea x-ref="text" readonly hidden>{{ $text }}</textarea>
-        <button type="button" class="portal-rota-tabs__tab" x-on:click="
+        <button type="button" x-on:click="
             if (navigator.clipboard && window.isSecureContext) {
                 navigator.clipboard.writeText($refs.text.value).then(() => { copied = true; setTimeout(() => copied = false, 2000) })
             } else {
                 $refs.text.hidden = false; $refs.text.focus(); $refs.text.select()
             }
         ">
-            <span x-show="!copied">Copy as text</span><span x-show="copied" x-cloak>Copied</span>
+            <x-heroicon-o-clipboard-document aria-hidden="true" />
+            Copy text
         </button>
-        <a class="portal-rota-tabs__tab" href="{{ $portalUrl }}">Open in the portal</a>
+        <a href="{{ $portalUrl }}">
+            <x-heroicon-o-arrow-right-end-on-rectangle aria-hidden="true" />
+            View in portal
+        </a>
+        <span class="portal-share-actions__copied" x-show="copied" x-cloak>Copied</span>
         <span class="sr-only" role="status" aria-live="polite" x-text="copied ? 'Copied' : ''"></span>
     </div>
 
