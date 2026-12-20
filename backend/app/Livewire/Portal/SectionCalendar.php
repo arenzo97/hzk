@@ -593,25 +593,8 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
         return [
             'months' => $shown->groupBy(fn (CalendarEntry $e): string => $e->date->format('Y-m')),
             'hasMore' => $entries->count() > $this->limit,
-            'blocks' => array_map(self::agendaOrder(...), $this->directory()->modulesForEntries($this->user(), $section, $shown)),
+            'blocks' => array_map(CalendarDirectory::agendaOrder(...), $this->directory()->modulesForEntries($this->user(), $section, $shown)),
         ];
-    }
-
-    /**
-     * Agenda cards lead with the team's own Rota, then its other modules in settings order, then shared ones.
-     *
-     * @param  list<array{module: CalendarModule, team: PortalSection, own: bool, data: array}>  $blocks
-     * @return list<array{module: CalendarModule, team: PortalSection, own: bool, data: array}>
-     */
-    private static function agendaOrder(array $blocks): array
-    {
-        return collect($blocks)
-            ->sortBy(fn (array $b, int $i): array => [
-                $b['own'] ? 0 : 1,
-                $b['own'] && $b['module']->kind === CalendarModuleKind::Rota ? 0 : 1,
-                $i,
-            ])
-            ->values()->all();
     }
 
     /**
@@ -636,7 +619,7 @@ class SectionCalendar extends Component implements HasActions, HasSchemas
         $entries = $this->directory()->entriesFor($this->user(), $section, $start, $end);
         $byDay = $entries->groupBy(fn (CalendarEntry $e): string => $e->date->format('Y-m-d'));
         $me = $this->user()->person_id === null ? null : (int) $this->user()->person_id;
-        $blocks = array_map(self::agendaOrder(...), $this->directory()->modulesForEntries($this->user(), $section, $entries));
+        $blocks = array_map(CalendarDirectory::agendaOrder(...), $this->directory()->modulesForEntries($this->user(), $section, $entries));
         $chips = array_map(fn (array $entryBlocks): array => self::chip($entryBlocks, $me), $blocks);
 
         $weeks = [];
